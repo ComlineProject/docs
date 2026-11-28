@@ -177,7 +177,7 @@ running on every pull request because the stores are committed:
 |---|---|
 | **Seal** | a sealed format's directory differs from `formats/MANIFEST`, so a frozen type, a codec or a schema document changed after its format was superseded |
 | **`live ≡ frozen(current)`** | the core's types and the frozen copy of the current format encode differently, or can't decode each other's, for a fixture or a random value |
-| **Golden fresh build** | a fresh build of each fixture source has different tree hashes from `expected/`, unless the pull request adds a [ledger](formats.md#each-format-is-written-down) row (and the frozen copy) or bumps |
+| **Golden fresh build** | a fresh build of each fixture source has different tree hashes from `expected/`, unless the pull request adds a [ledger](formats.md#each-format-is-written-down) row (and the frozen copy) or bumps. A golden file that is changed, deleted or renamed is a moved hash. A new one, for a fixture added to the corpus, is not, provided the pull request leaves `core/src/` and `core/formats/` alone: recorded from a changed core, it would prove nothing |
 | **Bump check** (`xtask check-format-bump`) | `CURRENT_IR_FORMAT_VERSION` changed, and the pull request lacks any of: `formats/v<C>/` with its four files; a step `C-1 → C` with `unknown`, `up` and `down`; fixtures for every ledger row of `C-1`; the previous format's seal in the manifest; a row in the CAS guide's stamp table |
 | **The square, the laws** | any of the above tests fails. A step with no tests can't be there: the bump check requires the fixtures, and the square runs on them |
 | **Pin gate** | a golden pin of a fixture dependency moved, and the pull request doesn't declare it ([hashes](hashes-and-history.md#pins)) |
