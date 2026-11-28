@@ -141,9 +141,25 @@ C::Order  { blob: B::Upload } C must acknowledge it too
 An acknowledgement, and a consumer's acceptance, records what it covered: each
 guarantee with the **chain to each cause**. If A adds a second unbounded field,
 or B swaps `A::Blob` for another unverified type, the record no longer
-matches, and B, C and every consumer get an error until they acknowledge
-again. A guarantee can't be lost by reuse, however many packages it passes
+matches. A guarantee can't be lost by reuse, however many packages it passes
 through.
+
+**Decided (2026-11-29): who is asked again.** A record that no longer
+matches does one of two things:
+
+- **A consumer's acceptance** (`accept_unverified`, below) is pinned in the
+  consumer's `config.idp`. The build refuses, names the new cause and points to
+  `comline accept`.
+- **A marker in a package's own source** carries no pin in the text. A new
+  cause that an existing marker already covers, at its scope, isn't refused in
+  that package. Its build reports a **major change**, because what the package
+  gives up widened. The package's author chose to cover that scope, and semver
+  tells every consumer, whose acceptances are refused until they accept again.
+  A cause that no marker covers is still an error, as everywhere else.
+
+Writing a pin into each marker was ruled out as noise in schemas. So was
+keeping one in the store that a command updates, since that is state no
+review sees.
 
 What's frozen is therefore (guarantee, scope path, chain to the cause,
 reason). Narrowing a marker is not a major change, since nothing more is
@@ -168,8 +184,16 @@ unverified = { schema_agreement = "the gateway pins schemas by contract",
   without vectors).
 - Each covered protocol's frozen record says it was acknowledged at package
   scope, with the reason.
-- It is pinned like any other marker: if the setting changes, it no longer
-  matches and the build asks again.
+- **Decided (2026-11-29): its pin is implicit.** No text records which
+  setting value it was written for. The cause is the setting beside it, in
+  the same file, so a change to the setting changes what core computes:
+  - a guarantee it names that is no longer given up is a warning;
+  - one given up that it doesn't name is an error.
+
+  The gap this leaves is a change to another value that gives up the same
+  guarantee: the reason stays without asking. That was accepted, because the
+  author changing the setting sees the reason next to it. A pin exists for
+  causes the author can't see from where they work, the upstream chains.
 - A blanket package marker covering everything in a package is ruled out.
   That is exactly the gap this proposal closes.
 
@@ -179,6 +203,32 @@ unverified = { schema_agreement = "the gateway pins schemas by contract",
 set, inner scopes and chains included. It is pinned like an acknowledgement,
 so a new inner cause still asks for re-acceptance. Acceptance by narrower
 scope is not adopted: a consumer accepts a protocol as a whole.
+
+**Decided (2026-11-29): the pin is the chains, written out.** For each
+guarantee, the entry lists each chain to a cause as a list of `::` paths, from
+the protocol's package to the cause, which the config grammar already parses:
+
+```text
+shop = {
+    path = "../shop"
+    accept_unverified = {
+        Orders = {
+            bounded_size = [
+                [shop::Order.blob, uploads::Upload.data, blobs::Blob]
+            ]
+        }
+    }
+}
+```
+
+`comline accept` writes it, and nobody is expected to type it. A reviewer sees
+what was accepted, and a diff shows exactly which cause is new. A hash of the
+chains was considered: it is shorter, but a diff of it says only that something
+moved.
+
+The set form of today, `Orders = ["bounded_size"]`, records no chain, so at
+format 4 it matches nothing and is asked again
+([format 4](../ir-migrations/format-4.md#acknowledgements)).
 
 ### A newer spec that finds an existing loss
 
