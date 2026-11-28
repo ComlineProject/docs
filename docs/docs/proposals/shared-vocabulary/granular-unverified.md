@@ -205,8 +205,8 @@ so a new inner cause still asks for re-acceptance. Acceptance by narrower
 scope is not adopted: a consumer accepts a protocol as a whole.
 
 **Decided (2026-11-29): the pin is the chains, written out.** For each
-guarantee, the entry lists each chain to a cause as a list of `::` paths, from
-the protocol's package to the cause, which the config grammar already parses:
+guarantee, the entry lists each chain to a cause as a list of paths, from the
+protocol's package to the cause:
 
 ```text
 shop = {
@@ -220,6 +220,14 @@ shop = {
     }
 }
 ```
+
+A hop is written the way core already prints it in diagnostics, `diff` and
+`inspect`: `::` between namespace segments and the type, `.` before a member,
+so `shop::Order.blob` is the field `blob` of `shop::Order`. No source file
+addresses a field today, so this adds no second convention. The config
+grammar's `::` value accepts no `.` yet, and allowing one `.member` after
+the last segment is part of
+[core#317](https://github.com/ComlineProject/core/issues/317).
 
 `comline accept` writes it, and nobody is expected to type it. A reviewer sees
 what was accepted, and a diff shows exactly which cause is new. A hash of the
