@@ -69,8 +69,9 @@ Each is a **scripted history**: snapshots of the sources and the actions between
 commit), and, for one package, two heads left by a Git merge. They live in `core/tests/migrations/corpus/`.
 
 **The stores.** For each format that has a step out of it, the real `.comline/` that the real core of that format built
-from each script, committed under `core/tests/migrations/stores/format-<N>/<package>/`, with a `PRODUCED_BY` file (the
-revision, the digest of the lockfile, the toolchain, the command). A store is a few objects per version, so the corpus
+from each script, committed under `core/tests/migrations/stores/format-<N>/<package>/`, with one `PRODUCED_BY` file per format,
+`stores/format-<N>/PRODUCED_BY` (the revisions, the digest of the lockfile, the toolchain, the command), since every
+package of a format is built by the same CLI. A store is a few objects per version, so the corpus
 stays small. A format that gains a [ledger row](formats.md#format-3-is-a-family) while it is current gets a second set
 for the row, so a store of each level is covered.
 
