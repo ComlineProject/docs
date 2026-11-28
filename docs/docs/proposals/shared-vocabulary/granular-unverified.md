@@ -214,7 +214,7 @@ shop = {
     accept_unverified = {
         Orders = {
             bounded_size = [
-                [shop::Order.blob, uploads::Upload.data, blobs::Blob]
+                [shop::orders::Order.blob, uploads::api::Upload.data, blobs::api::Blob]
             ]
         }
     }
@@ -222,8 +222,13 @@ shop = {
 ```
 
 A hop is written the way core already prints it in diagnostics, `diff` and
-`inspect`: `::` between namespace segments and the type, `.` before a member,
-so `shop::Order.blob` is the field `blob` of `shop::Order`. No source file
+`inspect`: the full namespace with `::`, the package then the schema, then the
+type, and `.` before a member. So `shop::orders::Order.blob` is the field
+`blob` of the type `Order` in the `orders` schema of `shop`. The schema is
+always there, so two schemas of one package never read alike. A package
+further up the chain is named as the package that depends on it names it,
+with a short id suffix only when two such names collide (decided
+2026-11-29, core#314). No source file
 addresses a field today, so this adds no second convention. The config
 grammar's `::` value accepts no `.` yet, and allowing one `.member` after
 the last segment is part of
