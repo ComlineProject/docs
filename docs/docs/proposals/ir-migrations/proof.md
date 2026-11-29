@@ -69,8 +69,9 @@ Each is a **scripted history**: snapshots of the sources and the actions between
 commit), and, for one package, two heads left by a Git merge. They live in `core/tests/migrations/corpus/`.
 
 **The stores.** For each format that has a step out of it, the real `.comline/` that the real core of that format built
-from each script, committed under `core/tests/migrations/stores/format-<N>/<package>/`, with a `PRODUCED_BY` file (the
-revision, the digest of the lockfile, the toolchain, the command). A store is a few objects per version, so the corpus
+from each script, committed under `core/tests/migrations/stores/format-<N>/<package>/`, with one `PRODUCED_BY` file per format,
+`stores/format-<N>/PRODUCED_BY` (the revisions, the digest of the lockfile, the toolchain, the command), since every
+package of a format is built by the same CLI. A store is a few objects per version, so the corpus
 stays small. A format that gains a [ledger row](formats.md#format-3-is-a-family) while it is current gets a second set
 for the row, so a store of each level is covered.
 
@@ -81,10 +82,14 @@ is released, built by that release's core, and keeps them for ever ([after 1.0](
 
 ### Regenerating
 
-`cargo xtask ir-fixtures --format N` checks the recorded revision out into a worktree outside the repository, builds
-it with its lockfile and `--locked`, and runs each script. Core's only non-determinism is the author (`USER`, or
-`whoami`) and the timestamp (`SystemTime`), so the generator sets the first and runs under a fake clock
-(`faketime`, on Linux). A store regenerated that way is **byte for byte** the committed one, and `--check` says so.
+**Decided (2026-11-28):** the stores are built by the **CLI**, not an `xtask` or a maker in core. A plain shell script
+in `core/tests/migrations/fixtures/`, run only by its CI job, installs `comline` at the recorded CLI revision (the one
+that pins the recorded core) with its lockfile and `--locked`, and runs each script as real commands (`comline new`,
+`build`, `release`). Format 3's closing core is the **base commit of the format 4 pull request**, and `PRODUCED_BY`
+records the CLI and core revisions. Core's only non-determinism is the author (`USER`, or `whoami`) and the timestamp,
+so the script sets the first and the timestamp comes from `SOURCE_DATE_EPOCH`, the reproducible-builds variable the
+CLI reads, with no fake clock. A store regenerated that way is **byte for byte** the committed one, and `--check`
+says so.
 The committed bytes are the fixtures; regeneration is what shows they are what that core made. A weekly job runs
 `--check` for every recorded format, so a yanked crate or a vanished revision shows within a week and not when a
 fixture is needed. The committed stores don't depend on it.
@@ -115,7 +120,7 @@ Fixtures are fixed histories. The differential test draws random ones.
   files and has no dependency on core. Add **histories**: a sequence of edits (add a field, swap a type, add or
   remove a dependency, change a handshake or a bound, release), with proptest strategies for the property tests
   and `Arbitrary` for the fuzzer, as for the guarantee oracle.
-- **The old side runs out of process.** The CLI (or maker) built at the recorded revision of the previous format is run over the
+- **The old side runs out of process.** The CLI built at the recorded revision of the previous format is run over the
   rendered package, and its `.comline/` is read back. The binary is built once per `(revision, lockfile, toolchain)`
   and cached in CI. The only exchange is the file system.
 - **The current side runs in the test:** the current core builds the same history, `migrate` runs on the old store, and
@@ -172,7 +177,7 @@ running on every pull request because the stores are committed:
 |---|---|
 | **Seal** | a sealed format's directory differs from `formats/MANIFEST`, so a frozen type, a codec or a schema document changed after its format was superseded |
 | **`live ≡ frozen(current)`** | the core's types and the frozen copy of the current format encode differently, or can't decode each other's, for a fixture or a random value |
-| **Golden fresh build** | a fresh build of each fixture source has different tree hashes from `expected/`, unless the pull request adds a [ledger](formats.md#each-format-is-written-down) row (and the frozen copy) or bumps |
+| **Golden fresh build** | a fresh build of each fixture source has different tree hashes from `expected/`, unless the pull request adds a [ledger](formats.md#each-format-is-written-down) row (and the frozen copy) or bumps. A golden file that is changed, deleted or renamed is a moved hash. A new one, for a fixture added to the corpus, is not, provided the pull request leaves `core/src/` and `core/formats/` alone: recorded from a changed core, it would prove nothing |
 | **Bump check** (`xtask check-format-bump`) | `CURRENT_IR_FORMAT_VERSION` changed, and the pull request lacks any of: `formats/v<C>/` with its four files; a step `C-1 → C` with `unknown`, `up` and `down`; fixtures for every ledger row of `C-1`; the previous format's seal in the manifest; a row in the CAS guide's stamp table |
 | **The square, the laws** | any of the above tests fails. A step with no tests can't be there: the bump check requires the fixtures, and the square runs on them |
 | **Pin gate** | a golden pin of a fixture dependency moved, and the pull request doesn't declare it ([hashes](hashes-and-history.md#pins)) |
