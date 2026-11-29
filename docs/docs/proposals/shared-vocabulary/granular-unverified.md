@@ -158,7 +158,7 @@ matches does one of two things:
 
 - **A consumer's acceptance** (`accept_unverified`, below) is pinned in the
   consumer's `config.idp`. The build refuses, names the new cause and points to
-  `comline accept`.
+  `comline deps accept`.
 - **A marker in a package's own source** carries no pin in the text. A new
   cause that an existing marker already covers, at its scope, isn't refused in
   that package. Its build reports a **major change**, because what the package
@@ -243,14 +243,66 @@ grammar's `::` value accepts no `.` yet, and allowing one `.member` after
 the last segment is part of
 [core#317](https://github.com/ComlineProject/core/issues/317).
 
-`comline accept` writes it, and nobody is expected to type it. A reviewer sees
+`comline deps accept` writes it, and nobody is expected to type it. A reviewer sees
 what was accepted, and a diff shows exactly which cause is new. A hash of the
 chains was considered: it is shorter, but a diff of it says only that something
 moved.
 
 The set form of today, `Orders = ["bounded_size"]`, records no chain, so at
 format 4 it matches nothing and is asked again
-([format 4](../ir-migrations/format-4.md#acknowledgements)).
+([format 4](../ir-migrations/format-4.md#acknowledgements)). Until then it
+keeps working, with a one-line hint that it is not pinned. Running
+`comline deps accept` on a protocol rewrites that protocol's set-form entry
+into the pinned form; entries for other protocols are left as written.
+
+**Decided (2026-11-30): a chain with no hops is pinned as one quoted cause
+token.** Some chains have no hops: a guarantee given up by a handshake, a
+package or protocol setting, an encoding without vectors, or a value written
+directly in an argument. Such a chain is one quoted token in core's spelling,
+in place of the hops:
+
+```text
+Orders = {
+    schema_agreement     = [["handshake = none"]]
+    encoding_conformance = [["format com.acme.f@1"], ["framing com.acme.fr@1 in uploads"]]
+    bounded_size         = [
+        [shop::orders::Order.blob, uploads::api::Upload.data, blobs::api::Blob],
+        ["Orders.send(note)"]
+    ]
+}
+```
+
+- A package setting is `"handshake = none"`, and a protocol's own is
+  `"@handshake = none"`. An encoding is `"format <name>"` or
+  `"framing <name>"`; one declared in a dependency adds `in <package>`, named as
+  the package being built names it.
+- **For a value written directly in an argument, the token is the entry**, as
+  core prints it: `"Orders.send(note)"`, `"Orders.send return"`. The cause is
+  the argument itself, so the entry is part of the chain's identity, and a new
+  unbounded argument asks again. For a chain with hops the entry stays
+  metadata: a second function taking the same type reaches the same cause.
+- A hop carries a short id after the package, `blobs#1a2b3c4d::api::Blob`, when
+  two packages on a chain share a name. If a second package of that name joins a
+  chain, the hop's spelling changes and the pin asks again.
+- A cause the build can't see ([fail closed](#fail-closed)) is never written
+  and never accepted.
+- Chains are compared as a set, in any order. `comline deps accept` writes them
+  sorted.
+
+**Decided (2026-11-30): a pinned chain that no longer exists is a warning.**
+The entry accepted more than is given up now. Nothing more is given up, so
+this is not a refusal, in the way narrowing a marker is not a major change. The
+build names the chain, and `comline deps accept` trims it. This differs from
+the set form, which has to match exactly.
+
+**Decided (2026-11-30): more than 256 chains is refused, on both sides.** At
+most 256 chains are kept for a protocol, all its guarantees together. A
+protocol with more is refused in its own package's build
+(`unverified::too-many-chains`), so that nobody publishes a protocol no
+consumer can accept, and in a consumer's build of a package already
+published. A marker never removes a chain, so the message doesn't ask for a
+narrower marker. It asks to **bound the shared type or the field** (give it a
+maximum), so that fewer paths reach a cause.
 
 ### A newer spec that finds an existing loss
 
@@ -268,7 +320,9 @@ protocol may turn out to give it up although its schema didn't change.
 ### Fail closed
 
 If the build can't see a dependency's declarations or IR, it counts the
-guarantee as given up and refuses. An editor's incomplete view can show a
+guarantee as given up and refuses. **Decided (2026-11-30):** this includes a
+dependency resolved without its source (so with no chains to compare) that has
+unverified protocols: it is refused, not accepted on its set. An editor's incomplete view can show a
 warning instead, but a build never judges with less than the full picture.
 Any path that does is a safety bug. Known today: `compat` and `diff` don't see
 a dependency's encoding declarations (core#206).
