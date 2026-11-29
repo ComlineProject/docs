@@ -123,15 +123,24 @@ Acknowledgement is **per package, never inherited:**
 
 ```text
 A::Blob = bytes              A marks it:  @unverified(bounded_size = "legacy gateway")
-B::Upload { data: A::Blob }  B must acknowledge it (on Upload, the field, or a protocol reaching it)
+B::Upload { data: A::Blob }  if a protocol of B reaches it, B acknowledges it (on Upload, the field, or that protocol)
 C::Order  { blob: B::Upload } C must acknowledge it too
 ```
 
-- Each package whose types or protocols reach a cause acknowledges it **once**,
+- Each package whose protocols reach a cause acknowledges it **once**,
   anywhere on the path inside that package. Within one package the author
   already sees the path; every package boundary asks again.
 - A's reason travels along as the **origin**, and is shown at every hop, but
   A's marker satisfies only A.
+- **Decided (2026-11-29): a package is asked only about what its own
+  protocols reach.** A package whose types lie on a chain but none of whose
+  protocols reaches the cause isn't asked. A library of types alone gives
+  nothing up by itself, so asking it would protect nothing more. Its place on
+  the chain is recorded as *not asked*, with its marker's reason when it has
+  one. The package whose protocol reaches the cause is always asked, and so is
+  every consumer of that protocol, so nothing is given up without them.
+  Found by the chain oracle ([core#314](https://github.com/ComlineProject/core/issues/314),
+  [core#322](https://github.com/ComlineProject/core/issues/322)); it is the rule core already applies.
 - Diagnostics, `inspect`, hover and generated docs show the whole chain:
   *"`C::Orders` gives up `bounded_size`: `C::Order.blob` → `B::Upload.data` →
   `A::Blob` (`bytes` without a maximum). A's reason: 'legacy gateway'."*
