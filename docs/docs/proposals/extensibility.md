@@ -296,7 +296,7 @@ What decides a connection under `comline@2`:
 
 > **Built for handshakes** ([core#132](https://github.com/ComlineProject/core/pull/132)):
 > `@unverified`, the frozen set, its diagnostics, the version comparison and
-> `accept_unverified`, and `comline accept` / `comline add` asking before they
+> `accept_unverified`, and `comline deps accept` / `comline deps add` asking before they
 > write it ([cli#89](https://github.com/ComlineProject/cli/pull/89)).
 > The editor reports an unaccepted dependency on its `config.idp` entry, with
 > a quick fix
@@ -417,7 +417,7 @@ Some cases aren't on a protocol:
     the set grows. It's the one place guarantee names are written; on the
     producer's side core works them out.
   - **Nobody types it by hand:** the build error offers a quick fix, and
-    `comline accept billing::Billing` writes the entry, as ids are written
+    `comline deps accept billing::Billing` writes the entry, as ids are written
     into the source on build.
 - **Diagnostics:** given-up guarantees get their own code family
   (`unverified::schema-agreement`, …) under `diagnostics.<code>.level`, so an

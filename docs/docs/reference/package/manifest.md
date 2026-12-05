@@ -59,7 +59,7 @@ settings = {
 | `code_generation` | `{ languages = { <language>#<version> = {} ... } }` | The languages the package can be generated as, each with the oldest toolchain its output must build on. `comline build` proves each one. See [Language versions](../../guides/codegen/generating-code.md#language-versions). |
 | `wire` | `{ format = "..." framing = "..." }` | The format and framing every protocol uses unless it says otherwise. Defaults: `packed@1` and `datagram@3`. See [Wire defaults](../../guides/packages/index.md#wire-defaults). |
 | `handshake` | `"comline@1"`, `"comline@2"` or `"none"`, or `{ name = "comline@2" scope = "package" }` to set [its parameters](../wire/handshakes/comline@2.md#parameters) | What a protocol with no `@handshake` runs before its first call. Default `comline@2`, or `comline@1` in a package whose protocols aren't all on `datagram@3`. See [Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee). |
-| `dependencies` | a dictionary of entries by name | Other packages this one imports, from a path or a git commit, each optionally pinned by `hash`, and what it accepts of their [`@unverified`](../../guides/idl/protocol.md#giving-up-a-guarantee) protocols (`accept_unverified`). See [Dependencies](../../guides/packages/index.md#dependencies). |
+| `dependencies` | a dictionary of entries by name | Other packages this one imports, from a path or a git commit, each optionally pinned by `hash`, and what it accepts of their [`@unverified`](../../guides/idl/protocol.md#giving-up-a-guarantee) protocols ([`accept_unverified`](#accepting-a-dependencys-unverified-protocols)). See [Dependencies](../../guides/packages/index.md#dependencies). |
 | `settings` | a dictionary, or `<dependency>::settings::<Preset>` | The package-wide authoring policy every schema starts from. See [Settings](../../guides/idl/settings.md). |
 | `encodings` | a dictionary of entries by name | The formats, framings and handshakes this package defines. See [Formats and framings](../../developer/extending/encodings.md). |
 | `publish_registries` | a dictionary of registries by name | Where the package can be published. Planned; see [Publishing](../../guides/packages/index.md#publishing). |
@@ -67,6 +67,71 @@ settings = {
 An unknown key, a value of the wrong kind, or a dependency that doesn't
 resolve fails `comline check` and `comline build`, and the editor reports it
 as you type.
+
+## Accepting a dependency's `@unverified` protocols
+
+A dependency's entry accepts what its [`@unverified`](../../guides/idl/protocol.md#giving-up-a-guarantee)
+protocols give up with `accept_unverified`. It is pinned to the causes: for each
+protocol, each guarantee lists the **chains** to the causes it is given up
+through.
+
+```idp title="config.idp"
+dependencies = {
+    c = {
+        path = "../c"
+        accept_unverified = {
+            Orders = {
+                bounded_size = [
+                    [c::api::Order.blob, b::api::Upload.data, a::api::Blob],
+                    ["Orders.send(note)"]
+                ]
+                schema_agreement = [["handshake = none"]]
+            }
+        }
+    }
+}
+```
+
+- **The guarantee** is `schema_agreement`, `encoding_agreement`,
+  `encoding_conformance`, `version_honesty` or `bounded_size`. A guarantee with
+  no chain is an error: leave it out instead.
+- **A chain with hops** is the path from the protocol to the cause, one hop for
+  each declaration: the full namespace with `::` (the package as this package
+  names it, then the schema, then the type), and `.member` after the type when
+  the path leaves it through a field. `c::api::Order.blob` is the field `blob`
+  of `Order` in the `api` schema of `c`. Where two packages on a chain share a
+  name, the package carries a short id (`a#1a2b3c4d::api::Blob`).
+- **A chain with no hops** is one quoted cause token, in the spelling core
+  prints: `"handshake = none"` (a package setting; a protocol's own is
+  `"@handshake = none"`), `"format X in pkg"` or `"framing X in pkg"` for an
+  encoding without vectors (`in pkg` only for one a dependency declares), and
+  for a value written directly in an argument, its entry, as in
+  `"Orders.send(note)"`.
+- **The chains are a set**, compared in any order.
+
+Nobody writes this by hand: [`comline deps accept`](../tools/cli/index.md)
+writes it, and `comline deps add` and `comline deps pin` do too, after showing
+what is being accepted.
+
+What the build does with it:
+
+- **A cause with no pin stops the build,** even behind a guarantee that is
+  already accepted. When a dependency's update gives up through a new chain, the
+  build names it, marked new, until it is accepted again.
+- **A pin with no cause is a warning.** The entry accepts more than the protocol
+  gives up now, so nothing more is given up; the warning names the chain, and
+  `comline deps accept` trims it.
+- **More than 256 chains for a protocol is refused,** all its guarantees counted
+  together, in the dependency's own build and in yours. The way out is to bound
+  the shared type or the field that holds it (give it a maximum), so that fewer
+  paths reach a cause; a marker removes no chain. An entry that pins more than
+  256 is an error.
+- **A dependency whose source the build can't see fails closed.** With no
+  chains to compare, what it gives up counts as given up and can't be accepted,
+  and so does any part of its chains that can't be seen.
+- **The older set form is still read.** `Orders = ["bounded_size"]` accepts the
+  protocol for exactly that set, and pins nothing. `comline deps accept` on that
+  protocol rewrites it as pins; entries for other protocols are left as written.
 
 ## What's frozen, and what changes the version
 

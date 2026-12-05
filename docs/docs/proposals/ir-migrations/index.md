@@ -116,7 +116,7 @@ Settled with the user, and written into the pages:
 | Bridge releases | how long one is supported is decided at 1.0 |
 | First client | the 3→4 step of #222's chains, end to end, before 1.0 |
 | Format documents | `SCHEMA.md` in core is the source for every format's document; the CAS guide describes only the current format |
-| Unpinned acceptances at 3→4 | an unpinned `accept_unverified` entry is re-asked, not accepted: the build stops and names `comline accept`; `config.idp` is never rewritten automatically |
+| Unpinned acceptances at 3→4 | an unpinned `accept_unverified` entry is re-asked, not accepted: the build stops and names `comline deps accept`; `config.idp` is never rewritten automatically |
 
 Binaries from before this proposal delete a store whose stamp they don't expect. They are out of scope.
 
