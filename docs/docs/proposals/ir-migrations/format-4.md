@@ -71,7 +71,7 @@ the store:
 | | Where it is | At format 4 |
 |---|---|---|
 | **The author's marker** (`@unverified …`) | the source | Unchanged, and still valid: the plain form acknowledges what core computes at its scope. The frozen record of it is rebuilt by each build |
-| **A consumer's acceptance** (`accept_unverified = { Billing = […] }`) | the consumer's `config.idp` | Pinned to chains in format 4. An existing entry is a set and has no pin, so it matches nothing, and the build **asks again**: it refuses, names each protocol, shows what is now recorded (the guarantee, the chain, the origin's reason), and prints the entry. `comline accept` is the existing way to write it |
+| **A consumer's acceptance** (`accept_unverified = { Billing = […] }`) | the consumer's `config.idp` | Pinned to chains in format 4. An existing entry is a set and has no pin, so it matches nothing, and the build **asks again**: it refuses, names each protocol, shows what is now recorded (the guarantee, the chain, the origin's reason), and prints the entry. `comline deps accept` is the existing way to write it |
 | **A package's own `unverified = { … }`** | its `config.idp`, next to the setting | Pinned to the setting. The same re-asking applies, once, for a package that wrote it |
 
 This is the intended behaviour of [core#222](https://github.com/ComlineProject/core/issues/222): "a new cause, or a swapped
@@ -82,7 +82,7 @@ defaults with maxima the author typed, never guessed
 (`bounds_migration.rs`). Here the offer is each acceptance, with what it now covers, and the author decides.
 
 **Decided:** at the 3→4 transition an unpinned `accept_unverified` entry is **re-asked, not accepted**. The build stops and
-names `comline accept`, which records the acceptance again with its chain. `config.idp` is never rewritten automatically.
+names `comline deps accept`, which records the acceptance again with its chain. `config.idp` is never rewritten automatically.
 This differs from old dependency pins, which [verify through `down` and are accepted with a notice](hashes-and-history.md#pins):
 a pin that verifies through `down` proves the content is unchanged, but an unpinned acceptance proves nothing about which
 causes it covered.

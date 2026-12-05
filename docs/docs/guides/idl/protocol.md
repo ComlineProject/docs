@@ -244,13 +244,18 @@ that out; the schema only says *that* something is unverified and *why*:
 - **Giving one up is a major change;** restoring one is minor. Restoring version
   honesty, by leaving `comline@2`'s `same_version_differs = warn`, is a patch.
 - **Every consumer accepts it,** under the dependency in its own `config.idp`,
-  for exactly the set given up:
+  pinned to the chains through which each guarantee is given up:
 
   ```
   dependencies = {
       billing = {
           path = "../billing"
-          accept_unverified = { Billing = ["schema_agreement", "encoding_agreement"] }
+          accept_unverified = {
+              Billing = {
+                  schema_agreement = [["@handshake = none"]]
+                  encoding_agreement = [["@handshake = none"]]
+              }
+          }
       }
   }
   ```
@@ -260,9 +265,64 @@ that out; the schema only says *that* something is unverified and *why*:
   `billing::Billing`) does the same for one already declared. In the editor,
   the dependency's entry in `config.idp` shows the error, with a quick fix
   that writes the line. Until it's accepted, the build fails, printing the
-  entry. The list is a snapshot: if a
-  later version of the dependency gives up more, the build stops again until
-  `comline deps accept` is run again.
+  entry. The entry is a snapshot of the causes: if a later version of the
+  dependency gives up through a new one, even of a guarantee already accepted,
+  the build stops again until `comline deps accept` is run again.
+
+### Accepting what a dependency gives up
+
+Take three packages: `c`'s protocol `Orders` takes an `Order` whose `blob` is an
+`Upload` of `b`, whose `data` is a `Blob` of `a`, and `a`'s `Blob` is a `u8[]`
+with no maximum. `c` marks `Orders` `@unverified`, and a package depending on
+`c` has accepted that. Then `b`'s `Upload` gains a `thumb`, also a `Blob`.
+`comline check` stops, although `bounded_size` was accepted, because a new chain
+reaches the cause; `comline deps accept` shows both chains and writes them:
+
+```
+$ comline check
+error validation failed:
+
+dependency 'c':
+protocol `Orders` of `c` now gives up bounded_size through a cause not accepted:
+  `bounded_size` through a cause that was not accepted (1 already accepted):
+    NEW  c::api::Order.blob → b::api::Upload.thumb → a::api::Blob
+         `u8[]` has no maximum, in `a`: "legacy gateway, sized by the gateway"
+  help: read it, then record it with `comline deps accept c::Orders`, which writes the chain into `accept_unverified` in config.idp
+
+$ comline deps accept c --yes
+• Checking c
+warning c has 1 unverified protocol:
+  Orders gives up bounded size: "orders carry uploads as they are"
+    bounded_size: c::api::Order.blob → b::api::Upload.thumb → a::api::Blob  (new)
+      `u8[]` has no maximum, in `a`: "legacy gateway, sized by the gateway"
+    bounded_size: c::api::Order.blob → b::api::Upload.data → a::api::Blob
+✓ Accepted Orders from c in config.idp
+
+dependencies = {
+    c = {
+        path = "../c"
+        accept_unverified = {
+            Orders = {
+                bounded_size = [
+                    [c::api::Order.blob, b::api::Upload.data, a::api::Blob],
+                    [c::api::Order.blob, b::api::Upload.thumb, a::api::Blob]
+                ]
+            }
+        }
+    }
+}
+```
+
+Accepting is a choice you write down, so it is never silent: the command shows
+each chain, the new ones first and marked, with the cause and the reason its
+author gave, and on a terminal asks (default no). The
+[manifest reference](../../reference/package/manifest.md#accepting-a-dependencys-unverified-protocols)
+has what an entry can hold and how the build treats it: a pin whose chain is
+gone is a warning, more than 256 chains for a protocol is refused (bound the
+shared type or the field that holds it), a dependency whose source the build
+can't see fails closed, and the older form, a list of guarantees such as
+`Orders = ["bounded_size"]`, still works until `comline deps accept` rewrites
+it as pins.
 
 How a call travels between caller and implementation is the
 [runtime](../runtime/index.md)'s job, over a pluggable
