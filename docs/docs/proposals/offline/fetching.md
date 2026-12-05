@@ -9,7 +9,7 @@ what must a fetched copy prove before it's used?
 
 Two different acts, which today are mixed:
 
-- **Choosing** what a package depends on: `comline add`, and a future
+- **Choosing** what a package depends on: `comline deps add`, and a future
   `comline update`. It writes pins (a commit, a version, a hash) into
   `config.idp`, and is the only act that may look for something new. It uses
   the network only because the user asked.

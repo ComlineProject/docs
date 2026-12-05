@@ -14,7 +14,7 @@ doesn't exist. The language server never fetches anything itself.
 | `dependencies` block in `config.idp` (`Path` / `Git` / `Registry`) | ✅ parsed (core#50) |
 | `Path` + `Git` resolution, hash check, CAS vendoring | ✅ `comline-core`'s opt-in `deps` feature (core#50); the CLI enables it, so `comline check` / `build` resolve dependencies |
 | `Registry` dependencies | parsed, then rejected: there's no registry server yet (`package-registry` is on hold) |
-| `comline add` | ✅ resolves the dependency, then writes its entry with `hash` pinned (cli#40) |
+| `comline deps add` | ✅ resolves the dependency, then writes its entry with `hash` pinned (cli#40) |
 | Editor: `use` of a local schema | ✅ resolved across the whole package, open or not (language-server#22–#25) |
 | Editor: `use` of a dependency | ✅ resolved for path dependencies and fetched git pins; hover, go-to-definition, completion work into them (language-server#26) |
 | Unresolved imports | ✅ rejected by `comline check` / `build` (core#59, cli#38) and reported by the editor with a "did you mean" quick fix (language-server#26) |
@@ -135,11 +135,11 @@ Key completion and hover for dependency entries already exist client-side
 Checking the declared `hash` needs a full compile of the dependency. That stays
 with `comline check`.
 
-### 5. `comline add`
+### 5. `comline deps add`
 
 ```
-comline add shared_types ../shared-types
-comline add net --git https://github.com/acme/net --commit 4f2c9e1 --version 1.2.0
+comline deps add shared_types ../shared-types
+comline deps add net --git https://github.com/acme/net --commit 4f2c9e1 --version 1.2.0
 ```
 
 Shipped in cli#40. A path dependency is a positional directory rather than
@@ -153,7 +153,7 @@ It:
 3. writes `hash = "blake3:…"`: the pin `resolve` computes, and otherwise only
    suggests ("Consider pinning"). `--no-hash` leaves it out.
 
-A side effect that helps the editor: after `comline add`, a `Git` dependency's
+A side effect that helps the editor: after `comline deps add`, a `Git` dependency's
 cache checkout exists, so the editor can index it immediately. The registry form
 waits for a registry.
 
@@ -168,7 +168,7 @@ waits for a registry.
 3. ✅ **language-server**: unresolved-import errors, worded like the build's,
    with a "did you mean" quick fix (language-server#26), and completion for
    `use` paths (language-server#27).
-4. ✅ **cli**: `comline add` (cli#40).
+4. ✅ **cli**: `comline deps add` (cli#40).
 5. **core**: ✅ reject unresolved imports in builds (core#59, in the CLI since
    cli#38). That also rejected relative prefixes in glob and `{ ... }`
    imports, which never resolved; core#61 fixed them (cli#39), and core#65

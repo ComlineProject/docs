@@ -264,10 +264,14 @@ that out; the schema only says *that* something is unverified and *why*:
   up and asks before writing it, and `comline deps accept billing` (or
   `billing::Billing`) does the same for one already declared. In the editor,
   the dependency's entry in `config.idp` shows the error, with a quick fix
-  that writes the line. Until it's accepted, the build fails, printing the
-  entry. The entry is a snapshot of the causes: if a later version of the
-  dependency gives up through a new one, even of a guarantee already accepted,
-  the build stops again until `comline deps accept` is run again.
+  that writes the set form, `Billing = ["schema_agreement", "encoding_agreement"]`,
+  naming what the protocol gives up; pinning to chains is what `comline deps accept`
+  does. Until it's accepted, the build fails, printing the entry. The entry pinned to chains is
+  a snapshot of the causes: if a later version of the dependency gives up
+  through a new one, even of a guarantee already accepted, the build stops
+  again until `comline deps accept` is run again. A guarantee accepted in the
+  set form is accepted through any chain, so a new cause doesn't stop the build;
+  `comline deps accept` rewrites a set as pins.
 
 ### Accepting what a dependency gives up
 
