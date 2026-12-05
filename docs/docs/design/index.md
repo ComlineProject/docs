@@ -49,5 +49,5 @@ Each page carries a status and links the issues / PRs that carry it out.
   *In use.*
 - [Dependency packages in the editor](editor-dependency-packages.md) — how the
   language server should resolve `use` across `config.idp` dependencies without
-  fetching anything, rejecting unresolved imports, and where a `comline add`
+  fetching anything, rejecting unresolved imports, and where a `comline deps add`
   fits. *Implemented.*

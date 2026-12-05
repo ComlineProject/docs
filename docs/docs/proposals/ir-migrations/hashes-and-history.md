@@ -57,7 +57,7 @@ expressed in N**, and a pin is never accepted otherwise.
 3. **If the content uses something N lacks** (a dependency that now has chain markers, with format 4), the witness is
    not defined, no older pin can match, and the error says what is new: "this pin was made under IR format 3; the
    dependency now records chains that it couldn't have covered. Review it and re-pin: `hash = "…"`". The command that
-   writes a re-pin exists already as a request (`comline add --repin`, or the future `update`, core#261).
+   writes a re-pin exists already as a request (`comline deps add --repin`, or the future `update`, core#261).
 4. **`config.idp` is never rewritten** by a migration or by this check.
 5. Cost is only on a mismatch, as `mismatch_message` is today, and only through the formats that still have steps.
 
@@ -77,7 +77,7 @@ told why.
 **Decided:** a pin that verifies through the witness is **accepted, with a one-line notice** that suggests a re-pin
 ("this pin was made under IR format N and still verifies; re-pin to move to the current one: `hash = "…"`"). It is never
 silent and never a failure. Accepting is sound by the argument above: the content has nothing the pin didn't cover. The
-re-pin is the user's, by hand or with `comline add --repin`; nothing rewrites `config.idp`. Option B stays available if
+re-pin is the user's, by hand or with `comline deps add --repin`; nothing rewrites `config.idp`. Option B stays available if
 the bridge turns out too costly to keep through many formats.
 
 The pin gate in [the proof](proof.md#the-gate) makes the move visible: a change that moves the *fresh* pin of a fixture

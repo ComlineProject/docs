@@ -245,7 +245,7 @@ Each target's files are reported as a tree:
 generated at once. `--dry-run` and `--list` are independent: the first decides
 whether anything is written, the second how it is reported.
 
-`comline clean` removes the generated output (the whole `out` directory when it
+`comline generation clean` removes the generated output (the whole `out` directory when it
 is a dedicated one, e.g. `generated/`). It leaves `.comline/` alone —
 `comline reset` is the command that discards the version history.
 

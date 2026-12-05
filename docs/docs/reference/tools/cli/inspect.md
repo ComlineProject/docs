@@ -21,7 +21,7 @@ For each protocol, the package's own and then its dependencies':
 - **The choices:** the format, framing and handshake it resolves to, their
   parameters, and where each came from.
 - **The guarantees:** schema agreement, encoding agreement, encoding
-  conformance and version honesty. Each one is held or given up. A given-up
+  conformance, version honesty and bounded size. Each one is held or given up. A given-up
   one shows the cause and whether it's been accepted. The protocol's
   `@unverified` reason is shown with its choices.
 - **The compatibility facts**, for your own protocols, once the package has
@@ -49,6 +49,8 @@ The causes are core's, the same ones `comline check` reports:
   state that guarantee.
 - `framing `<name>` ships no conformance vectors` (or `format`): nothing proves
   an implementation encodes what the name promises.
+- `a string, list or nesting it reaches has no maximum`: the protocol gave up
+  `bounded_size` ([maxima](../../../guides/idl/types.md#every-string-and-list-has-a-maximum)).
 
 What the official encodings state and establish is listed in
 [Official encodings](../../wire/official-encodings.md).
@@ -77,6 +79,7 @@ protocol api::Orders (shop)
   encoding agreement     held
   encoding conformance   held
   version honesty        held
+  bounded size           held
 
   api::Orders as of build 0.2.0-dev.1
   line       0.2.0
@@ -99,6 +102,7 @@ protocol api::Legacy (shop)
       acceptance: up to each consumer's config.idp
   encoding conformance   held
   version honesty        held
+  bounded size           held
 ```
 
 The report goes to stdout. Without `--plain`, held and given-up rows are
