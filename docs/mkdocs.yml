@@ -213,6 +213,7 @@ nav:
     - Package wire defaults: 'proposals/package-wire-defaults.md'
     - Return forms: 'proposals/return-forms.md'
     - Transports: 'proposals/transports.md'
+    - Envelopes: 'proposals/envelopes.md'
     - 'Named connections':
       - 'proposals/named-connections/index.md'
       - 'Options': 'proposals/named-connections/options.md'

@@ -1,0 +1,152 @@
+# Envelopes
+
+Status: **accepted** 2026-12-07, not implemented · Renames framings and the
+`datagram` family · Relates to [Transports](transports.md),
+[Packet dispatch](packet-dispatch/index.md) and
+[`datagram@4`](dependency-protocols/datagram@4.md)
+
+**The question:** Comline calls the layer that wraps a call in a frame a
+**framing**. Everywhere else, framing means splitting a byte stream into
+messages, which in Comline is the transport's job (the `u32` length prefix).
+And the official family, `datagram@N`, suggests UDP, though it runs over any
+transport and by default over TCP. What should each be called?
+
+Where things stand:
+
+- **The layer is named in everything a user writes:** the `wire = { framing }`
+  key, the `@framing` annotation, `settings.annotations.framing`,
+  `kind = "framing"` in encoding declarations, and the `framings = { … }`
+  block that packet dispatch decided on but hasn't built.
+- **And in what they read:** `comline inspect`, diagnostic codes
+  (`validation::reverse-calls-need-framing`,
+  `validation::format-doesnt-fit-framing`), `RuntimeError::Framing`, the C ABI's
+  `COMLINE_ERR_FRAMING` and `COMLINE_ERR_UNKNOWN_FRAMING`, and the conformance
+  profiles and vectors.
+- **Stream delimiting is also called framing**, in the conformance reference's
+  [stream framing](../reference/conformance/wire.md#stream-framing).
+- **`datagram@1` to `@3` are built**, with `datagram` accepted as a spelling
+  of `@1`. `datagram@4` is accepted but not built, and `comline.packet@1` is a
+  draft.
+- **"Envelope" today names part of a reply:** the outcome byte (`00` ok, `01`
+  error, `02` fault) and what follows.
+- **"Call system"** names the whole stack (format, framing, handshake and
+  transport) in [Call systems & serialization](../guides/runtime/call-system.md).
+
+## Decision
+
+### The names
+
+| Today | Becomes |
+|---|---|
+| framing, the layer | **envelope** |
+| `wire = { framing = … }`, `@framing`, `settings.annotations.framing` | `wire = { envelope = … }`, `@envelope`, `settings.annotations.envelope` |
+| `kind = "framing"`, a profile's kind | `kind = "envelope"` |
+| `framings = { … }` (packet dispatch, not built) | `envelopes = { … }` |
+| `datagram@1` (and the bare `datagram`) | **`call@1`** |
+| `datagram@2` | **`call@2`** |
+| `datagram@3` | **`call@3`** |
+| `datagram@4` (accepted, not built) | **`call@4`** |
+| `comline.packet@1` (draft) | **`packet@1`** |
+| `jsonrpc@1` | unchanged, it names an external standard |
+| a reply's envelope (`00`, `01`, `02` and what follows) | **outcome** |
+| stream framing (the `u32` prefix) | unchanged: framing now means only this, and it belongs to the transport |
+| call system | unchanged, the whole stack |
+
+The version numbers carry over, so every existing reference maps one to one
+and the history still reads in order: `call@1` is lockstep, `call@2` calls by
+position, `call@3` by wire number.
+
+`call` and `packet` are bare like the other official names (`packed@1`,
+`json@1`, `comline@2`). A third-party envelope keeps its reverse-domain name,
+as in `com.acme.lines@1`.
+
+### The vocabulary after
+
+- A **format** turns values into bytes.
+- An **envelope** wraps a call or a packet, and a reply's outcome, into a
+  **frame**: which protocol, which function or packet, which request.
+- A **handshake** is the first frames on a connection.
+- A **transport** carries whole frames. A byte stream has no boundaries, so a
+  stream transport **frames** them with a `u32` length prefix.
+
+### No deprecation
+
+Every old name is replaced outright, used or not. There are no aliases, the old
+spellings aren't accepted, and no page keeps them except to record the change.
+This is allowed in [early days](../conduct/phases.md).
+
+### What it changes on the wire
+
+- **The frames themselves don't change.** `call@3` is byte for byte
+  `datagram@3`, and so on for each version.
+- **The handshake does.** `comline@1` sends the framing's name hash, and
+  `comline@2`'s parameter hash covers the name. A peer built before the rename
+  refuses one built after, even with identical frames. The kind byte in
+  `comline@2` (`01`) is unchanged; it only gets the new name.
+- **A package's first build after the rename is a wire change**, and its next
+  release a breaking one, as when `datagram@3` became the default.
+- **The frozen IR records the names**, so core's IR format stamp moves with
+  the rename.
+
+## Rollout
+
+In dependency order. Each repo is renamed in one PR, without a transition
+period.
+
+1. **runtime**:
+   - the conformance spec: `profiles/call@N.json`, `vectors/envelope-call*.json`
+     and `envelope-jsonrpc.json`, and the `"framing"` field in conformance
+     requests, which becomes `"envelope"`;
+   - the Rust types (`Framing`, `Datagram3Framing`, `RuntimeError::Framing`
+     and the rest);
+   - the C ABI's error codes, which are still 0.x;
+   - the fuzz targets and benches.
+2. **core**:
+   - the official encodings and the configuration keys;
+   - the annotation and settings;
+   - `EncodingKind`;
+   - the diagnostic codes, which become `validation::reverse-calls-need-envelope`
+     and `validation::format-doesnt-fit-envelope`;
+   - the IR format stamp.
+3. **The core pin cascade**: generation, comline-rust and comline-typescript
+   (both runtimes and the vendored vectors), cli (`inspect` output),
+   language-server (completion and hover), and playground. Then simulator,
+   formatter, specification, examples and the VS Code extension.
+4. **docs**:
+   - `reference/wire/framings/` moves to `reference/wire/envelopes/`, without
+     redirects, as the docs rework did;
+   - the language pages' "framing and wire format" are renamed;
+   - every proposal that names the old terms is updated;
+   - the wire index explains the four layers;
+   - a Transports reference page uses "framing" only in the stream sense.
+
+About 3,500 mentions of `framing` and 1,500 of `datagram` across the repos,
+most of them in runtime, core, docs and specification. The work is mechanical.
+
+## Alternatives considered
+
+| For the layer | Why not |
+|---|---|
+| call system | already names the whole stack, and packets aren't calls |
+| exchange | the handshake docs use it as a verb; in AMQP it means a router |
+| addressing | doesn't cover the reply's outcome, and suggests network addresses |
+| calling convention | precise for calls, but doesn't fit packets |
+| messaging | every layer carries messages |
+| courier | a metaphor that needs explaining, and suggests a transport |
+| binding, dispatch, header, protocol | each already means something else here |
+
+| For the family | Why not |
+|---|---|
+| `comline.call@N` | the other official names are bare |
+| `rpc@N` | awkward beside `jsonrpc@1` |
+| `request@N` | replies are half of what it carries |
+| `native@N` | says nothing about what it does |
+| new names, with the old kept as aliases | the old names would stay in the handshake for good |
+| restarting at `call@1` for today's `datagram@3` | breaks the one-to-one mapping and reorders history |
+
+## Open
+
+- **Whether an unknown-name error suggests the new name** (``envelope `datagram@3`
+  isn't known``, with a hint pointing to `call@3`) for a while, or just refuses
+  it.
+- **The language pages' new title:** "Envelope and format", or something else.
