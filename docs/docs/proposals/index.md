@@ -201,8 +201,8 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   guarantee checked only where declared. *draft.*
 - [Envelopes](envelopes.md): renaming the framing layer to **envelope**, since
   "framing" means stream delimiting everywhere else, and the `datagram@N`
-  family to `call@N`, since it isn't tied to UDP. `comline.packet@1` becomes
-  `packet@1` and a reply's envelope becomes its outcome. A full rename, with no
+  family to `comline.call@N`, since it isn't tied to UDP, and a reply's
+  envelope to its outcome. A full rename, with no
   deprecation. ***accepted*** 2026-12-07, not implemented.
 - [Named connections](named-connections/index.md): letting one package declare
   several named sets of protocols, each generating its own `Services`, `serve`

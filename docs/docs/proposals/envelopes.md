@@ -42,23 +42,23 @@ Where things stand:
 | `wire = { framing = … }`, `@framing`, `settings.annotations.framing` | `wire = { envelope = … }`, `@envelope`, `settings.annotations.envelope` |
 | `kind = "framing"`, a profile's kind | `kind = "envelope"` |
 | `framings = { … }` (packet dispatch, not built) | `envelopes = { … }` |
-| `datagram@1` (and the bare `datagram`) | **`call@1`** |
-| `datagram@2` | **`call@2`** |
-| `datagram@3` | **`call@3`** |
-| `datagram@4` (accepted, not built) | **`call@4`** |
-| `comline.packet@1` (draft) | **`packet@1`** |
+| `datagram@1` (and the bare `datagram`) | **`comline.call@1`** |
+| `datagram@2` | **`comline.call@2`** |
+| `datagram@3` | **`comline.call@3`** |
+| `datagram@4` (accepted, not built) | **`comline.call@4`** |
+| `comline.packet@1` (draft) | unchanged |
 | `jsonrpc@1` | unchanged, it names an external standard |
 | a reply's envelope (`00`, `01`, `02` and what follows) | **outcome** |
 | stream framing (the `u32` prefix) | unchanged: framing now means only this, and it belongs to the transport |
 | call system | unchanged, the whole stack |
 
 The version numbers carry over, so every existing reference maps one to one
-and the history still reads in order: `call@1` is lockstep, `call@2` calls by
-position, `call@3` by wire number.
+and the history still reads in order: `comline.call@1` is lockstep,
+`comline.call@2` calls by position, `comline.call@3` by wire number.
 
-`call` and `packet` are bare like the other official names (`packed@1`,
-`json@1`, `comline@2`). A third-party envelope keeps its reverse-domain name,
-as in `com.acme.lines@1`.
+`comline.call` takes the `comline.` prefix like its sibling `comline.packet`:
+both are Comline's own designs. A third-party envelope keeps its
+reverse-domain name, as in `com.acme.lines@1`.
 
 ### The vocabulary after
 
@@ -77,8 +77,8 @@ This is allowed in [early days](../conduct/phases.md).
 
 ### What it changes on the wire
 
-- **The frames themselves don't change.** `call@3` is byte for byte
-  `datagram@3`, and so on for each version.
+- **The frames themselves don't change.** `comline.call@3` is byte for
+  byte `datagram@3`, and so on for each version.
 - **The handshake does.** `comline@1` sends the framing's name hash, and
   `comline@2`'s parameter hash covers the name. A peer built before the rename
   refuses one built after, even with identical frames. The kind byte in
@@ -94,7 +94,7 @@ In dependency order. Each repo is renamed in one PR, without a transition
 period.
 
 1. **runtime**:
-   - the conformance spec: `profiles/call@N.json`, `vectors/envelope-call*.json`
+   - the conformance spec: `profiles/comline.call@N.json`, `vectors/envelope-call*.json`
      and `envelope-jsonrpc.json`, and the `"framing"` field in conformance
      requests, which becomes `"envelope"`;
    - the Rust types (`Framing`, `Datagram3Framing`, `RuntimeError::Framing`
@@ -137,16 +137,16 @@ most of them in runtime, core, docs and specification. The work is mechanical.
 
 | For the family | Why not |
 |---|---|
-| `comline.call@N` | the other official names are bare |
+| bare `call@N` | the `comline.` prefix marks Comline's own designs, as `comline.packet@1` does |
 | `rpc@N` | awkward beside `jsonrpc@1` |
 | `request@N` | replies are half of what it carries |
 | `native@N` | says nothing about what it does |
 | new names, with the old kept as aliases | the old names would stay in the handshake for good |
-| restarting at `call@1` for today's `datagram@3` | breaks the one-to-one mapping and reorders history |
+| restarting at `comline.call@1` for today's `datagram@3` | breaks the one-to-one mapping and reorders history |
 
 ## Open
 
 - **Whether an unknown-name error suggests the new name** (``envelope `datagram@3`
-  isn't known``, with a hint pointing to `call@3`) for a while, or just refuses
+  isn't known``, with a hint pointing to `comline.call@3`) for a while, or just refuses
   it.
 - **The language pages' new title:** "Envelope and format", or something else.
