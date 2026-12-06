@@ -15,7 +15,8 @@ test
 ## Using it
 
 `comline generation` is the command; [Generating code](generating-code.md) is the
-full guide, and [`comline.toml`](../../reference/package/user-configuration.md) is where a
+full guide, [How generation works](how-generation-works.md) follows one run step
+by step, and [`comline.toml`](../../reference/package/user-configuration.md) is where a
 consumer sets the output location, layout and mode.
 
 Today there are `rust` and `typescript` generators, and both do `code` and

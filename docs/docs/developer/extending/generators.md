@@ -13,7 +13,9 @@ request and response types, so every `comline generation` exercises it.
 
 The protocol's every field is in the
 [generator protocol reference](../../reference/generator-protocol.md). This page
-is the walkthrough.
+is the walkthrough. Where a generator sits in a whole `comline generation` run, what
+happens before it's called and what the CLI does with its files, is in
+[How generation works](../../guides/codegen/how-generation-works.md).
 
 ## The shape
 
@@ -84,6 +86,10 @@ today.
 
 At this time there is not guides on how to implement generators in other languages,
 and it is also not planned to do so.
+
+To run a generator while you work on it, through its tests, on a real
+package or built into the CLI, see
+[Testing a generator](testing-generators.md).
 
 ## Packaging
 
