@@ -1,7 +1,7 @@
 # Envelopes
 
 Status: **accepted** 2026-12-07, not implemented · Renames framings, the
-`datagram` family and the `comline` handshakes · Relates to [Transports](transports.md),
+`datagram` family, the `comline` handshakes and `packed` · Relates to [Transports](transports.md),
 [Packet dispatch](packet-dispatch/index.md) and
 [`datagram@4`](dependency-protocols/datagram@4.md)
 
@@ -30,6 +30,8 @@ Where things stand:
   draft.
 - **The handshakes are `comline@1` and `comline@2`**: the project's name
   used as the encoding's name, unlike `comline.packet@1`.
+- **The default format is `packed@1`**, Comline's own design, though its name
+  is bare like the external `json@1` and `msgpack@1`.
 - **"Envelope" today names part of a reply:** the outcome byte (`00` ok, `01`
   error, `02` fault) and what follows.
 - **"Call system"** names the whole stack (format, framing, handshake and
@@ -52,6 +54,7 @@ Where things stand:
 | `comline.packet@1` (draft) | unchanged |
 | `comline@1`, `comline@2` (handshakes) | **`comline.handshake@1`**, **`comline.handshake@2`** |
 | `none` (no handshake) | unchanged, it isn't declared |
+| `packed@1` (the default format) | **`comline.packed@1`** |
 | `jsonrpc@1` | unchanged, it names an external standard |
 | a reply's envelope (`00`, `01`, `02` and what follows) | **outcome** |
 | stream framing (the `u32` prefix) | unchanged: framing now means only this, and it belongs to the transport |
@@ -62,8 +65,8 @@ and the history still reads in order: `comline.call@1` is lockstep,
 `comline.call@2` calls by position, `comline.call@3` by wire number.
 
 **The rule:** Comline's own designs are named `comline.<what>@N`, as
-`comline.packet@1` already is: `comline.call`, `comline.packet` and
-`comline.handshake`. Names of external standards stay bare (`json@1`,
+`comline.packet@1` already is: `comline.packed`, `comline.call`,
+`comline.packet` and `comline.handshake`. Names of external standards stay bare (`json@1`,
 `msgpack@1`, `jsonrpc@1`). A third-party encoding keeps its reverse-domain
 name, as in `com.acme.lines@1`.
 
@@ -108,6 +111,8 @@ period.
    - the Rust types (`Framing`, `Datagram3Framing`, `RuntimeError::Framing`
      and the rest);
    - the C ABI's error codes, which are still 0.x;
+   - the format's profile `profiles/comline.packed@1.json` (its vectors,
+     `format-packed` and `sizes-packed`, keep their names);
    - the handshake types and identifiers (`Comline2Config`, `comline2_answer`
      and the rest), and the conformance case kinds named after them, such as
      `comline2_negotiate`;
@@ -125,16 +130,16 @@ period.
    language-server (completion and hover), and playground. Then simulator,
    formatter, specification, examples and the VS Code extension.
 4. **docs**:
-   - `reference/wire/framings/` moves to `reference/wire/envelopes/`, and the
-     handshake pages to `comline.handshake@N`, without redirects, as the docs
-     rework did;
+   - `reference/wire/framings/` moves to `reference/wire/envelopes/`, the
+     handshake pages to `comline.handshake@N` and the format page to
+     `comline.packed@1`, without redirects, as the docs rework did;
    - the language pages' "framing and wire format" are renamed;
    - every proposal that names the old terms is updated;
    - the wire index explains the four layers;
    - a Transports reference page uses "framing" only in the stream sense.
 
-About 3,500 mentions of `framing`, 1,500 of `datagram` and 1,100 of
-`comline@1`/`@2` across the repos,
+About 3,500 mentions of `framing`, 1,500 of `datagram`, 1,100 of
+`comline@1`/`@2` and 1,100 of `packed@1` across the repos,
 most of them in runtime, core, docs and specification. The work is mechanical.
 
 ## Alternatives considered
