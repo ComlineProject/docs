@@ -46,7 +46,7 @@ Where things stand:
 | framing, the layer | **envelope** |
 | `wire = { framing = … }`, `@framing`, `settings.annotations.framing` | `wire = { envelope = … }`, `@envelope`, `settings.annotations.envelope` |
 | `kind = "framing"`, a profile's kind | `kind = "envelope"` |
-| `framings = { … }` (packet dispatch, not built) | `envelopes = { … }` |
+| `framings = { … }` (packet dispatch, not built) | `wire = { envelopes = { … } }` |
 | `datagram@1` (and the bare `datagram`) | **`comline.call@1`** |
 | `datagram@2` | **`comline.call@2`** |
 | `datagram@3` | **`comline.call@3`** |
@@ -90,6 +90,49 @@ the Wire reference section already do.
 | `connection::encoding-mismatch` | `connection::wire-mismatch` |
 
 Format stays "format": it's the one place "encoding" was right.
+
+### Configuration under `wire`
+
+With "wire" as the umbrella, everything about it moves under the `wire` key in
+`config.idp`, so no noun is needed for "one format, envelope or handshake".
+Today the handshake is a separate key beside `wire`, and a package declares its
+own under `encodings`:
+
+```idp
+wire = { format = "json@1" framing = "datagram@3" }
+handshake = { name = "comline@2" scope = "package" }
+encodings = {
+    "com.acme.lines@1" = { kind = "framing" profile = "profiles/lines.json" }
+}
+```
+
+After:
+
+```idp
+wire = {
+    format = "json@1"
+    envelope = "comline.call@3"
+    handshake = { name = "comline.handshake@2" scope = "package" }
+    declares = {
+        "com.acme.lines@1" = { kind = "envelope" profile = "profiles/lines.json" }
+    }
+}
+```
+
+- **The handshake keeps its table**, with `name` and its options (`scope`,
+  `newer_consumer`, `exchange`), only inside `wire`.
+- **Per protocol** the same: `protocols = { admin = { wire = { envelope = …,
+  handshake = { … } } } }`. The `@envelope` and `@handshake` annotations stay
+  annotations.
+- **Packet dispatch's named instances** (`framings = { … }`, not built) become
+  `wire = { envelopes = { … } }`.
+
+| Diagnostic today | Becomes |
+|---|---|
+| `config::encoding` | `config::wire-declaration` |
+| `config::encoding-name` | `config::wire-declaration-name` |
+| `config::encoding-profile` | `config::wire-declaration-profile` |
+| `connection::unsupported-encoding` | `connection::unsupported-wire` |
 
 ### The vocabulary after
 
@@ -142,7 +185,7 @@ period.
    - the fuzz targets and benches.
 2. **core**:
    - the official encodings and the configuration keys, including
-     `handshake = { name = "comline.handshake@2" }`;
+     everything moving under `wire` (below);
    - the annotation and settings;
    - `EncodingKind`;
    - the diagnostic codes, which become `validation::reverse-calls-need-envelope`
@@ -187,12 +230,3 @@ most of them in runtime, core, docs and specification. The work is mechanical.
 | `native@N` | says nothing about what it does |
 | new names, with the old kept as aliases | the old names would stay in the handshake for good |
 | restarting at `comline.call@1` for today's `datagram@3` | breaks the one-to-one mapping and reorders history |
-
-## Open
-
-- **What one format, envelope or handshake is called**, now that it isn't
-  "an encoding", and so the `encodings = { … }` key where a package declares
-  its own, and the diagnostics `config::encoding`, `config::encoding-name`,
-  `config::encoding-profile` and `connection::unsupported-encoding`. One
-  option needs no noun: move the declarations, and the handshake, under
-  `wire`, as `wire = { format, envelope, handshake, declares = { … } }`.
