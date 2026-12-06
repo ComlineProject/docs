@@ -70,6 +70,27 @@ and the history still reads in order: `comline.call@1` is lockstep,
 `msgpack@1`, `jsonrpc@1`). A third-party encoding keeps its reverse-domain
 name, as in `com.acme.lines@1`.
 
+### The umbrella: wire
+
+The docs called formats, envelopes and handshakes together **encodings**.
+Elsewhere "encoding" means only how data becomes bytes: ASN.1's encoding rules
+(X.690), XDR (RFC 4506), SOAP Encoding beside the SOAP envelope. No standard
+has one word for all three, so Comline uses **wire**, as the `wire` key and
+the Wire reference section already do.
+
+| Today | Becomes |
+|---|---|
+| encodings, the umbrella | **wire** |
+| [Official encodings](../reference/wire/official-encodings.md) | Official wire profiles |
+| [Extending → Encodings](../developer/extending/encodings.md) | Extending → Wire |
+| the official encodings package | the official wire package |
+| `EncodingKind` | `WireKind` |
+| the guarantees encoding agreement and encoding conformance | wire agreement and wire conformance |
+| `unverified::encoding-agreement`, `unverified::encoding-conformance` | `unverified::wire-agreement`, `unverified::wire-conformance` |
+| `connection::encoding-mismatch` | `connection::wire-mismatch` |
+
+Format stays "format": it's the one place "encoding" was right.
+
 ### The vocabulary after
 
 - A **format** turns values into bytes.
@@ -169,15 +190,9 @@ most of them in runtime, core, docs and specification. The work is mechanical.
 
 ## Open
 
-- **The umbrella term.** The docs call formats, envelopes and handshakes
-  together **encodings**: [Official encodings](../reference/wire/official-encodings.md),
-  [Extending → Encodings](../developer/extending/encodings.md), `EncodingKind`
-  and the "encoding agreement" guarantee. Elsewhere, "encoding" means only how
-  data becomes bytes: ASN.1's encoding rules (X.690), XDR (RFC 4506), SOAP
-  Encoding beside the SOAP envelope. No standard has one word for all three.
-  The options:
-    - keep "encodings" as a Comline-specific term, defined once;
-    - use **wire** as the umbrella, as the `wire` key and the Wire reference
-      section already do: "official wire profiles", `WireKind`;
-    - name the pieces without an umbrella: "formats, envelopes and
-      handshakes".
+- **What one format, envelope or handshake is called**, now that it isn't
+  "an encoding", and so the `encodings = { … }` key where a package declares
+  its own, and the diagnostics `config::encoding`, `config::encoding-name`,
+  `config::encoding-profile` and `connection::unsupported-encoding`. One
+  option needs no noun: move the declarations, and the handshake, under
+  `wire`, as `wire = { format, envelope, handshake, declares = { … } }`.
