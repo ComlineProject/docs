@@ -1,7 +1,7 @@
 # Envelopes
 
-Status: **accepted** 2026-12-07, not implemented · Renames framings and the
-`datagram` family · Relates to [Transports](transports.md),
+Status: **accepted** 2026-12-07, not implemented · Renames framings, the
+`datagram` family and the `comline` handshakes · Relates to [Transports](transports.md),
 [Packet dispatch](packet-dispatch/index.md) and
 [`datagram@4`](dependency-protocols/datagram@4.md)
 
@@ -9,7 +9,8 @@ Status: **accepted** 2026-12-07, not implemented · Renames framings and the
 **framing**. Everywhere else, framing means splitting a byte stream into
 messages, which in Comline is the transport's job (the `u32` length prefix).
 And the official family, `datagram@N`, suggests UDP, though it runs over any
-transport and by default over TCP. What should each be called?
+transport and by default over TCP. And while renaming, should Comline's own
+encodings share one naming rule?
 
 Where things stand:
 
@@ -27,6 +28,8 @@ Where things stand:
 - **`datagram@1` to `@3` are built**, with `datagram` accepted as a spelling
   of `@1`. `datagram@4` is accepted but not built, and `comline.packet@1` is a
   draft.
+- **The handshakes are `comline@1` and `comline@2`**: the project's name
+  used as the encoding's name, unlike `comline.packet@1`.
 - **"Envelope" today names part of a reply:** the outcome byte (`00` ok, `01`
   error, `02` fault) and what follows.
 - **"Call system"** names the whole stack (format, framing, handshake and
@@ -47,6 +50,8 @@ Where things stand:
 | `datagram@3` | **`comline.call@3`** |
 | `datagram@4` (accepted, not built) | **`comline.call@4`** |
 | `comline.packet@1` (draft) | unchanged |
+| `comline@1`, `comline@2` (handshakes) | **`comline.handshake@1`**, **`comline.handshake@2`** |
+| `none` (no handshake) | unchanged, it isn't declared |
 | `jsonrpc@1` | unchanged, it names an external standard |
 | a reply's envelope (`00`, `01`, `02` and what follows) | **outcome** |
 | stream framing (the `u32` prefix) | unchanged: framing now means only this, and it belongs to the transport |
@@ -56,9 +61,11 @@ The version numbers carry over, so every existing reference maps one to one
 and the history still reads in order: `comline.call@1` is lockstep,
 `comline.call@2` calls by position, `comline.call@3` by wire number.
 
-`comline.call` takes the `comline.` prefix like its sibling `comline.packet`:
-both are Comline's own designs. A third-party envelope keeps its
-reverse-domain name, as in `com.acme.lines@1`.
+**The rule:** Comline's own designs are named `comline.<what>@N`, as
+`comline.packet@1` already is: `comline.call`, `comline.packet` and
+`comline.handshake`. Names of external standards stay bare (`json@1`,
+`msgpack@1`, `jsonrpc@1`). A third-party encoding keeps its reverse-domain
+name, as in `com.acme.lines@1`.
 
 ### The vocabulary after
 
@@ -80,7 +87,8 @@ This is allowed in [early days](../conduct/phases.md).
 - **The frames themselves don't change.** `comline.call@3` is byte for
   byte `datagram@3`, and so on for each version.
 - **The handshake does.** `comline@1` sends the framing's name hash, and
-  `comline@2`'s parameter hash covers the name. A peer built before the rename
+  `comline@2`'s parameter hashes cover each encoding's name, the handshake's
+  own included. A peer built before the rename
   refuses one built after, even with identical frames. The kind byte in
   `comline@2` (`01`) is unchanged; it only gets the new name.
 - **A package's first build after the rename is a wire change**, and its next
@@ -100,9 +108,13 @@ period.
    - the Rust types (`Framing`, `Datagram3Framing`, `RuntimeError::Framing`
      and the rest);
    - the C ABI's error codes, which are still 0.x;
+   - the handshake types and identifiers (`Comline2Config`, `comline2_answer`
+     and the rest), and the conformance case kinds named after them, such as
+     `comline2_negotiate`;
    - the fuzz targets and benches.
 2. **core**:
-   - the official encodings and the configuration keys;
+   - the official encodings and the configuration keys, including
+     `handshake = { name = "comline.handshake@2" }`;
    - the annotation and settings;
    - `EncodingKind`;
    - the diagnostic codes, which become `validation::reverse-calls-need-envelope`
@@ -113,14 +125,16 @@ period.
    language-server (completion and hover), and playground. Then simulator,
    formatter, specification, examples and the VS Code extension.
 4. **docs**:
-   - `reference/wire/framings/` moves to `reference/wire/envelopes/`, without
-     redirects, as the docs rework did;
+   - `reference/wire/framings/` moves to `reference/wire/envelopes/`, and the
+     handshake pages to `comline.handshake@N`, without redirects, as the docs
+     rework did;
    - the language pages' "framing and wire format" are renamed;
    - every proposal that names the old terms is updated;
    - the wire index explains the four layers;
    - a Transports reference page uses "framing" only in the stream sense.
 
-About 3,500 mentions of `framing` and 1,500 of `datagram` across the repos,
+About 3,500 mentions of `framing`, 1,500 of `datagram` and 1,100 of
+`comline@1`/`@2` across the repos,
 most of them in runtime, core, docs and specification. The work is mechanical.
 
 ## Alternatives considered
