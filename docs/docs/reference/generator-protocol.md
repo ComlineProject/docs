@@ -68,6 +68,9 @@ Generate one target. A `GenerateRequest` holds:
 | `validate_on_decode` | `Off`, `Collect` or `First` | whether decoding runs `@validators` checks |
 | `async_api` | bool | async handlers and senders for protocols on a connection |
 | `encodings` | map name to mapping | the implementation of each encoding, in this target's language |
+| `facts` | `PackageFacts`, optional | the package version's facts: wire numbers, release lines and hashes; only for a package with a protocol that needs them, absent otherwise |
+| `dependencies` | list of strings | the names the package gives its dependencies, `std` always among them; empty for a package without any |
+| `provenance` | map namespace to `Own`, `Dependency(name)` or `Std` | which package each schema came from, keyed by namespace in the `::` form (`greeting::hello`) |
 
 - The framing isn't a field. Core writes the package's framing into each
   protocol's IR as its `framing` property.
@@ -78,6 +81,28 @@ Generate one target. A `GenerateRequest` holds:
   fills the map from the package's declarations and the consumer's overrides
   ([Map it to a type](../developer/extending/encodings.md#5-map-it-to-a-type)).
 - `mode` is `Code` or `Lib`. `dylib` isn't part of the protocol today.
+- **Dependencies' schemas** are in `schemas` with the package's own, under
+  namespaces prefixed with the dependency's name, and are generated the same
+  way. Their protocols aren't the package's, though: a generator doesn't put
+  them on the package's connection. `provenance` says which schema is whose;
+  for a schema it has no entry for, `dependencies` is the fallback.
+- **`facts`** is set when a protocol's framing calls by wire number
+  (`datagram@3`) or its handshake compares schemas per protocol (`comline@2`).
+  They come from the package's build history, never from the schemas alone, so
+  the numbers match what peers of other versions use. For the working tree they
+  are what its next build would record.
+
+`facts`, `dependencies` and `provenance` were added after the others and are
+left out when empty, so a request from an older sender still decodes. A
+`PackageFacts` holds:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | the package's `id` from `config.idp`; absent for a version built without one |
+| `version` | the version these are the facts of: `0.3.0`, `0.4.0-dev.2` |
+| `protocols` | the package's own protocols, in schema and declaration order, each `{ path, namespace, name, line, number, shape_hash, functions }`: `line` is the release it last broke at, `number` its wire number, unique in the package, and `shape_hash` the blake3 hex of its wire shape |
+| `functions` (per protocol) | each `{ name, since, number }`: the release it first appeared in, and its wire number, unique in its protocol |
+| `encodings` | every encoding the protocols use, by kind then name, each `{ kind, name, params, param_hash }`: `kind` is `format`, `framing` or `handshake`, `name` is canonical, and `param_hash` is the blake3 hex of the kind, name and parameters |
 
 ### `Render`
 
