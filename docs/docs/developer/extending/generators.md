@@ -13,7 +13,9 @@ request and response types, so every `comline generation` exercises it.
 
 The protocol's every field is in the
 [generator protocol reference](../../reference/generator-protocol.md). This page
-is the walkthrough.
+is the walkthrough. Where a generator sits in a whole `comline generation` run, what
+happens before it's called and what the CLI does with its files, is in
+[How generation works](../../guides/codegen/how-generation-works.md).
 
 ## The shape
 
@@ -32,10 +34,14 @@ is the same encoding `.comline/` stores.
 
 ## Making a Generator
 
-To make a generator you need:
+A generator is a program that reads a request on stdin and writes its answer
+on stdout. It can be a native executable or a WebAssembly module
+([Packaging](#packaging)), so any language that can read and write CBOR will
+do.
 
-- To write a generator in a language that can produce WASM
-- To write conformance specs (only if you need guarantees correctness)
+Proving it correct is optional but recommended: a Rust generator can run the
+shared conformance suite in its own tests
+([Testing a generator](testing-generators.md#1-its-test-suite)).
 
 ### In Rust
 
@@ -84,6 +90,10 @@ today.
 
 At this time there is not guides on how to implement generators in other languages,
 and it is also not planned to do so.
+
+To run a generator while you work on it, through its tests, on a real
+package or built into the CLI, see
+[Testing a generator](testing-generators.md).
 
 ## Packaging
 
@@ -161,4 +171,30 @@ is a path.
 
 ## Becoming official
 
-test
+The Rust and TypeScript generators are the official ones today. An official
+generator differs from a third-party one in where it lives and how it's held
+to account, not in what it can do: it speaks the same protocol.
+
+An official generator:
+
+- **lives in a `comline-<lang>` repository** under the `ComlineProject`
+  organisation, next to that language's runtime. The organisation holds the
+  repository and the package names; contributors get publish rights, not the
+  name (see [Language implementation](../../conduct/language-implementation/index.md));
+- **runs the conformance suite** from the generation repository in its own
+  tests, against goldens it keeps, and proves every claim in its support table
+  ([Generator conformance](../../reference/conformance/generators.md));
+- **publishes its `FEATURES.md` and `features.json`**, which the
+  [Languages](../../languages/index.md) pages and the Observatory read;
+- **ships a `comline-gen-<lang>` binary** that its CI also builds for
+  `wasm32-wasip1`, so it can run as an external generator, sandboxed, and in
+  the playground;
+- **is compiled into the CLI** behind a `gen-<lang>` cargo feature, which
+  means the CLI checks a package's declared versions against it at
+  `comline build`.
+
+How a new language is accepted as official isn't written down yet. Until it
+is, start with a [proposal](../../proposals/index.md). A generator already
+working as an external one, with the conformance suite running, makes the
+strongest case.
+

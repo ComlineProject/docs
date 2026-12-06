@@ -29,6 +29,7 @@ nav:
     - Code Generation:
       - 'guides/codegen/index.md'
       - Generating code: 'guides/codegen/generating-code.md'
+      - How generation works: 'guides/codegen/how-generation-works.md'
       - Library generation: 'guides/codegen/library-generation.md'
     
     - Runtime:
@@ -64,9 +65,11 @@ nav:
     - Extending Comline:
       - 'developer/extending/index.md'
       - Encodings: 'developer/extending/encodings.md'
+      - Formats: 'developer/extending/formats.md'
       - Framings: 'developer/extending/framings.md'
       - Handshakes: 'developer/extending/handshakes.md'
       - Generators: 'developer/extending/generators.md'
+      - Testing generators: 'developer/extending/testing-generators.md'
       - Transports: 'developer/extending/transports.md'
       - Dispatchers: 'developer/extending/dispatchers.md'
 

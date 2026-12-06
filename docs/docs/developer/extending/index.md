@@ -13,8 +13,8 @@ listed under [What isn't built](#what-isnt-built).
 
 | You want to | What it is | Declared in the schema? | Guide |
 | --- | --- | --- | --- |
-| Encode values another way | a **format** | yes, by name, in `config.idp` | [Formats and framings](encodings.md) |
-| Frame calls another way | a **framing** | yes, by name, in `config.idp` | [Formats and framings](encodings.md) |
+| Encode values another way | a **format** | yes, by name, in `config.idp` | [Formats](formats.md) |
+| Frame calls another way | a **framing** | yes, by name, in `config.idp` | [Framings](framings.md) |
 | Open a connection with your own hello | a **handshake** | yes, by name, in `config.idp` | [Handshakes](handshakes.md) |
 | Generate code for another language | a **generator** | no, it is a program | [Generators](generators.md) |
 | Carry frames over another medium | a **transport** | no, it is runtime code | [Transports](transports.md) |

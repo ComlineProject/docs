@@ -136,4 +136,8 @@ to `Connection.provide(protocol, dispatcher)`.
 
 ## Becoming official
 
-No instructions yet.
+A dispatcher wrapper is plain code: nothing declares it and nothing on the
+wire names it, so there's no name to make official. A wrapper useful to
+everyone, such as logging or a helper for composing wrappers, becomes official
+by being contributed to the runtimes themselves, `comline-runtime` and
+`@comline/runtime`, through a pull request to each.
