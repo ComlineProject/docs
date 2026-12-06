@@ -83,7 +83,9 @@ name, as in `com.acme.lines@1`.
 
 Every old name is replaced outright, used or not. There are no aliases, the old
 spellings aren't accepted, and no page keeps them except to record the change.
-This is allowed in [early days](../conduct/phases.md).
+This is allowed in [early days](../conduct/phases.md). An old name is refused like any
+unknown name, without a hint pointing to the new one: before 1.0, Comline
+doesn't carry that support.
 
 ### What it changes on the wire
 
@@ -165,7 +167,4 @@ most of them in runtime, core, docs and specification. The work is mechanical.
 
 ## Open
 
-- **Whether an unknown-name error suggests the new name** (``envelope `datagram@3`
-  isn't known``, with a hint pointing to `comline.call@3`) for a while, or just refuses
-  it.
 - **The language pages' new title:** "Envelope and format", or something else.
