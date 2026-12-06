@@ -135,7 +135,9 @@ period.
    - `reference/wire/framings/` moves to `reference/wire/envelopes/`, the
      handshake pages to `comline.handshake@N` and the format page to
      `comline.packed@1`, without redirects, as the docs rework did;
-   - the language pages' "framing and wire format" are renamed;
+   - each language's "Framing & wire format" page becomes **Envelope &
+     format** (`languages/<lang>/envelope-and-format.md`), keeping one
+     section for each, as XDR and the RPC message are kept apart in ONC RPC;
    - every proposal that names the old terms is updated;
    - the wire index explains the four layers;
    - a Transports reference page uses "framing" only in the stream sense.
@@ -167,4 +169,15 @@ most of them in runtime, core, docs and specification. The work is mechanical.
 
 ## Open
 
-- **The language pages' new title:** "Envelope and format", or something else.
+- **The umbrella term.** The docs call formats, envelopes and handshakes
+  together **encodings**: [Official encodings](../reference/wire/official-encodings.md),
+  [Extending → Encodings](../developer/extending/encodings.md), `EncodingKind`
+  and the "encoding agreement" guarantee. Elsewhere, "encoding" means only how
+  data becomes bytes: ASN.1's encoding rules (X.690), XDR (RFC 4506), SOAP
+  Encoding beside the SOAP envelope. No standard has one word for all three.
+  The options:
+    - keep "encodings" as a Comline-specific term, defined once;
+    - use **wire** as the umbrella, as the `wire` key and the Wire reference
+      section already do: "official wire profiles", `WireKind`;
+    - name the pieces without an umbrella: "formats, envelopes and
+      handshakes".
