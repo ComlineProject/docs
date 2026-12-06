@@ -65,6 +65,7 @@ nav:
     - Extending Comline:
       - 'developer/extending/index.md'
       - Encodings: 'developer/extending/encodings.md'
+      - Formats: 'developer/extending/formats.md'
       - Framings: 'developer/extending/framings.md'
       - Handshakes: 'developer/extending/handshakes.md'
       - Generators: 'developer/extending/generators.md'

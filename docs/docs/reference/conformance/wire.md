@@ -3,7 +3,7 @@
 How the wire contract is proven: byte-exact vectors that every runtime must
 reproduce, the case format and the ops protocol an implementation speaks to be
 tested. The guide to using it for your own encoding is
-[Formats and framings](../../developer/extending/encodings.md).
+[Encodings](../../developer/extending/encodings.md).
 
 The source of truth is the runtime's
 [`runtime/conformance/README.md`](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md)

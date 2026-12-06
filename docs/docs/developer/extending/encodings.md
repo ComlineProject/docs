@@ -1,9 +1,17 @@
-# Formats and framings
+# Encodings
 
-A **format** turns values into bytes (`packed@1`, `json@1`). A **framing**
-wraps a call or a reply around those bytes (`datagram@2`, `jsonrpc@1`). You
-can add either one. This page covers the whole path: declare it, profile it,
-prove it, map it, use it.
+An **encoding** is anything two peers have to agree on for their bytes to make
+sense to each other. There are three kinds, and each has its own page:
+
+| Kind | Does | Official ones | Page |
+| --- | --- | --- | --- |
+| **format** | turns values into bytes | `packed@1`, `json@1`, `msgpack@1` | [Formats](formats.md) |
+| **framing** | wraps a call or a reply around those bytes | `datagram@3`, `datagram@2`, `jsonrpc` | [Framings](framings.md) |
+| **handshake** | runs once when a connection opens, before the first call | `comline@1`, `comline@2` | [Handshakes](handshakes.md) |
+
+All three go the same way, and this page covers that shared path: declare it,
+profile it, prove it, use it, map it. The kind's own page covers its facts,
+its vectors and the type to implement.
 
 ```mermaid
 flowchart LR
@@ -71,22 +79,11 @@ prove it.
 }
 ```
 
-The facts are fixed per kind. A format or framing profile must state all of
-them. A handshake profile may leave either fact out, which reads as `false`
-([Handshakes](handshakes.md#giving-up-guarantees)):
-
-| Kind | Fact | Values |
-| --- | --- | --- |
-| format | `struct_fields` | `by_position`, `by_name` |
-| format | `unknown_field` | `rejected`, `ignored` |
-| format | `missing_optional` | `rejected`, `absent` |
-| format | `enum_variants` | `by_name`, `by_index` |
-| format | `unknown_variant` | `rejected`, `tolerated` |
-| format | `integer_width` | `by_value`, `exact` |
-| framing | `calls` | `by_index`, `by_name`, `by_id` |
-| framing | `errors` | `by_ordinal`, `by_name` |
-| handshake | `schema_agreement` | `true`, `false` |
-| handshake | `encoding_agreement` | `true`, `false` |
+The facts are fixed per kind, and each kind's page lists them with what they
+mean: [format](formats.md#its-profile), [framing](framings.md#its-profile),
+[handshake](handshakes.md#giving-up-guarantees). A format or framing profile
+must state all of its kind's facts. A handshake profile may leave either fact
+out, which reads as `false`.
 
 The facts are what the version comparison reads, so a profile is fixed for its
 version: changing a fact means a new `@n`. The comparison rules themselves are
@@ -122,8 +119,10 @@ path with `.json` replaced by `.vectors.json`, so `profiles/lines.json` has
 }
 ```
 
-- A framing uses the `request` and `response` ops. A format uses `encode` and
-  `decode`.
+- Each kind proves itself with its own ops: a format with `encode` and
+  `decode` ([Formats](formats.md#its-vectors)), a framing with `request` and
+  `response` ([Framings](framings.md#its-vectors)), a handshake with
+  `handshake_check` ([Handshakes](handshakes.md#giving-up-guarantees)).
 - `bytes` is lowercase hex. 64-bit integers are decimal strings.
 - `"expect": "reject"` says the bytes must be refused.
 - Every `proven_by` entry in the profile names a case in this file.
@@ -193,13 +192,10 @@ A namespaced name that nothing declares is a build error: *"framing
 package's config.idp, or depend on a package that does"*. It is never quietly
 replaced by a default.
 
-Two limits apply:
-
-- A framing written as `{ name = "com.acme.lines@1" }` allows no other key.
-  `method_names` is for JSON-RPC only.
-- A format serializes the data the generated code already produces. A format
-  that needs more from the schema, such as field tags, isn't a plug-in: it
-  needs a language feature.
+Each kind's page has its own rules for where it can be named:
+[formats](formats.md#declare-and-use-one),
+[framings](framings.md#declare-and-use-one),
+[handshakes](handshakes.md#declare-and-use-one).
 
 ## 5. Map it to a type
 
@@ -248,9 +244,10 @@ What the generated code does with the type:
   already a dependency. **`code` mode** has no manifest to edit, so adding the
   dependency is yours to do.
 
-Your implementation has to exist as a trait implementation in the runtime:
-`Framing` and `WireFormat` in Rust, `Framing` and `Codec` in TypeScript. The
-format traits aren't sealed, so a third-party one is possible.
+The type has to implement the kind's trait in the runtime:
+[`WireFormat` or `Codec`](formats.md#implementing-it) for a format,
+[`Framing`](framings.md#implementing-it) for a framing,
+[`Handshake`](handshakes.md#implementing-a-handshake) for a handshake.
 
 ## Becoming official
 

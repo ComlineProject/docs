@@ -6,7 +6,7 @@ declared by the official encodings package, which is built into the
 toolchain the way `std` is. Each declaration comes with a **profile**: the
 facts its encoding states about how it encodes, each proven by the
 conformance vectors in the runtime's corpus. A package can declare its own
-the same way ([Formats and framings](../../developer/extending/encodings.md)).
+the same way ([Encodings](../../developer/extending/encodings.md)).
 
 The tables below are generated from those profiles, as core embeds them.
 

@@ -9,7 +9,7 @@ negotiation or authentication needs its own handshake, or none.
 ## Declare and use one
 
 Declare it like any encoding, as `kind = "handshake"`
-([Formats and framings](encodings.md#1-declare-it)). Its profile states what
+([Encodings](encodings.md#1-declare-it)). Its profile states what
 the handshake establishes (see [Giving up guarantees](#giving-up-guarantees)).
 A handshake that checks nothing states nothing:
 
@@ -199,5 +199,5 @@ protocol Gateway { /* ... */ }
 
 ## Becoming official
 
-test
-
+A handshake becomes official the way every encoding does
+([Becoming official](encodings.md#becoming-official)).
