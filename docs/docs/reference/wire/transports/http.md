@@ -44,5 +44,5 @@ the transport sets and Comline doesn't see.
 ## In each runtime
 
 None ships. JSON-RPC over HTTP, with
-[`jsonrpc@1`](../framings/index.md) and `json@1`, is the most common way to
+[`jsonrpc@1`](../envelopes/index.md) and `json@1`, is the most common way to
 offer an HTTP API, and needs no handshake.
