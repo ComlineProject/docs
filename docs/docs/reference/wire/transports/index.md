@@ -1,0 +1,79 @@
+# Transports
+
+A **transport** carries whole frames between two ends. The format, envelope
+and handshake decide what the bytes are; the transport only moves them, so it
+isn't declared in `config.idp` and the handshake never sees which one it is.
+You choose it in code, when you connect.
+
+Transports still differ in ways Comline feels: whether frames can be lost,
+reordered or duplicated, how large one can be, and whether either end can
+send at any time. Each page here states those facts for one transport and
+what follows from them for Comline's features. To write your own, see
+[Extending → Transports](../../../developer/extending/transports.md).
+
+## What every transport must give
+
+- **Whole frames.** Each frame arrives as it was sent, or not at all. A medium
+  with message boundaries (UDP, a WebSocket) carries one frame per message. A
+  byte stream (TCP, a pipe) has none, so it **frames** them: a `u32`
+  little-endian length, then the frame
+  ([stream framing](../../conformance/wire.md#stream-framing)).
+- **Intact bytes.** Comline checks that a frame decodes, not that it arrived
+  unchanged. A corrupted frame that still decodes is accepted.
+- **A frame limit.** By default 16 MiB, the same in every runtime. Sending a
+  frame over it is `FrameTooLarge` with nothing sent, and the call fails
+  alone. Receiving one is `FrameTooLarge` too, refused before anything is
+  allocated for it; a byte stream is out of step past it, so it closes.
+- **An end.** Once the peer is gone, receiving fails with
+  `RuntimeError::Transport`.
+
+## What Comline does on any transport
+
+- **Replies are matched by request id.** A reply nobody waits on any more,
+  because its call timed out or the reply came twice, is dropped as stale.
+- **Requests are not deduplicated.** A request that arrives twice runs twice
+  ([runtime#131](https://github.com/ComlineProject/runtime/issues/131)).
+- **Calls run at most once.** Comline never retries. A call that got no reply
+  may or may not have run.
+- **Waiting is unbounded by default.** A call waits for its reply until the
+  transport fails, unless the function has
+  [`@timeout_ms`](../../../guides/idl/annotations.md). Rust honours it;
+  TypeScript doesn't yet
+  ([comline-typescript#193](https://github.com/ComlineProject/comline-typescript/issues/193)). The handshake always waits without a limit
+  ([runtime#132](https://github.com/ComlineProject/runtime/issues/132)).
+- **The blocking driver nests calls**, and a reply has to answer the
+  innermost call this side waits on. A reply is only sent after the frames it
+  depends on, so a transport that reorders can't break that rule; what it can
+  change is the order a peer handles independent requests in, such as two
+  one-way calls. The async driver has several calls in flight and takes
+  replies in any order.
+
+## The transports
+
+| Transport | Boundaries | Loses | Reorders | Duplicates | Largest frame | Either end sends | Ships in |
+|---|---|---|---|---|---|---|---|
+| [In-memory](memory.md) | messages | no | no | no | the limit you set | yes | Rust, TypeScript |
+| [TCP](tcp.md) | stream, `u32` prefix | no | no | no | up to 4 GiB − 1 | yes | Rust |
+| [Pipes, Unix sockets, stdio](local-streams.md) | stream, `u32` prefix | no | no | no | up to 4 GiB − 1 | yes | none yet |
+| [UDP](udp.md) | messages | **yes** | **yes** | **yes** | 65,507 B; about 1,200 B in practice | yes | none yet |
+| [WebSocket](websocket.md) | messages | no | no | no | the library's or server's limit | yes | none yet |
+| [HTTP](http.md) | request and response | no | per request | no | body limits | **no**: only the client | none yet |
+
+## Comline's features on each
+
+| | In-memory | TCP | Local streams | UDP | WebSocket | HTTP |
+|---|---|---|---|---|---|---|
+| Handshake | yes | yes | yes | hangs if a frame is lost | yes | no connection to run it on |
+| Calls in both directions | yes | yes | yes | yes | yes | **no** |
+| One-way calls | delivered | delivered | delivered | may be lost unnoticed | delivered | delivered, with an empty response |
+| A lost reply | – | – | – | a timeout, or waits forever | – | a failed request |
+| A duplicated request | – | – | – | **runs twice** | – | – |
+
+"–" means the transport doesn't lose or duplicate frames, so the case doesn't
+arise.
+
+## Declaring a transport
+
+Nothing declares a transport today. The [Transports
+proposal](../../../proposals/transports.md) would let a schema's author and its
+consumer declare one under `wire`, so its limits are checked at build.

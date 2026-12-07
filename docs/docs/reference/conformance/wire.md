@@ -199,7 +199,7 @@ level 1 and level D + 1 is refused. The full list is in the
 A frame on a byte stream is `[len: u32 LE][len bytes]`. A runtime refuses a
 `len` over its limit, by default 16 MiB (16,777,216 bytes) in every runtime,
 and `len == max` is accepted. A transport that carries messages natively has
-no prefix. See [Transports](../../developer/extending/transports.md).
+no prefix. See [Transports](../wire/transports/index.md).
 
 ## How a case is judged
 

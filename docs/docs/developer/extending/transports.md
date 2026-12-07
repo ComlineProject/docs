@@ -9,7 +9,9 @@ A transport carries **whole frames**. A medium that has message boundaries
 carries one frame per message. A byte stream has none, so it adds a `u32`
 little-endian length prefix per frame, as the runtime's own TCP transport does.
 The [conformance reference](../../reference/conformance/wire.md#stream-framing)
-has the exact rules.
+has the exact rules. What each kind of transport means for Comline's features,
+from loss to calls in both directions, is in the
+[Transports reference](../../reference/wire/transports/index.md).
 
 ## Rust
 
