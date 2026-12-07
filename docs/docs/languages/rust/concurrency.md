@@ -4,7 +4,9 @@ For [connections](connections.md), the default, concurrency is the runtime's
 job: generate with [`async = true`](connections.md#async) and handlers run as
 `async fn`s on your executor, with several calls in flight on one connection.
 The blocking `Connection` handles one thing at a time
-([Threads](connections.md#threads)).
+([Threads](connections.md#threads)). To share an async connection across the
+application, share its handle, which needs no lock
+([Sharing one connection](connections.md#sharing-one-connection-across-the-app)).
 
 This page is about the lockstep `Client` and `Server` that a protocol on the
 `datagram` framing gets. They're plain sync Rust, with no threads and no `Arc`
