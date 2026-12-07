@@ -59,7 +59,7 @@ All three share:
 
 - **The inline untagged `union(A B)`:** keep it for JSON interop, where an
   untagged union is how many existing APIs are shaped (with an encoding
-  profile fact saying which encodings support it), or retire it in favour of
+  profile fact saying which wire entries support it), or retire it in favour of
   the declared tagged form.
 - **Default values:** an enum field's default is its first variant today. What
   is the default of a tagged value whose members carry data?

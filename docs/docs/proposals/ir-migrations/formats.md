@@ -62,7 +62,7 @@ as it stands when the framework ships (the last row), and a store from before th
 | `Unverified(Vec<Guarantee>)` in a protocol's parameters; the `Guarantee` enum | `bd9d9f4`, 10-20 | no recorded set |
 | `Commit.release` | `af0371f`, 10-20 | a release only if the version has no pre-release part |
 | config units `Handshake`, `HandshakeParams` | `6571780`, 10-20 | the default handshake **of the reading core** |
-| config unit `Wire` | `031d74c`, 10-25 | the default format and framing **of the reading core** |
+| config unit `Wire` | `031d74c`, 10-25 | the default format and envelope **of the reading core** |
 | `ConfigValue::Dict` | `a5d6f85`, 10-25 | a variant older readers can't decode |
 | config unit `Encoding` | `f643d51`, 10-31 | no declaration |
 | root `docs` blob | `038591e`, 11-01 | no `//!` headers |
@@ -72,7 +72,7 @@ as it stands when the framework ships (the last row), and a store from before th
 | `Guarantee::BoundedSize` | `2b6d636`, 11-02 | a variant older readers can't decode |
 | facts' `number`, `retired`, `numbered` | `8ec27df`, 11-03 | `numbered = false`: computed when read |
 | `Encoding.grammar`, `calls`, `directions` | `4da05ab`, 11-07 | none |
-| facts' per-protocol `encodings`; the defaults moved to `datagram@3` and `comline@2` | `bbbd957`, `9a6482e`, 11-08 | resolved when read, with what an absent value *was* (`IMPLICIT_FRAMING`, `IMPLICIT_HANDSHAKE`) |
+| facts' per-protocol `encodings`; the defaults moved to `comline.call@3` and `comline.handshake@2` | `bbbd957`, `9a6482e`, 11-08 | resolved when read, with what an absent value *was* (`IMPLICIT_FRAMING`, `IMPLICIT_HANDSHAKE`) |
 | config unit `Unverified` | `9ea142e`, 11-10 | none |
 | `dep_<name>/config`, `dependency_configs` | `965e781`, 11-12 | **unseen**: not empty, not defaulted |
 | `FrozenArgument.parameters` (markers on arguments) | `66feecb`, 11-12 | none |
@@ -87,7 +87,7 @@ gaps, and a migration framework has to close them:
    to decode. One that meets a new *field* drops it without a word. Neither is checked.
 3. **Some additions change what old bytes mean.** An old version's `Unverified(Vec<Guarantee>)` has no
    `bounded_size`, because the guarantee didn't exist; under today's spec the same schema gives it up. An absent
-   `wire.framing` meant `datagram@2` when it was built and `datagram@3` now, so a reader has to say which.
+   `wire.envelope` meant `comline.call@2` when it was built and `comline.call@3` now, so a reader has to say which.
 4. **Nothing checks it.** `f71ef96` records the decision not to add a golden-hash check, "can revisit if it becomes a
    real recurring problem". Twenty additions in 25 days is that.
 

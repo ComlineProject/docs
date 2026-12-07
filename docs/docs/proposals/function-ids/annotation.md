@@ -33,19 +33,19 @@ protocol LoginServerbound {
   | Value | Effect |
   |---|---|
   | `write` | `comline build` gives every function without `@id` the next free id, **writes `@id` into the source**, and prints what it wrote |
-  | `require` | a function without `@id` is a build error; packet framings imply this |
-  | `off` | ids are optional; datagram falls back to position, as today |
+  | `require` | a function without `@id` is a build error; packet envelopes imply this |
+  | `off` | ids are optional; comline.call falls back to position, as today |
 
-  **The default is derived from the package's framings**, since ids matter only
+  **The default is derived from the package's envelopes**, since ids matter only
   when the wire addresses calls by number:
 
-  | A package's framings address calls | Default | Why |
+  | A package's envelopes address calls | Default | Why |
   |---|---|---|
   | by id (`comline.packet@1`) | `require`, and it can't be lowered | the id *is* the packet |
   | by name only (`jsonrpc@1`) | `off` | ids would be unused |
-  | by position (`datagram@1`, core's default) | `off` during `0.x`, then `write` from 1.0 | see below |
+  | by position (`comline.call@1`, core's default) | `off` during `0.x`, then `write` from 1.0 | see below |
 
-  - **For datagram, ids are tied to stabilisation.** During `0.x`, reordering is
+  - **For comline.call, ids are tied to stabilisation.** During `0.x`, reordering is
     breaking but only a minor bump, and nothing edits sources unasked. When
     `comline release 1.0`
     ([cli#82](https://github.com/ComlineProject/cli/issues/82)) stabilises the
@@ -54,8 +54,8 @@ protocol LoginServerbound {
     build, and reordering can never re-address calls, which is exactly when
     that starts to matter.
   - **An explicit setting always overrides** the derived default, except that
-    an id-addressed framing can't go below `require`.
-  - The framing's [profile](../schema-compatibility.md#encoding-profiles) says
+    an id-addressed envelope can't go below `require`.
+  - The envelope's [profile](../schema-compatibility.md#wire-profiles) says
     how it addresses calls: its `calls` fact gains a third value, `by_id`,
     beside `by_index` and `by_name`.
 - **Ids are all or none, per protocol.** If any function in a protocol has
@@ -99,11 +99,11 @@ protocol LoginServerbound {
 - **It doesn't read like a packet table.** In a long protocol the ids sit on
   their own lines above each function, not in a column, and that column is how
   packet tables are usually read and reviewed.
-- **It looks like metadata, but it's identity.** Under a packet framing the id
+- **It looks like metadata, but it's identity.** Under a packet envelope the id
   *is* the packet. An annotation makes it look as optional and secondary as a
   timeout.
 - **Annotations are an open namespace,** so a typo (`@ids = 2`) parses. Known
-  annotations are checked, and a packet framing requires every id, so the typo
+  annotations are checked, and a packet envelope requires every id, so the typo
   surfaces, but as "missing id" rather than "unknown annotation".
 
 ## When this would be the right call

@@ -59,7 +59,7 @@ reviewer reads.
 - `tour`, the schema in `core/tests/cas/ir_roundtrip_tests.rs` that uses every construct the grammar has;
 - the packages in `core/tests/fixtures/packages`, and `std`;
 - a package with `//!` headers;
-- a package with a path dependency that declares encodings, a `wire`, `unverified` and `settings`, and one whose
+- a package with a path dependency that declares wire entries, a `wire`, `unverified` and `settings`, and one whose
   dependency has a dependency of its own (so `dependency_configs` is there);
 - packages with `@unverified` at each scope and with `handshake = "none"`;
 - the chain graphs of the oracle ([core#244](https://github.com/ComlineProject/core/pull/244)): A's type reached by B, reached by C.

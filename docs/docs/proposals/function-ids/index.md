@@ -4,19 +4,19 @@
 > [core#127](https://github.com/ComlineProject/core/issues/127). The radix is
 > left to the formatter and a lint; ids can be assigned on build and written
 > into the source; reusing a retired id is an error. The default for
-> assignment is derived from the framings (packet: `require`; JSON-RPC: `off`;
-> datagram: `off` in `0.x`, then `write` from 1.0), and ids are all or none per
+> assignment is derived from the envelopes (packet: `require`; JSON-RPC: `off`;
+> comline.call: `off` in `0.x`, then `write` from 1.0), and ids are all or none per
 > protocol. See
 > [its page](annotation.md#as-accepted).
 
 **The question.** [Packet dispatch](../packet-dispatch/index.md#explicit-ids-available-everywhere)
 lets any function state an explicit, fixed id, and requires one under a packet
-framing. **How is the id written?**
+envelope. **How is the id written?**
 
 These rules hold whichever syntax is chosen:
 - the id is an integer, written in decimal (`42`) or hex (`0x2A`);
 - it's unique within its family and direction;
-- it's optional, except under a packet framing;
+- it's optional, except under a packet envelope;
 - in the version comparison, changing an id is major.
 
 Hex needs a small grammar addition either way, since integer literals are

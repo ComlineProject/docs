@@ -31,7 +31,7 @@ flowchart LR
 Structs, enums, errors, constants and protocols, written in `.ids` files.
 Beyond the shapes, a schema says how values are checked
 ([validators](./guides/idl/validator.md)), how calls travel
-([framing and format](./guides/runtime/call-system.md)), and which rules a
+([envelope and format](./guides/runtime/call-system.md)), and which rules a
 package enforces on itself ([settings](./guides/idl/settings.md)).
 
 ### [Versions you don't write by hand](./reference/versioning.md)
@@ -52,7 +52,7 @@ project, or a buildable package.
 
 Generated code links against a small runtime that runs the handshake, frames
 calls and encodes values. The pieces are pluggable: the
-[wire format](./reference/wire/official-encodings.md), the framing, the
+[wire format](./reference/wire/official-wire-profiles.md), the envelope, the
 handshake and the transport, including [your own](developer/extending/index.md).
 
 ## Where to start

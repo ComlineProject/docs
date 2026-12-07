@@ -85,8 +85,8 @@ conn.provide(FooDispatcher::<MyImpl>::PROTOCOL, dispatcher);
 
 The generated `serve` and `provide_on` helpers sit on the generated dispatcher
 and build the server themselves, so a wrapped dispatcher goes through
-`Server::new` (or `Server::with_framing`) and `Connection::provide` as above.
-If the protocol declares a handshake other than `comline@1`, finish with
+`Server::new` (or `Server::with_envelope`) and `Connection::provide` as above.
+If the protocol declares a handshake other than `comline.handshake@1`, finish with
 `serve_with` and that handshake instead of `serve`
 ([Handshakes](handshakes.md)).
 

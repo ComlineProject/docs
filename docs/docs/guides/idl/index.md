@@ -45,7 +45,7 @@ A schema is a flat list of declarations, in any order:
 ## Annotations
 
 A line `@key = value` above a declaration, field or function configures it:
-`@validators`, `@framing`, `@deprecated` and others. See
+`@validators`, `@envelope`, `@deprecated` and others. See
 [Annotations](annotations.md).
 
 ## Comments and docs

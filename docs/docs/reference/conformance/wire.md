@@ -3,7 +3,7 @@
 How the wire contract is proven: byte-exact vectors that every runtime must
 reproduce, the case format and the ops protocol an implementation speaks to be
 tested. The guide to using it for your own encoding is
-[Encodings](../../developer/extending/encodings.md).
+[Wire](../../developer/extending/wire.md).
 
 The source of truth is the runtime's
 [`runtime/conformance/README.md`](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md)
@@ -46,7 +46,7 @@ flowchart LR
    `VECTORS_REV`. `scripts/vendor-conformance.sh <rev>` takes a newer one,
    and CI checks that the copy is unedited.
 5. **Implementations are driven over the [ops protocol](#the-ops-protocol)**
-   by `comline conformance`: third-party encodings with their own vectors, and
+   by `comline conformance`: third-party wire entries with their own vectors, and
    the official ones with `--corpus`. comline-typescript's CI runs its
    conformance server this way.
 6. **Beyond the vectors,** the `comline-reference` binary answers any
@@ -57,35 +57,44 @@ flowchart LR
 
 ## Version
 
-**Spec version: `0.10`** (`runner::SPEC_VERSION`). It covers the case format
+**Spec version: `0.17`** (`runner::SPEC_VERSION`). It covers the case format
 (`vectors/*.json`, `profiles/*.json`), the ops, and the value and type
 encodings.
 
 - While Comline is in its early days (0.x), a minor version of the spec may
   change anything, and the change is named in the pull request that makes it.
-- The **ops protocol** keeps its own number, `protocol: 1` in a `version` reply.
-  Under it, ops and reply fields are only ever added.
+- The **ops protocol** keeps its own number, `protocol: 2` in a `version` reply.
+  Under it, ops and reply fields are only ever added. Protocol 2 (spec 0.17)
+  renamed protocol 1's envelope names.
 
 Changes, newest first (in full in the
 [runtime README](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md#the-spec-version-010)):
 
-- **0.10:** a framing states `directions` (`both` or `one`). New cases
+- **0.17:** the envelope rename (core#341): framing is the envelope in facts,
+  fields and keys; the reply's envelope is the **outcome** (op and vectors
+  `outcome`); `datagram@N`, `comline@N` and `packed@1` are `comline.call@N`,
+  `comline.handshake@N` and `comline.packed@1`; the ops `comline2_*` are
+  `handshake2_*`; the umbrella is the **wire** (`wire_agreement`,
+  `wire_conformance`); the ops protocol is 2.
+- **0.11 to 0.16** are listed in the
+  [specification's changes](https://github.com/ComlineProject/specification#changes).
+- **0.10:** an envelope states `directions` (`both` or `one`). New cases
   refuse a request read as a response and the other way round. `jsonrpc@1`
   refuses a response with neither `result` nor `error`.
 - **0.9:** new op `peer_refusal`, which reads JSON-RPC's error with a `null`
   `id`.
 - **0.8:** `jsonrpc@1` leaves `params` out of a request without any.
-- **0.7:** a framing states `payload` (`opaque` or `json`) and a format states
+- **0.7:** an envelope states `payload` (`opaque` or `json`) and a format states
   `output` (`bytes` or `json`). New `"expect": "accept"`.
 - **0.6:** `calls` and `errors` facts must be shown by their cases, not just
   named.
 - **0.5:** the corpus format is specified in `specs/`, and malformed inputs
   and profiles are refused at load.
-- **0.4:** `datagram@3` and `comline@2`, with the ops `comline2_message` and
-  `comline2_negotiate`.
+- **0.4:** `comline.call@3` and `comline.handshake@2`, with the ops `handshake2_message` and
+  `handshake2_negotiate`.
 - **0.3:** bounds and `char`
   ([core#98](https://github.com/ComlineProject/core/issues/98)).
-- **0.2:** handshake facts `schema_agreement` and `encoding_agreement`, and the
+- **0.2:** handshake facts `schema_agreement` and `wire_agreement`, and the
   op `handshake_check`.
 - **0.1:** the first published version.
 
@@ -95,7 +104,7 @@ Changes, newest first (in full in the
 | --- | --- |
 | `features.json` | the official wire features and their ids (runtime corpus only) |
 | `vectors/<feature>.json` | `{"feature": "<feature>", "cases": [...]}`: one feature's cases |
-| `profiles/<name>.json` | one encoding's [profile](../../developer/extending/encodings.md#2-write-the-profile) |
+| `profiles/<name>.json` | one wire entry's [profile](../../developer/extending/wire.md#2-write-the-profile) |
 | `support/<lang>.json` | a runtime's claims, per feature |
 | `reports/<lang>.json` | the claims with the cases that prove each |
 | `benches/*.json` | the shared [benchmark definitions](benchmarks.md#shared-definitions) |
@@ -104,7 +113,7 @@ Changes, newest first (in full in the
 **A package's vectors** sit beside its profile: the profile's path with `.json`
 replaced by `.vectors.json`. `profiles/lines.json` has
 `profiles/lines.vectors.json`. Every case in the file is run, and the profile's
-`proven_by` names cases in it. The official encodings keep a `vectors/`
+`proven_by` names cases in it. The official wire profiles keep a `vectors/`
 directory in the runtime instead; `comline conformance --corpus <dir>` runs
 that layout.
 
@@ -114,8 +123,8 @@ A case is one operation and the bytes it must produce:
 
 ```json
 {
-  "id": "envelope/err",
-  "op": "envelope",
+  "id": "outcome/err",
+  "op": "outcome",
   "input": { "kind": "err", "id": 258, "body": "6669656c6473" },
   "bytes": "0102016669656c6473"
 }
@@ -127,7 +136,7 @@ A case is one operation and the bytes it must produce:
 | `op` | the operation, below |
 | `input` | the operation's input |
 | `bytes` | the encoded form, lowercase hex |
-| `expect` | optional: `"reject"` means decoding `bytes` must fail, and the input names only the framing. An `encode` rejection is a value over its `type`'s bounds, which encoding must refuse; its `bytes` are empty. `"accept"` means decoding must give the input, and nothing asks to encode it |
+| `expect` | optional: `"reject"` means decoding `bytes` must fail, and the input names only the envelope. An `encode` rejection is a value over its `type`'s bounds, which encoding must refuse; its `bytes` are empty. `"accept"` means decoding must give the input, and nothing asks to encode it |
 | `compare` | optional: `"json"` compares JSON text as JSON (RFC 8259) instead of byte for byte; see [Comparing as JSON](#comparing-as-json) |
 
 - **Bytes** are lowercase hex.
@@ -142,20 +151,20 @@ A case is one operation and the bytes it must produce:
 | `op` | `input` | Checked |
 | --- | --- | --- |
 | `name_hash` | `name` | the hash, 8 bytes little-endian |
-| `handshake` | `ir_hash`, `wire_format`, `framing` (names, unhashed), `capabilities` | encode and decode |
-| `handshake_check` | one end's `ir_hash`, `wire_format`, `framing`, `capabilities` | decode only: `bytes`, the peer's `comline@1` frame, is accepted (giving the input back) when the fingerprint, format and framing agree, and refused when one differs |
-| `envelope` | `kind`: `ok` with `payload`, `err` with `id` and `body`, or `fault` | encode and decode |
-| `request` | `framing`, `call_id`, `method`, `request_id`, `format`, `params`, and `one_way` when `true` | encode and decode |
-| `response` | `framing`, `request_id`, and an envelope's fields | encode and decode |
-| `peer_refusal` | `framing` | decode only: `bytes` are the peer saying it couldn't read a request, without saying which |
+| `handshake` | `ir_hash`, `wire_format`, `envelope` (names, unhashed), `capabilities` | encode and decode |
+| `handshake_check` | one end's `ir_hash`, `wire_format`, `envelope`, `capabilities` | decode only: `bytes`, the peer's `comline.handshake@1` frame, is accepted (giving the input back) when the fingerprint, format and envelope agree, and refused when one differs |
+| `outcome` | `kind`: `ok` with `payload`, `err` with `id` and `body`, or `fault` | encode and decode |
+| `request` | `envelope`, `call_id`, `method`, `request_id`, `format`, `params`, and `one_way` when `true` | encode and decode |
+| `response` | `envelope`, `request_id`, and an outcome's fields | encode and decode |
+| `peer_refusal` | `envelope` | decode only: `bytes` are the peer saying it couldn't read a request, without saying which |
 | `encode` | `format`, `value`, and `type` when its bounds matter | encode; a rejection's encode must fail |
 | `decode` | `format`, `type`, `value` | decode: `bytes` read as `type` give `value` |
-| `comline2_message` | `type` (`hello`, `answer` or `verdict`) and `message` | encode and decode |
-| `comline2_negotiate` | `step`, and as it needs `side`, `params`, `local`, `pending`; then `reply` and `result` | decode only: the peer's message, run through `step`, gives exactly `reply` and `result` |
+| `handshake2_message` | `type` (`hello`, `answer` or `verdict`) and `message` | encode and decode |
+| `handshake2_negotiate` | `step`, and as it needs `side`, `params`, `local`, `pending`; then `reply` and `result` | decode only: the peer's message, run through `step`, gives exactly `reply` and `result` |
 | `stream_prefix` | `len`, `max` | encode and decode the 4-byte length prefix of a `len`-byte frame under the limit `max` |
 | `stream_split` | `max`, `frames`, `rest`, `needed` | encode and decode a byte stream of `frames`, each behind its prefix, then `rest` |
 
-A framing is proven with `request` and `response` cases; a format with `encode`
+An envelope is proven with `request` and `response` cases; a format with `encode`
 and `decode` cases.
 
 A `decode` case's bytes were written by a *different* type from the one it
@@ -198,7 +207,7 @@ no prefix. See [Transports](../../developer/extending/transports.md).
   fail. A `stream_prefix` rejection also asks to encode its input, which must
   fail. An `encode` rejection asks only to encode its input, which must fail.
 - **Any other case** asks to encode its input (unless it is a `decode`, a
-  `handshake_check` or a `comline2_negotiate`, or `expect: "accept"`) and to
+  `handshake_check` or a `handshake2_negotiate`, or `expect: "accept"`) and to
   decode its `bytes` (unless it is a `name_hash` or an `encode`).
 - It **passes** when every encode gives its bytes (compared as JSON for
   `"compare": "json"`), every decode accepts and gives the input back exactly,
@@ -209,9 +218,9 @@ no prefix. See [Transports](../../developer/extending/transports.md).
   asked up front.
 - **A profile fact is proven** when every case it names passes and shows its
   value. A format's facts are shown by `decode` cases and exact `encode` cases.
-  A framing's facts (`calls`, `directions`, `errors`, `payload`) are shown by
+  An envelope's facts (`calls`, `directions`, `errors`, `payload`) are shown by
   exact `request` and `response` cases and their refusals. A handshake's facts
-  are shown by `handshake_check` or `comline2_negotiate` cases: one where the
+  are shown by `handshake_check` or `handshake2_negotiate` cases: one where the
   peer agrees, accepted, and, for each thing the fact covers, one where the
   peer differs in only that, refused. The exact rules per fact are in the
   [runtime README](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md#the-spec-version-010).
@@ -265,7 +274,7 @@ A request:
   refused.
 
 - **`{"id": ..., "not_implemented": "..."}`** means the implementation doesn't
-  have a format, framing or op the request names.
+  have a format, envelope or op the request names.
 
 - **`{"id": ..., "error": "..."}`** means the request is malformed. A malformed
   line never stops the process.
@@ -277,16 +286,16 @@ implementation supports:
 
 ```json title="vector.json"
 {
-  "id": 6, "version": {"protocol": 1, "crate": "0.1.0",
-  "ops": ["name_hash", "handshake", "handshake_check", "envelope", "request", "response",
+  "id": 6, "version": {"protocol": 2, "crate": "0.1.0",
+  "ops": ["name_hash", "handshake", "handshake_check", "outcome", "request", "response",
            "peer_refusal", "encode", "decode", "stream_prefix", "stream_split",
-           "comline2_message", "comline2_negotiate", "check", "version", "session"],
-  "formats": ["json@1", "msgpack@1", "packed@1"],
-  "framings": ["datagram@1", "datagram@2", "datagram@3", "jsonrpc@1"]}}
+           "handshake2_message", "handshake2_negotiate", "check", "version", "session"],
+  "formats": ["json@1", "msgpack@1", "comline.packed@1"],
+  "envelopes": ["comline.call@1", "comline.call@2", "comline.call@3", "jsonrpc@1"]}}
 ```
 
-`protocol` must be the runner's (`1`), or the CLI refuses the implementation.
-`formats` and `framings` list the encodings it implements, namespaced names
+`protocol` must be the runner's (`2`), or the CLI refuses the implementation.
+`formats` and `envelopes` list the wire entries it implements, namespaced names
 included (`com.acme.lines@1`).
 
 ### `check` and `session`
@@ -294,7 +303,7 @@ included (`com.acme.lines@1`).
 `check` asks whether a value is a value of a type, so a fuzzer can validate a
 pair before asking about it. `session` drives one side of a connection's sans-IO
 state through a list of events, for runtimes that compare their connection
-logic with the reference. Neither is needed to test an encoding with
+logic with the reference. Neither is needed to test a wire entry with
 `comline conformance`. Both are in the
 [`comline-reference` README](https://github.com/ComlineProject/runtime/blob/main/runtime/reference/README.md#the-protocol).
 

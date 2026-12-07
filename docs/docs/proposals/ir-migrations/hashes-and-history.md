@@ -93,7 +93,7 @@ one in what it records. The principle is:
 | What a version holds | Examples | In a migrated history |
 |---|---|---|
 | **Inputs** | the schema units, the vendored dependencies' schemas and configs, `config`, `docs` | carried. If a version never kept one, it is **unseen**, not empty |
-| **Outputs of a rule** | a protocol's given-up guarantees and their causes, the encodings in play, a shape hash | recomputed when read, by the core that reads, under the current spec. Where stored (for pinning an acknowledgement, or to be quick), the stored value is a record and not an input to comparisons |
+| **Outputs of a rule** | a protocol's given-up guarantees and their causes, the wire entries in play, a shape hash | recomputed when read, by the core that reads, under the current spec. Where stored (for pinning an acknowledgement, or to be quick), the stored value is a record and not an input to comparisons |
 | **History itself** | `version`, `release` records, a protocol's `line`, a function's `since`, wire numbers | carried as data. They depend on the chain, not one version, and they are promises that peers may already hold |
 
 Version numbers in particular are **kept** even where today's rules would have numbered the history differently. A
@@ -114,7 +114,7 @@ migration is not a rebuild, and a version that was released as `0.4.0` was.
 - **What can't be recomputed is `unseen`.** If a rule needs an input the version lacks (a dependency's config, a
   type's width), the comparison lists it in the same `Comparison::unseen` that [core#262](https://github.com/ComlineProject/core/pull/262)
   added: the version and the path, with the reason from the `unknown` entry. A rule that needs a fact it can't see reads
-  the strictest (the same way `Encodings` does when it isn't `complete`), and the bump is **at least a patch**: a
+  the strictest (the same way `WireEntries` does when it isn't `complete`), and the bump is **at least a patch**: a
   comparison that couldn't see part of what it compares doesn't say that nothing changed. It can be higher, since
   "strictest" can be a breaking change: a type of unknown width against a known one is possibly breaking.
 - **The changelog** shows the same: a change it found, and, as lines of their own, what it could not compare, in the words of

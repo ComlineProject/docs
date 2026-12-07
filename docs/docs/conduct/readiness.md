@@ -16,7 +16,7 @@ At 1.0 a format's bytes never change again, so every format that ships as
 stable is finished first.
 
 - Known wire bugs in the formats that ship are fixed in every runtime:
-    - trailing bytes accepted by `msgpack@1`, the envelope and the handshake
+    - trailing bytes accepted by `msgpack@1`, the outcome and the handshake
       ([runtime#33](https://github.com/ComlineProject/runtime/issues/33));
     - TypeScript accepting unknown enum variants and out-of-range integers
       ([comline-typescript#57](https://github.com/ComlineProject/comline-typescript/issues/57)).
@@ -63,7 +63,7 @@ Semver for a user's schema package means nothing until a break is defined.
 
 - The compatibility rules are decided and enforced
   ([core#119](https://github.com/ComlineProject/core/issues/119)), applying
-  the rules of the encodings a package declares
+  the rules of the wire entries a package declares
   ([core#117](https://github.com/ComlineProject/core/issues/117)).
 - `comline diff` and `comline build` report every change that matters
   ([cli#80](https://github.com/ComlineProject/cli/issues/80)), and no false
@@ -86,7 +86,7 @@ Semver for a user's schema package means nothing until a break is defined.
 ## Interfaces that freeze
 
 - The C ABI's structs, status codes and flags are final for 1.x, including
-  `comline_connection_size`/`init` and whether a `comline@2` changes the event
+  `comline_connection_size`/`init` and whether a `comline.handshake@2` changes the event
   struct ([C ABI](../reference/languages/c-abi.md)).
 - The IR and `config.idp` formats are stable, or versioned with a reader for
   every older version
@@ -100,7 +100,7 @@ Semver for a user's schema package means nothing until a break is defined.
   [accepted](../proposals/ir-migrations/index.md); the framework is partly
   built).
 - The shared vocabulary: one catalog of the names several programs agree on
-  (encodings, facts, guarantees, annotations, diagnostic codes), read by core,
+  (wire entries, facts, guarantees, annotations, diagnostic codes), read by core,
   the runtimes and the language server, plus a granular `@unverified`. A
   published wire name never changes
   ([core#219](https://github.com/ComlineProject/core/issues/219), design
@@ -121,7 +121,7 @@ Semver for a user's schema package means nothing until a break is defined.
       (`0.x` today);
     - the JSON from [`comline inspect --json`](../reference/tools/cli/inspect.md).
 - The extension API is part of 1.0, so it is designed, built and frozen
-  first: third-party formats, framings, transports and dispatchers
+  first: third-party formats, envelopes, transports and dispatchers
   ([core#120](https://github.com/ComlineProject/core/issues/120)), and
   generators outside the CLI build
   ([core#8](https://github.com/ComlineProject/core/issues/8)).

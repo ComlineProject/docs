@@ -334,7 +334,7 @@ than carrying a copy of it.
 | `struct` | `export interface` |
 | `error` | `export interface` (the payload) + `export class <Name>Error` |
 | `enum` | `export enum` with string values |
-| `protocol` | a provider interface and a sender, with a package-wide `serve` / `accept` / `connect` for [connections](../../languages/typescript/connections.md); a client, a dispatcher and a `serve<Proto>` helper for one on the lockstep `datagram` framing |
+| `protocol` | a provider interface and a sender, with a package-wide `serve` / `accept` / `connect` for [connections](../../languages/typescript/connections.md); a client, a dispatcher and a `serve<Proto>` helper for one on the lockstep `comline.call@1` envelope |
 
 A cross-schema reference is emitted as an `import type` from the schema that
 declares it, by relative specifier:

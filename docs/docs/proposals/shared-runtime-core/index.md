@@ -41,14 +41,14 @@ without cgo do, the cost is stated, and **measurement decides**, not taste.
     |---|---|
     | `packed.ts` | 534 |
     | `json.ts` | 272 |
-    | The three framings | 354 |
+    | The three envelopes | 354 |
     | `connection.ts` | 261 |
     | `handshake.ts` | 181 |
 
 - **Every wire feature this month was built twice.** Connections
-  (runtime#23–#25, then comline-typescript#64), `datagram@2`, `packed@1`
+  (runtime#23–#25, then comline-typescript#64), `comline.call@2`, `comline.packed@1`
   (comline-typescript#70) and the fault channel.
-- **`packed@1` has three implementations:**
+- **`comline.packed@1` has three implementations:**
   - the Rust runtime's;
   - TypeScript's;
   - the simulator's, which is driven by the schema at run time.
@@ -62,7 +62,7 @@ without cgo do, the cost is stated, and **measurement decides**, not taste.
     unknown enum variants or out-of-range integers.
 - **Generators duplicate too.**
   - The per-protocol glue is re-derived in each generator's `protocol()`:
-    call tables, fault policy, error ordinals, and which framing and format
+    call tables, fault policy, error ordinals, and which envelope and format
     a protocol gets ("JSON-RPC forces JSON").
   - The same bug has already been fixed twice, in comline-rust#28 and
     comline-typescript#32.
@@ -93,8 +93,8 @@ above. At ten languages it doesn't hold.
 
 Split the work by what can cross a language boundary cheaply.
 
-- **Bytes in, events out: one implementation.** The handshake, the framings,
-  envelopes and the connection state machine work on bytes and integers. They
+- **Bytes in, events out: one implementation.** The handshake, the envelopes,
+  outcomes and the connection state machine work on bytes and integers. They
   are already sans-IO, `no_std` and allocation-free in Rust. They move behind
   a narrow, stable boundary that every language binds.
 - **Typed values: generated, not shared.** Codecs work on each host's own
@@ -123,8 +123,8 @@ rule CI enforces. Without it, stages 2–4 would be judged by opinion.
 
 #### Stage 4: moving TypeScript
 
-Built. TypeScript's `Connection` runs framing,
-request ids and waiting state on the core, and `nameHash` and the `comline@1`
+Built. TypeScript's `Connection` runs envelope,
+request ids and waiting state on the core, and `nameHash` and the `comline.handshake@1`
 handshake run there too, whenever the core loads. The core was vendored in
 [ts#87](https://github.com/ComlineProject/comline-typescript/pull/87), the
 [transport contract](../../languages/typescript/client-and-server.md#transport-today)
@@ -134,7 +134,7 @@ decided it, are on the [TypeScript page](../../languages/typescript/index.md#on-
 The plan that was agreed:
 
 - TypeScript is the first real test. For small frames, hand-written
-  TypeScript framing may beat a WASM or napi call, because of the copy into
+  TypeScript envelope may beat a WASM or napi call, because of the copy into
   WASM memory.
 - Each piece moves only when the stage 1 gates show the core is at least as
   fast for that host. Otherwise it stays native and is held to the same
@@ -143,7 +143,7 @@ The plan that was agreed:
   runs the core there.
 - The plan is TypeScript through wasm only, each piece moving only
   where instruction counts show the core is at least as fast. Every piece that
-  moved passed that; custom framings and the no-core fallback stay in TypeScript. napi and Go
+  moved passed that; custom envelopes and the no-core fallback stay in TypeScript. napi and Go
   come later, chosen by those numbers. The C ABI stays `0.x` until the project
   announces 1.0 ([phases](../../conduct/phases.md)).
 

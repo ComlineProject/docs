@@ -24,7 +24,7 @@ fetch_articles()`).
   packet tables are written in C headers and protocol specifications, and the
   way people review them.
 - **It marks identity as identity.** The id is part of the declaration, not a
-  setting attached to it. Under a packet framing that's what it is.
+  setting attached to it. Under a packet envelope that's what it is.
 - **Prior art in Comline itself:** it's the form the project's original
   proposal used.
 - **It's compact.** One line per packet in a long table.

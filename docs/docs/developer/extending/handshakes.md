@@ -1,15 +1,15 @@
 # Handshakes
 
 A **handshake** runs on a connection before the first call. Comline's own,
-`comline@1`, has <u>each end</u> send a small frame naming its schema fingerprint,
-wire format and framing, and refuses the peer if they differ. That is right
+`comline.handshake@1`, has <u>each end</u> send a small frame naming its schema fingerprint,
+wire format and envelope, and refuses the peer if they differ. That is right
 when Comline talks to Comline. A peer that speaks its own hello, version
 negotiation or authentication needs its own handshake, or none.
 
 ## Declare and use one
 
-Declare it like any encoding, as `kind = "handshake"`
-([Encodings](encodings.md#1-declare-it)). Its profile states what
+Declare it like any wire entry, as `kind = "handshake"`
+([Wire](wire.md#1-declare-it)). Its profile states what
 the handshake establishes (see [Giving up guarantees](#giving-up-guarantees)).
 A handshake that checks nothing states nothing:
 
@@ -18,9 +18,9 @@ A handshake that checks nothing states nothing:
 ```
 
 A namespaced handshake that nothing declares is a build error. Map the name to
-a type per language, as for any encoding
-([Map it to a type](encodings.md#5-map-it-to-a-type)). Generated code then
-passes that type, instead of `ComlineHandshake`, wherever it opens a
+a type per language, as for any wire entry
+([Map it to a type](wire.md#5-map-it-to-a-type)). Generated code then
+passes that type, instead of `Handshake1`, wherever it opens a
 connection or serves one.
 
 ## What a handshake gets
@@ -32,7 +32,7 @@ knows, as `Facts`:
 | --- | --- | --- |
 | fingerprint of the frozen schema | `ir_hash: u64` | `irHash: bigint` |
 | the wire format's name | `wire_format: &str` | `wireFormat: string` |
-| the framing's name | `framing: &str` | `framing: string` |
+| the envelope's name | `envelope: &str` | `envelope: string` |
 | transport capability bits | `capabilities: u32` | `capabilities?: number` |
 
 In Rust, `Facts` is `#[non_exhaustive]`: more facts will be added, so build one
@@ -91,10 +91,10 @@ By hand, pass it in:
 
 | Call | Side |
 | --- | --- |
-| `Client::connect_with(transport, format, framing, &mut handshake, ir_hash)` | consumer |
+| `Client::connect_with(transport, format, envelope, &mut handshake, ir_hash)` | consumer |
 | `Server::serve_with(&mut transport, &mut handshake, ir_hash)` | provider |
-| `Connection::connect_with(transport, format, framing, &mut handshake, ir_hash)` | dial, blocking connection |
-| `Connection::accept_with(transport, format, framing, &mut handshake, ir_hash)` | answer, blocking connection |
+| `Connection::connect_with(transport, format, envelope, &mut handshake, ir_hash)` | dial, blocking connection |
+| `Connection::accept_with(transport, format, envelope, &mut handshake, ir_hash)` | answer, blocking connection |
 | `AsyncConnection::connect_with(..)` and `accept_with(..)` | dial and answer, async connection; `.await` them |
 
 ### In TypeScript
@@ -112,7 +112,7 @@ interface Handshake {
 
 Pass it as the last argument to `Client.connect`, `Server.serve`,
 `Connection.connect` or `Connection.accept`. Each defaults to
-`new ComlineHandshake()`.
+`new Handshake1()`.
 
 ## Skipping a handshake
 
@@ -130,22 +130,22 @@ A handshake can establish two things between peers:
 | Fact | Means |
 | --- | --- |
 | `schema_agreement` | both ends were built from compatible schemas (the IR hash is checked) |
-| `encoding_agreement` | both ends use the same format and framing (both are checked) |
+| `wire_agreement` | both ends use the same format and envelope (both are checked) |
 
 A profile states each as a JSON boolean, and a fact it leaves out counts as
-`false`. This is the official `comline@1` profile, which states both true:
+`false`. This is the official `comline.handshake@1` profile, which states both true:
 
-```json title="comline@1.json"
+```json title="comline.handshake@1.json"
 {
-  "name": "comline@1",
+  "name": "comline.handshake@1",
   "kind": "handshake",
   "facts": {
-    "encoding_agreement": {
+    "wire_agreement": {
       "value": true,
       "proven_by": [
         "handshake/check-agree",
         "handshake/check-reject-format",
-        "handshake/check-reject-framing"
+        "handshake/check-reject-envelope"
       ]
     },
     "schema_agreement": {
@@ -163,7 +163,7 @@ A fact stated `true` is **proven by vectors**: cases of the decode-only op
 `handshake_check`, in the profile's `.vectors.json`. One case is a peer that
 agrees, which the handshake accepts. For each thing the fact covers there is
 a peer frame that differs in only that, which it refuses: the IR hash for
-`schema_agreement`, the format and the framing for `encoding_agreement`. See
+`schema_agreement`, the format and the envelope for `wire_agreement`. See
 the [`handshake_check` op](../../reference/conformance/wire.md#ops). A fact stated
 `false` claims nothing, so it names no cases.
 
@@ -172,12 +172,12 @@ establish**:
 
 | Handshake | Gives up |
 | --- | --- |
-| `comline@1` | nothing |
-| `none` | schema agreement and encoding agreement |
+| `comline.handshake@1` | nothing |
+| `none` | schema agreement and wire agreement |
 | a custom handshake | each fact its profile leaves out or states `false` |
 
 So a custom handshake that states both facts needs no marker, and one that
-states only `encoding_agreement` gives up schema agreement. The usual
+states only `wire_agreement` gives up schema agreement. The usual
 [`@unverified` rules](../../guides/idl/protocol.md#giving-up-a-guarantee) apply: a
 missing marker is a build error, a needless one is a warning, and a consumer
 accepts the given-up set with `accept_unverified`. Core reads the facts from
@@ -199,5 +199,5 @@ protocol Gateway { /* ... */ }
 
 ## Becoming official
 
-A handshake becomes official the way every encoding does
-([Becoming official](encodings.md#becoming-official)).
+A handshake becomes official the way every wire entry does
+([Becoming official](wire.md#becoming-official)).

@@ -232,7 +232,7 @@ so the source keeps everything. On the site, retention is replaced by loading
 in chunks:
 
 - each series is split into one chunk per release cycle, and large series are
-  also split by benchmark group (for example `ffi/` and `comline2/`);
+  also split by benchmark group (for example `ffi/` and `handshake2/`);
 - a page loads the releases-only series, which is small, plus the current
   cycle's chunk;
 - older cycles load when a chart is zoomed or panned into them, or when one of
@@ -292,7 +292,7 @@ A Playwright timing test fails the build when a limit is exceeded.
 | Page | Shows |
 |---|---|
 | **Overview** | latest state per repository and kind, with sparklines and a pass/fail badge |
-| **Benchmarks** | a series per benchmark, each point linking to its commit; steps over 1% highlighted and cross-checked against `accepted-regressions.toml`; filters by group (`comline2/`, `ffi/abi/`, …); payload-size views for the 16 B to 64 KB families; once TypeScript publishes, the [ratio to Rust](shared-runtime-core/verification.md#budgets) |
+| **Benchmarks** | a series per benchmark, each point linking to its commit; steps over 1% highlighted and cross-checked against `accepted-regressions.toml`; filters by group (`handshake2/`, `ffi/abi/`, …); payload-size views for the 16 B to 64 KB families; once TypeScript publishes, the [ratio to Rust](shared-runtime-core/verification.md#budgets) |
 | **Fuzzing** | per target: executions, corpus size and findings per night; a strip of property-test verdicts; nights that didn't run shown as gaps, not zeros |
 | **Conformance** | the generator feature × language and wire feature × runtime matrices; each cell drills down to the cases that prove it; a timeline of state changes such as *partial* → *supported* |
 | **Size** | `.so`, `.a` and `.wasm` of the C ABI and the simulator, and the CLI binary, over time |

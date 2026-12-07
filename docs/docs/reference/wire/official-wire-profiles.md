@@ -1,12 +1,12 @@
-# Official encodings
+# Official wire profiles
 
-The formats, framings and handshakes every package can name without
-declaring them: `packed@1`, `datagram@2`, `comline@1` and the rest. They're
-declared by the official encodings package, which is built into the
+The formats, envelopes and handshakes every package can name without
+declaring them: `comline.packed@1`, `comline.call@2`, `comline.handshake@1` and the rest. They're
+declared by the official wire package, which is built into the
 toolchain the way `std` is. Each declaration comes with a **profile**: the
 facts its encoding states about how it encodes, each proven by the
 conformance vectors in the runtime's corpus. A package can declare its own
-the same way ([Encodings](../../developer/extending/encodings.md)).
+the same way ([Wire](../../developer/extending/wire.md)).
 
 The tables below are generated from those profiles, as core embeds them.
 
@@ -20,41 +20,41 @@ The tables below are generated from those profiles, as core embeds them.
 | `enum_variants` | A variant is identified `by_name` or `by_index`. |
 | `unknown_variant` | A variant the reader doesn't know is `rejected` or `tolerated`. |
 | `integer_width` | An integer is encoded `by_value` (any width that fits) or at its `exact` width. |
-| `calls` | A framing names a call `by_index`, `by_name` or `by_id`. |
-| `errors` | A framing names an error `by_ordinal` or `by_name`. |
+| `calls` | An envelope names a call `by_index`, `by_name` or `by_id`. |
+| `errors` | An envelope names an error `by_ordinal` or `by_name`. |
 | `schema_agreement` | The handshake checks both ends were built from compatible schemas. |
-| `encoding_agreement` | The handshake checks both ends use the same format and framing. |
+| `wire_agreement` | The handshake checks both ends use the same format and envelope. |
 
 ## The profiles
 
-<!-- encodings:start -->
-<!-- Rendered from ComlineProject/core's official encodings package by scripts/sync-official-encodings.py - don't edit by hand. -->
+<!-- wire:start -->
+<!-- Rendered from ComlineProject/core's official wire package by scripts/sync-official-wire.py - don't edit by hand. -->
 
 ### Formats
 
 | format | `struct_fields` | `unknown_field` | `missing_optional` | `enum_variants` | `unknown_variant` | `integer_width` |
 |---|---|---|---|---|---|---|
-| `packed@1` | `by_position` | `rejected` | `rejected` | `by_index` | `rejected` | `exact` |
+| `comline.packed@1` | `by_position` | `rejected` | `rejected` | `by_index` | `rejected` | `exact` |
 | `json@1` | `by_name` | `ignored` | `absent` | `by_name` | `rejected` | `by_value` |
 | `msgpack@1` | `by_position` | `rejected` | `rejected` | `by_name` | `rejected` | `by_value` |
 
-### Framings
+### Envelopes
 
-| framing | `calls` | `errors` |
+| envelope | `calls` | `errors` |
 |---|---|---|
 | `jsonrpc@1` | `by_name` | `by_ordinal` |
-| `datagram@1` | `by_index` | `by_ordinal` |
-| `datagram@2` | `by_index` | `by_ordinal` |
-| `datagram@3` | `by_id` | `by_ordinal` |
+| `comline.call@1` | `by_index` | `by_ordinal` |
+| `comline.call@2` | `by_index` | `by_ordinal` |
+| `comline.call@3` | `by_id` | `by_ordinal` |
 
 ### Handshakes
 
-| handshake | `schema_agreement` | `encoding_agreement` | establishes |
+| handshake | `schema_agreement` | `wire_agreement` | establishes |
 |---|---|---|---|
-| `comline@1` | true | true | schema agreement, encoding agreement |
-| `comline@2` | true | true | schema agreement, encoding agreement |
+| `comline.handshake@1` | true | true | schema agreement, wire agreement |
+| `comline.handshake@2` | true | true | schema agreement, wire agreement |
 
-<!-- encodings:end -->
+<!-- wire:end -->
 
 ## `char` and bounds
 
@@ -66,7 +66,7 @@ to write it.
 
 | Format | One `char` | `T[max N]` | `char[max N]` |
 | --- | --- | --- | --- |
-| [`packed@1`](formats/packed@1.md#char) | its UTF-8 bytes, 1 to 4, no prefix, checked by the strict UTF-8 check | a count prefix above N refused before allocating | a byte length above 4 × N refused before reading; then counted exactly during the UTF-8 check |
+| [`comline.packed@1`](formats/comline.packed@1.md#char) | its UTF-8 bytes, 1 to 4, no prefix, checked by the strict UTF-8 check | a count prefix above N refused before allocating | a byte length above 4 × N refused before reading; then counted exactly during the UTF-8 check |
 | `msgpack@1` | a one-character string (`fixstr`, 2 to 5 bytes) | a count prefix above N refused before allocating | a byte length above 4 × N refused; then counted exactly |
 | `json@1` | a one-character string, `"a"` | refused at item N + 1, which isn't built | counted after unescaping; the frame limit caps the allocation |
 
@@ -82,7 +82,7 @@ to write it.
   - the depth limit, on decode and encode.
 - **No profile fact** covers bounds: every format checks them the same way.
   A changed maximum is a breaking change in the version comparison. It also
-  changes the protocol's wire-shape hash in the `comline@2` compatibility
+  changes the protocol's wire-shape hash in the `comline.handshake@2` compatibility
   facts.
 
 ## The guarantees they keep
@@ -90,11 +90,11 @@ to write it.
 A protocol keeps a [guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee)
 when what it uses establishes it:
 
-- **Schema agreement** and **encoding agreement** come from the handshake,
+- **Schema agreement** and **wire agreement** come from the handshake,
   where its profile states them `true`. `none` isn't declared, because it's the
   absence of a handshake, so it establishes neither.
-- **Encoding conformance** holds when the format and framing ship conformance
-  vectors. Every official encoding does.
+- **Wire conformance** holds when the format and envelope ship conformance
+  vectors. Every official one does.
 - **Version honesty** is held until releases can lower a bump.
 
 `comline inspect` shows which of these each protocol keeps, and why

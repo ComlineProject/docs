@@ -1,34 +1,36 @@
 # `comline.packet@1`
 
-Status: **draft** · the official packet framing of
-[Packet dispatch](index.md#the-mechanism-plus-an-official-framing) · its
+Status: **draft** · the official packet envelope of
+[Packet dispatch](index.md#the-mechanism-plus-an-official-envelope) · its
 parameters' facts and limits are [decided there](index.md#what-each-parameter-sets) ·
 its layout [decided](#as-decided) 2026-11-14, tracked in
 [core#123](https://github.com/ComlineProject/core/issues/123) ·
-moves to the [framings reference](../../reference/wire/framings/index.md)
+moves to the [envelopes reference](../../reference/wire/envelopes/index.md)
 once built
 
-`comline.packet@1` is Comline's configurable framing for **packet protocols**:
+`comline.packet@1` is Comline's configurable envelope for **packet protocols**:
 packets addressed by explicit ids, optionally grouped into families, with
-phases, in both directions, with or without replies. One framing covers the
+phases, in both directions, with or without replies. One envelope covers the
 common header layouts through its parameters. A protocol Comline didn't
-design, whose header no combination of parameters matches, gets a framing of
+design, whose header no combination of parameters matches, gets an envelope of
 its own instead ([Packet dispatch](index.md#describing-legacy-protocols)).
 
 ## Parameters
 
-Written in a named framing instance in `config.idp`
-([where](index.md#where-the-framings-parameters-are-written)):
+Written in a named envelope instance in `config.idp`
+([where](index.md#where-the-envelopes-parameters-are-written)):
 
 ```idp
-framings = {
-    "game" = {
-        encoding = "comline.packet@1"
-        length = "varint"
-        family = "u8"
-        id = "u8"
-        endianness = "little"
-        correlation = { header_id = "u32", status = "u16" }
+wire = {
+    envelopes = {
+        "game" = {
+            encoding = "comline.packet@1"
+            length = "varint"
+            family = "u8"
+            id = "u8"
+            endianness = "little"
+            correlation = { header_id = "u32", status = "u16" }
+        }
     }
 }
 ```
@@ -42,7 +44,7 @@ framings = {
 | `correlation` | `none`, or `{ header_id = "u16" \| "u32", status = "u8" \| "u16" }` | `none` | replies: the kind byte, the correlation id and the status |
 
 Every parameter is in the parameter hash, so two peers that differ in any of
-them are refused by a handshake that checks encodings.
+them are refused by a handshake that checks wire entries.
 
 ## Requirements
 
@@ -68,7 +70,7 @@ them are refused by a handshake that checks encodings.
   field's limit is malformed. Minecraft's VarInt reads the same way for
   non-negative values.
 - **The payload isn't affected.** It's encoded by the connection's format,
-  with the format's own byte order (`packed@1` is little-endian). A legacy
+  with the format's own byte order (`comline.packed@1` is little-endian). A legacy
   big-endian payload needs a big-endian format, not this parameter.
 
 ## Frames
@@ -132,7 +134,7 @@ dropped, which is what a late reply after a timeout is.
 
 ### Control frames
 
-Frames the framing sends itself, outside the schema's id tables. There's one
+Frames the envelope sends itself, outside the schema's id tables. There's one
 today: the **phase acknowledgement**, the first frame a receiver sends in a new
 phase, when the old phase had packets travelling back
 ([Packet dispatch](index.md#how-a-connection-moves-between-phases)).
@@ -172,7 +174,7 @@ packet `0x10` with a 3-byte payload `aa bb cc`:
 ```
 
 The RPC instance replying to request 7 with error ordinal 1 and an empty
-`packed@1` body:
+`comline.packed@1` body:
 
 ```text
 07000000 01 07000000 0300
@@ -191,7 +193,7 @@ The RPC instance replying to request 7 with error ordinal 1 and an empty
 | a reply with a status past the caller's known errors | gives the caller a remote error: the provider is newer |
 | a control frame with an unknown code, or an acknowledgement for the wrong phase | ends the connection: it's malformed |
 
-Unlike `datagram@4`, an unknown packet ends the connection instead of getting
+Unlike `comline.call@4`, an unknown packet ends the connection instead of getting
 a fault. A packet system's tables are fixed and agreed, so an unknown id means
 the two ends are out of step, and nothing after it can be trusted.
 
@@ -226,7 +228,7 @@ Its facts and limits depend on the parameters
 
 - **Describe another system's header** unless a combination of parameters
   matches it exactly. Minecraft-style headers fit, and most others need a
-  framing of their own.
+  envelope of their own.
 - **Answer an unknown packet.** It ends the connection.
 - **Carry several packages by binding.** Ids are fixed in the schema. A
   dependency's packets join only when the build proves their ids disjoint
@@ -236,7 +238,7 @@ Its facts and limits depend on the parameters
 
 ## Proven by
 
-`framing-packet1` vectors, byte-exact, for each parameter value at least once:
+`envelope-packet1` vectors, byte-exact, for each parameter value at least once:
 
 - every field at its widths and both byte orders, and varints at 127, 128,
   16383 and 16384;
@@ -258,7 +260,7 @@ Decided 2026-11-14, each as written above:
 | **P1** | Header field order | length, kind, family, id, correlation id, status | kind before length; correlation id before family and id |
 | **P2** | How a control frame is told apart without correlation | the largest family value, or the largest id value under `family = "none"`; value 0 under a varint id | a kind byte on every frame (1 byte per packet); a kind byte only when the schema has acknowledged transitions (the layout then depends on the schema) |
 | **P3** | One-way packets under correlation | their own kind, `02`, with no correlation id | kind `00` with a correlation id nobody answers |
-| **P4** | Whether a reply names its family and id | no: matched by correlation id, decoded by the requester's record | yes, as `datagram@4` keeps its protocol: attributable in captures, 2–6 bytes more per reply |
+| **P4** | Whether a reply names its family and id | no: matched by correlation id, decoded by the requester's record | yes, as `comline.call@4` keeps its protocol: attributable in captures, 2–6 bytes more per reply |
 | **P5** | Status values | 0 ok, 1 fault, 2 and up errors | 0 ok, errors from 1, the largest value fault |
 | **P6** | What `endianness` covers | every fixed-width header integer, the length included; never varints or the payload | the length prefix fixed little-endian; or the payload's format too |
 | **P7** | An unknown packet in the active phase | ends the connection, as an out-of-phase one does | a fault reply for a correlated request, ending the connection only for one-way packets |

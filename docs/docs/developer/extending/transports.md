@@ -1,14 +1,14 @@
 # Transports
 
 A **transport** moves frames between two ends: TCP, a WebSocket, a pipe, a
-queue. It doesn't change the bytes a format or framing produce, so it needs no
+queue. It doesn't change the bytes a format or envelope produce, so it needs no
 name, profile or declaration. It is code you pass in at the call site, and the
 handshake never sees which one it is.
 
 A transport carries **whole frames**. A medium that has message boundaries
 carries one frame per message. A byte stream has none, so it adds a `u32`
 little-endian length prefix per frame, as the runtime's own TCP transport does.
-The [conformance reference](../../reference/conformance/wire.md#stream-framing)
+The [conformance reference](../../reference/conformance/wire.md#stream-envelope)
 has the exact rules.
 
 ## Rust

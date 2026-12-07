@@ -24,8 +24,8 @@ facts: struct_fields: {
     status:    "stable"
 }
 
-encodings: "jsonrpc@1": {
-    kind:    "framing"
+wire: "jsonrpc@1": {
+    kind:    "envelope"
     aliases: ["jsonrpc", "json-rpc"]
     facts: {calls: "by_name", directions: "both", payload: "json"}
     vectors: true
@@ -48,7 +48,7 @@ what matters, not the syntax.
 | Field | Meaning |
 |---|---|
 | **id** | The stable name. For a wire name it is the published spelling and never changes; a rename adds an entry and deprecates the old one. |
-| **kind** | `format`, `framing`, `handshake`, `guarantee`, `fact`, `feature`, `annotation`, `setting`, `diagnostic`, `fuzz-target`, `bench`, `report`, and more as needed. |
+| **kind** | `format`, `envelope`, `handshake`, `guarantee`, `fact`, `feature`, `annotation`, `setting`, `diagnostic`, `fuzz-target`, `bench`, `report`, and more as needed. |
 | **tags** | Free labels that sets are built from: `official`, `nightly`, `1.0`, `no_std`, `experimental`. |
 | **title, description** | One source for hover text, docs tables, diagnostics and generated comments. |
 | **values** | For a fact or setting, the value domain, each value with its meaning. |
@@ -60,7 +60,7 @@ what matters, not the syntax.
 
 Every kind where one source would remove copies. In rough order of value:
 
-1. **Encodings, handshakes, their facts and value domains.** These are the
+1. **Formats, envelopes, handshakes, their facts and value domains.** These are the
    most duplicated, and the most dangerous to get wrong.
 2. **Guarantees.** Core's `Guarantee`, the `accept_unverified` lists, the
    language server's acceptance code, the docs and granular `@unverified`.
@@ -80,7 +80,7 @@ A set is a query, so it can't drift from the entries (illustrative):
 
 ```cue
 sets: {
-    wire_formats:     [for id, e in encodings if e.kind == "format" {id}]
+    wire_formats:     [for id, e in wire if e.kind == "format" {id}]
     nightly_fuzz:     [for id, e in targets if e.kind == "fuzz-target" && list.Contains(e.tags, "nightly") {id}]
     format_facts:     [for id, f in facts if f.applies_to == "format" {id}]
     "spec-0.10":      [for id, f in features if f.since <= "spec-0.10" {id}]
@@ -95,10 +95,10 @@ needs as constants: a `&[&str]`, an enum, a TypeScript union.
 **Decided: plain references only.** The catalog could stop at *what exists*, or it
 could also state the rules that connect entries:
 
-- a handshake **establishes** guarantees (`comline@1` → schema and encoding agreement);
-- an encoding with vectors **keeps** `encoding_conformance`;
-- a framing's `payload` must **fit** a format's `output` (the encoding-pair rule);
-- `comline@2`'s `same_version_differs = warn` **gives up** `version_honesty`.
+- a handshake **establishes** guarantees (`comline.handshake@1` → schema and wire agreement);
+- an encoding with vectors **keeps** `wire_conformance`;
+- an envelope's `payload` must **fit** a format's `output` (the encoding-pair rule);
+- `comline.handshake@2`'s `same_version_differs = warn` **gives up** `version_honesty`.
 
 Today each of these is code in core (`unverified::causes`, `misfit`), and
 some are repeated in the generators. Stating them as data means the compiler,
@@ -170,14 +170,14 @@ exports JSON. Generated outputs are committed and checked in CI, the same way
 
 | Consumer | Reads | Replaces |
 |---|---|---|
-| **core** | Generated Rust: guarantees, facts, value domains, official encodings, aliases, annotations, settings keys, diagnostic codes. At build time, a package's own encoding declarations merge in with the same shape. | `Guarantee::name`, `encodings/profile.rs`, `official.rs`'s tables, `official_units.json` |
-| **runtime** | Generated Rust constants: `FORMAT_*`, `FRAMING_*`, `HANDSHAKE_*`, the conformance `Fact` names, feature ids. | `contract/names.rs`, `Fact::name`, `features.json` |
+| **core** | Generated Rust: guarantees, facts, value domains, official wire entries, aliases, annotations, settings keys, diagnostic codes. At build time, a package's own encoding declarations merge in with the same shape. | `Guarantee::name`, `wire/profile.rs`, `official.rs`'s tables, `official_units.json` |
+| **runtime** | Generated Rust constants: `FORMAT_*`, `ENVELOPE_*`, `HANDSHAKE_*`, the conformance `Fact` names, feature ids. | `contract/names.rs`, `Fact::name`, `features.json` |
 | **conformance specs** | The CUE directly. | the fact domains in `profile.cue` |
 | **generators** | Generated Rust/TS: names, plus titles for generated docs. | strings in `generation`, comline-rust and comline-typescript |
 | **language server** | Generated Rust: completion, hover and quick fixes, deprecations with replacements. | its own lists and acceptance strings |
 | **Observatory** | JSON: the expected report keys per set. | `expect:` lists in workflows |
 | **CI** | Generated matrices (fuzz targets, bench targets). | hand-kept YAML lists |
-| **docs** | Generated tables (encodings, facts, guarantees, features). | hand-kept tables |
+| **docs** | Generated tables (wire entries, facts, guarantees, features). | hand-kept tables |
 
 ## The case for it
 

@@ -1,6 +1,6 @@
-# Lockstep `datagram`: client & server
+# Lockstep `comline.call@1`: client & server
 
-A protocol on the lockstep `datagram` framing (`@framing = "datagram"`) gets a
+A protocol on the lockstep `comline.call@1` envelope (`@envelope = "comline.call@1"`) gets a
 client and a server. This page is only that case; every other protocol runs on a
 [connection](connections.md), the default, with its own `serve` and `connect`
 ([What you use](index.md#what-you-use) says which is which). This page assumes
@@ -8,7 +8,7 @@ a schema like [Protocols](../../guides/idl/protocol.md)'s `Mail` example has
 been generated to TypeScript:
 
 ```ids
-@framing = "datagram"
+@envelope = "comline.call@1"
 protocol Mail {
     @timeout_ms = 1000
     function send_message(message: Message) -> string ! RecipientNotFound;
@@ -67,16 +67,16 @@ export class MailDispatcher implements Dispatch {
 export class MailClient {
     constructor(client: Client) { /* … */ }
 
-    static async connect(transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<MailClient> {
-        return new MailClient(await Client.connect(transport, codec, IR_HASH, framing));
+    static async connect(transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<MailClient> {
+        return new MailClient(await Client.connect(transport, codec, IR_HASH, envelope));
     }
 
     async send_message(params: MailSendMessageParams): Promise<string> { /* … */ }
     async fetch_inbox(): Promise<Message[]> { /* … */ }
 }
 
-export function serveMail(impl: Mail, transport: Transport, codec: Codec = Format, framing: Framing = new DatagramFraming()): Promise<void> {
-    return new Server(new MailDispatcher(impl), codec, framing).serve(transport, IR_HASH);
+export function serveMail(impl: Mail, transport: Transport, codec: Codec = Format, envelope: Envelope = new Call1Envelope()): Promise<void> {
+    return new Server(new MailDispatcher(impl), codec, envelope).serve(transport, IR_HASH);
 }
 ```
 
@@ -143,8 +143,8 @@ Both encode with the package's `Format` unless given another `Codec`.
 `MailClient.connect` builds a `Handshake` from `IR_HASH` and the codec's
 name, sends it, reads the peer's, and rejects with
 `RuntimeError.handshake()` on a mismatch — the same check the Rust runtime
-does, byte-compatible with it (see [Framing & wire
-format](framing-and-wire-format.md)).
+does, byte-compatible with it (see [Envelope & wire
+format](envelope-and-format.md)).
 
 A thrown schema error comes back as its generated `*Error` class, so a
 normal `try`/`catch` (or `instanceof`) handles it:
@@ -210,6 +210,6 @@ side: call `serveMail` once per connection and let them run.
 
 For manual control over the handshake, the `Server` class underneath
 exposes `serveOne` (one call), `serveUnverified` (loop, no handshake),
-and `serve(transport, irHash, handshake?)` (the handshake, `comline@1`
+and `serve(transport, irHash, handshake?)` (the handshake, `comline.handshake@1`
 unless given, then the loop) — `serveMail` is just `serve` with the
 dispatcher and `IR_HASH` already filled in for you.

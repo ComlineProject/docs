@@ -5,7 +5,7 @@ Status: **draft** · Handles are typed, one type per kind (decided
 [Connections](connections.md) · Handles answer part of the open
 [capabilities design](https://github.com/ComlineProject/docs/issues/98) · The
 first step of [Comline for systems software](systems-software.md) ·
-[Framings](#framings) laid out against
+[Envelopes](#envelopes) laid out against
 [Dependency protocols, Part 1](dependency-protocols/capabilities.md)
 
 **The question:** what does Comline need to be a good interface between
@@ -101,7 +101,7 @@ protocol Files {
 **How they work, whichever spelling is chosen:**
 
 - **On the wire,** a handle is encoded as its index in the message's
-  attachments: a `u32` in `packed@1`, a number in `json@1`. The handles
+  attachments: a `u32` in `comline.packed@1`, a number in `json@1`. The handles
   themselves go through the transport.
 - **Checked on arrival:** the decoder checks each handle is the kind the schema
   says (`fstat`, `zx_object_get_info` and their equivalents), and that the
@@ -140,59 +140,59 @@ Adding rights later tightens existing protocols, a breaking change, so it's
 best settled before 1.0. If rights come, R2 is the recommendation: read-only
 sharing is the real security need, and its small set works everywhere.
 
-## Framings
+## Envelopes
 
-What runs inside a connection over an IPC transport. A framing is described
+What runs inside a connection over an IPC transport. An envelope is described
 by the facts and limits of
 [Dependency protocols, Part 1](dependency-protocols/capabilities.md). IPC
-asks for things no network framing has had to state, and a framing that
+asks for things no network envelope has had to state, and an envelope that
 can't state them doesn't belong over IPC.
 
 There are three kinds:
 
-- Comline's own framings, run over IPC transports.
-- Framings for **channels handed over in a call** (`remote P`, `receiver P`).
-- Each **platform's own** framing, for talking to its services.
+- Comline's own envelopes, run over IPC transports.
+- Envelopes for **channels handed over in a call** (`remote P`, `receiver P`).
+- Each **platform's own** envelope, for talking to its services.
 
-### What IPC asks of a framing
+### What IPC asks of an envelope
 
 | Need | Why | What it asks |
 | --- | --- | --- |
-| **Handles belong to one frame** | the decoder checks that a message carries exactly the handles its body refers to | something must say which handles arrived with which frame: the transport or the framing ([below](#who-ties-handles-to-a-frame)) |
-| **Low per-call overhead** | calls take microseconds, so the header is a large share of the work | fixed-width headers at fixed offsets, with no varints ([`datagram@4`](dependency-protocols/datagram@4.md#why-fixed-widths)) |
+| **Handles belong to one frame** | the decoder checks that a message carries exactly the handles its body refers to | something must say which handles arrived with which frame: the transport or the envelope ([below](#who-ties-handles-to-a-frame)) |
+| **Low per-call overhead** | calls take microseconds, so the header is a large share of the work | fixed-width headers at fixed offsets, with no varints ([`comline.call@4`](dependency-protocols/comline.call@4.md#why-fixed-widths)) |
 | **One-way calls and events** | OS services push events and notifications | one-way calls marked in the frame, so a receiver never answers one |
 | **Calls in both directions** | callbacks into the client | `directions = both` |
 | **Handles in replies** | `-> file` | a reply carries handles like a request does. A fault carries none, and whatever the provider meant to send is closed |
-| **Channels created by calls** | `remote P` and `receiver P` | a framing and an agreement for the new channel ([below](#channels-handed-over-in-a-call)) |
-| **A peer that dies** | the OS reports it | nothing from the framing: the transport closes the connection, and every pending call fails |
+| **Channels created by calls** | `remote P` and `receiver P` | an envelope and an agreement for the new channel ([below](#channels-handed-over-in-a-call)) |
+| **A peer that dies** | the OS reports it | nothing from the envelope: the transport closes the connection, and every pending call fails |
 
 ### Who ties handles to a frame
 
 | | Who | How | Trade-off |
 | --- | --- | --- | --- |
-| **T1** | the transport | A message transport (`unix-seqpacket@1`, Zircon and Mach channels, Windows message pipes, `postmessage@1`) delivers handles with the message. A stream transport (`unix-stream@1`) sends a frame's handles in the same `sendmsg` as the frame, and its length prefix gains a handle count, so the receiver takes exactly that many | frames are the same bytes over TCP and IPC, and the framing states nothing new. Each stream transport needs the count |
-| **T2** | the framing | the frame's header states how many handles it carries, as D-Bus's `UNIX_FDS` field does | every framing that runs over IPC grows a field, or gets an IPC version of its own |
+| **T1** | the transport | A message transport (`unix-seqpacket@1`, Zircon and Mach channels, Windows message pipes, `postmessage@1`) delivers handles with the message. A stream transport (`unix-stream@1`) sends a frame's handles in the same `sendmsg` as the frame, and its length prefix gains a handle count, so the receiver takes exactly that many | frames are the same bytes over TCP and IPC, and the envelope states nothing new. Each stream transport needs the count |
+| **T2** | the envelope | the frame's header states how many handles it carries, as D-Bus's `UNIX_FDS` field does | every envelope that runs over IPC grows a field, or gets an IPC version of its own |
 
 **Decided 2026-11-14: T1.** It's the model above, where handles travel beside the bytes:
 the transport carries the handles, the format encodes their indices, and the
-framing carries the bytes. Comline's own framings then state `handles =
-by_transport`. A platform's framing that counts or lists handles states that
+envelope carries the bytes. Comline's own envelopes then state `handles =
+by_transport`. A platform's envelope that counts or lists handles states that
 instead (see [Facts IPC adds](#facts-ipc-adds)).
 
 The most handles one message can carry is the transport's limit (253 file
 descriptors per message on Linux, 64 handles on a Zircon channel), unless a
-framing that counts them states a lower one. The build checks each call's
+envelope that counts them states a lower one. The build checks each call's
 largest number of handles against it, which is why an array of handles needs
 a maximum.
 
-### Comline's own framings over IPC
+### Comline's own envelopes over IPC
 
-| framing + handshake | Over IPC | Request / reply header |
+| envelope + handshake | Over IPC | Request / reply header |
 | --- | --- | --- |
-| [`datagram@4`](dependency-protocols/datagram@4.md) + `comline@3` | **the default:** fixed widths, one-way marked, several packages, compatible versions connect | 9 / 7 bytes, a one-way 5 |
-| `datagram@3` + `comline@2` | works, for one package. Varint numbers cost branches on every call | 11 to 15 / 10 to 12 bytes |
+| [`comline.call@4`](dependency-protocols/comline.call@4.md) + `comline.handshake@3` | **the default:** fixed widths, one-way marked, several packages, compatible versions connect | 9 / 7 bytes, a one-way 5 |
+| `comline.call@3` + `comline.handshake@2` | works, for one package. Varint numbers cost branches on every call | 11 to 15 / 10 to 12 bytes |
 | `jsonrpc@1` | for scripted peers: Node, browsers over `postmessage@1`, Electron | JSON text |
-| `datagram@2` + `comline@1` | works, but every peer must be rebuilt from identical schemas, which partial updates break | 12 / 10 bytes, a protocol past 127 one more |
+| `comline.call@2` + `comline.handshake@1` | works, but every peer must be rebuilt from identical schemas, which partial updates break | 12 / 10 bytes, a protocol past 127 one more |
 
 The handshake costs one message each way, once per connection, and IPC
 connections usually live as long as the process.
@@ -202,10 +202,10 @@ connections usually live as long as the process.
 A call returning `remote Session` hands the caller a new channel endpoint,
 already typed by the schema. What runs on that channel:
 
-- **The framing and format are the parent connection's.** They're stated once,
+- **The envelope and format are the parent connection's.** They're stated once,
   by the package, not chosen per channel.
 - **Every child channel starts with a handshake** (decided 2026-11-14). The
-  connection's handshake, `comline@3`, runs on it before the first call, with
+  connection's handshake, `comline.handshake@3`, runs on it before the first call, with
   a Hello of one package and one protocol. That protocol is connection number
   0.
 - **Why not inherit the parent's agreement.** It's tempting: the parent's
@@ -222,15 +222,15 @@ already typed by the schema. What runs on that channel:
 - **What it costs:** one round trip per child channel before its first call,
   with a small Hello. A design that creates many short-lived channels pays it
   each time.
-- **The protocol field is constant.** Under `datagram@4` a child channel's
+- **The protocol field is constant.** Under `comline.call@4` a child channel's
   protocol is always 0: 2 bytes per frame spent on nothing. That's cheaper
-  than a framing of its own.
+  than an envelope of its own.
 - **Outliving the parent.** A child channel is its own channel, with its own
   agreement, so it stays valid after the parent connection closes.
 
-### Platform IPC framings
+### Platform IPC envelopes
 
-Each platform's IPC has its own message layout, so each is its own framing,
+Each platform's IPC has its own message layout, so each is its own envelope,
 often with its own format. Like a legacy packet system
 ([Packet dispatch](packet-dispatch/index.md#describing-legacy-protocols)), it's an
 encoding a package names to talk to the platform's services, and its profile
@@ -249,7 +249,7 @@ by_binding`. They also need values Part 1 doesn't have (below).
 
 ### A shared-memory ring
 
-`memory-ring@1` carries frames in its slots. `datagram@4`'s frames fit
+`memory-ring@1` carries frames in its slots. `comline.call@4`'s frames fit
 unchanged, and its fixed header can be read in place in shared memory.
 
 Handles can't cross the ring, so a frame carrying handles goes over the side
@@ -268,8 +268,8 @@ To [Part 1](dependency-protocols/capabilities.md):
 
 | Addition | Kind | Values | Needed by |
 | --- | --- | --- | --- |
-| `handles` | framing fact | `none` (the framing can't carry any) · `by_transport` (the transport ties them to the frame) · `counted` (the header counts them) · `indexed` (the frame lists where each one is) | every framing over IPC; Comline's own state `by_transport`. **Adopted** into Part 1 (2026-11-14) |
-| `handles_per_frame` | framing limit | a number, for framings that count or list handles | D-Bus, Binder. **Adopted** into Part 1 (2026-11-14) |
+| `handles` | envelope fact | `none` (the envelope can't carry any) · `by_transport` (the transport ties them to the frame) · `counted` (the header counts them) · `indexed` (the frame lists where each one is) | every envelope over IPC; Comline's own state `by_transport`. **Adopted** into Part 1 (2026-11-14) |
+| `handles_per_frame` | envelope limit | a number, for envelopes that count or list handles | D-Bus, Binder. **Adopted** into Part 1 (2026-11-14) |
 | `calls = by_hash` | a new value | a hash of the function's qualified name | FIDL |
 | `errors = in_result` | a new value | errors travel in the response's payload, not the frame | Binder, Mojo, FIDL |
 | `correlation = synchronous` | a new value | a reply is matched by the calling thread | Binder |
@@ -278,10 +278,10 @@ One gap needs more than a value: **instances.** A D-Bus or Binder frame names
 an *object* as well as its interface, so many objects serve the same
 protocol on one connection. Comline has one provider per protocol per
 connection. `remote P` endpoints cover most of the need, each object
-being its own channel, but a platform framing that addresses objects needs a
+being its own channel, but a platform envelope that addresses objects needs a
 way to say so.
 
-**D-Bus is the first platform framing** (decided 2026-11-14). It brings
+**D-Bus is the first platform envelope** (decided 2026-11-14). It brings
 `errors = by_name`, `handles = counted` with a `handles_per_frame` limit, and
 **instances**, through object paths. Instances are therefore the next design
 this needs, and no longer deferred: how a schema or a connection says which

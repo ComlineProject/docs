@@ -55,35 +55,35 @@ Schema files are paired by **namespace**, so adding or reordering files
 doesn't compare the wrong schemas; a file that only exists on one side counts
 as its declarations being added or removed.
 
-### Rules that depend on the encoding
+### Rules that depend on the wire
 
 Some changes break one format and not another. The comparison doesn't list
-formats: it reads the facts each encoding's **profile** states (the official
+formats: it reads the facts each wire entry's **profile** states (the official
 ones are in `core_stdlib/packages/comline/profiles/`, proven by the runtime's
-conformance vectors) and applies the **strictest** among the encodings in
+conformance vectors) and applies the **strictest** among the wire entries in
 play.
 
-- **In play:** each protocol's framing (its `@framing`, else the package's
-  `wire.framing`, else `datagram@3`; `datagram@2` for a version built before
+- **In play:** each protocol's envelope (its `@envelope`, else the package's
+  `wire.envelope`, else `comline.call@3`; `comline.call@2` for a version built before
   that was the default) and the package's format (`wire.format`,
-  else `json@1` under JSON-RPC, else `packed@1`), in both versions compared.
+  else `json@1` under JSON-RPC, else `comline.packed@1`), in both versions compared.
   A package without protocols has its defaults in play.
-- **Unknown encodings:** one whose profile the comparison can't read (any
-  third-party encoding, for now) counts as the strictest.
+- **Unknown wire entries:** one whose profile the comparison can't read (any
+  third-party one, for now) counts as the strictest.
 
 | Fact | Lenient value | Strict value |
 | --- | --- | --- |
-| `struct_fields` | `by_name` (`json@1`) | `by_position` (`packed@1`, `msgpack@1`) |
-| `unknown_field` / `missing_optional` | `ignored` / `absent` (`json@1`) | `rejected` (`packed@1`, `msgpack@1`) |
-| `enum_variants` | `by_name` (`json@1`, `msgpack@1`) | `by_index` (`packed@1`) |
-| `calls` (per protocol) | `by_name` (`jsonrpc@1`) | `by_index` (`datagram@1`, `datagram@2`) |
-| `errors` | `by_name` (no official framing yet) | `by_ordinal` (every official framing) |
+| `struct_fields` | `by_name` (`json@1`) | `by_position` (`comline.packed@1`, `msgpack@1`) |
+| `unknown_field` / `missing_optional` | `ignored` / `absent` (`json@1`) | `rejected` (`comline.packed@1`, `msgpack@1`) |
+| `enum_variants` | `by_name` (`json@1`, `msgpack@1`) | `by_index` (`comline.packed@1`) |
+| `calls` (per protocol) | `by_name` (`jsonrpc@1`) | `by_index` (`comline.call@1`, `comline.call@2`) |
+| `errors` | `by_name` (no official envelope yet) | `by_ordinal` (every official envelope) |
 
 ### Fields (structs and error bodies)
 
 | Change | Bump |
 | --- | --- |
-| add an optional field | **minor** where every format keys fields by name, ignores an unknown field and accepts a missing optional one (`json@1`); **major** otherwise (`packed@1`, `msgpack@1`), reported as *added optional field* |
+| add an optional field | **minor** where every format keys fields by name, ignores an unknown field and accepts a missing optional one (`json@1`); **major** otherwise (`comline.packed@1`, `msgpack@1`), reported as *added optional field* |
 | add a required field | major |
 | remove a field, optional or not | major |
 | required → optional, or optional → required | major |
@@ -98,7 +98,7 @@ play.
 | Change | Bump |
 | --- | --- |
 | add a variant at the end | minor (an old reader can't decode it, so a peer mustn't send it to one) |
-| insert a variant before others, or reorder | none where variants travel by name; major where they travel by index (`packed@1`) |
+| insert a variant before others, or reorder | none where variants travel by name; major where they travel by index (`comline.packed@1`) |
 | remove or rename a variant | major (a rename is reported as one) |
 
 ### Protocols and functions
@@ -106,18 +106,18 @@ play.
 | Change | Bump |
 | --- | --- |
 | add a function at the end | minor |
-| insert a function before others, or reorder | major where the protocol's framing calls by index (`datagram@1`, `datagram@2`); none where it calls by name (`jsonrpc@1`) or by number (`calls = by_id`); a new function is minor |
+| insert a function before others, or reorder | major where the protocol's envelope calls by index (`comline.call@1`, `comline.call@2`); none where it calls by name (`jsonrpc@1`) or by number (`calls = by_id`); a new function is minor |
 | remove a function | major |
 | rename, add, remove or reorder an argument | major |
 | change the return type, or switch between one-way and request/response | major |
 | respell an argument or return type through an equivalent alias | patch |
 | add an error to `!` | minor (an old client receives it as `Remote`) |
 | remove an error from `!` | major (a generated error variant disappears) |
-| `@framing` or `@handshake` changes (compared by meaning: writing out the default isn't a change) | major, except a handshake's [policies](wire/handshakes/comline@2.md#hashing-and-changing-them) |
+| `@envelope` or `@handshake` changes (compared by meaning: writing out the default isn't a change) | major, except a handshake's [policies](wire/handshakes/comline.handshake@2.md#hashing-and-changing-them) |
 | a guarantee given up (`@unverified`, or one more joining the set) | major |
-| a given-up guarantee restored | minor (a patch for version honesty, which only `comline@2`'s `same_version_differs` gives up today) |
+| a given-up guarantee restored | minor (a patch for version honesty, which only `comline.handshake@2`'s `same_version_differs` gives up today) |
 | the `@unverified` reason changed | patch |
-| `@id` changed so the protocol's or function's [number](#number) moves | major where the framing calls by number (`calls = by_id`); patch elsewhere |
+| `@id` changed so the protocol's or function's [number](#number) moves | major where the envelope calls by number (`calls = by_id`); patch elsewhere |
 | `@id` written out as the number the item already has, or dropped (it keeps its number) | patch |
 | `@timeout_ms`, `@idempotent` or an annotation Comline doesn't know changed | patch |
 | a function's docstring changed | patch |
@@ -128,7 +128,7 @@ play.
 | Change | Bump |
 | --- | --- |
 | append a new error | minor |
-| insert, remove or reorder local errors so that an ordinal changes | major where errors travel by ordinal (every official framing) |
+| insert, remove or reorder local errors so that an ordinal changes | major where errors travel by ordinal (every official envelope) |
 | change the fields | as for fields |
 | change the message | patch |
 
@@ -170,9 +170,9 @@ version.
 Not implemented yet: `@open` enums (enums don't carry annotations in the
 frozen IR yet; [runtime#17](https://github.com/ComlineProject/runtime/issues/17)),
 validator arguments resolved against their defaults when comparing effective
-sets, and facts for third-party encodings (they count as the strictest until
-each version records its encodings' facts). Bumps stay advisory until
-`comline@2` checks compatibility at the handshake
+sets, and facts for third-party wire entries (they count as the strictest until
+each version records their facts). Bumps stay advisory until
+`comline.handshake@2` checks compatibility at the handshake
 ([core#119](https://github.com/ComlineProject/core/issues/119)).
 
 ## Manifest (`config.idp`) changes
@@ -182,7 +182,7 @@ version — but only the parts that describe the schema API:
 
 | Unit | Change | Bump |
 | --- | --- | --- |
-| `wire.format`, `wire.framing` | changed | **major** |
+| `wire.format`, `wire.envelope` | changed | **major** |
 | `id` | changed | **major**: it names another package. Adding one where there was none is no change |
 | `SpecificationVersion` | changed | **none** by itself: the compiled schema doesn't depend on the [edition](#editions), so what a move changes in it carries its own bump |
 | `Dependency` | added, removed, or version changed | **patch** on its own: what the package uses of it is compared by reach (above) |
@@ -218,12 +218,12 @@ are written in: `specification_version = 1`. Edition 1 is the language at
   `comline fix` alone applies the fixes for the package's own edition.
 - **No bump by itself.** Moving to another edition changes the version only
   through what it changes in the compiled schema, such as a different
-  default framing.
+  default envelope.
 
 ## Compatibility facts
 
 Each version provides what a compatibility-checking handshake
-(`comline@2`, [runtime#15](https://github.com/ComlineProject/runtime/issues/15))
+(`comline.handshake@2`, [runtime#15](https://github.com/ComlineProject/runtime/issues/15))
 needs to compare two peers. Core computes these facts; a handshake chooses
 what to do with them. `comline inspect` shows them for the latest build.
 
@@ -252,7 +252,7 @@ by the rules above. A change counts for a protocol when it changes:
   as far as the protocol reaches into the dependency.
 
 A break anywhere else in the package leaves the line alone. A change to the
-package's `wire.format`, `wire.framing` or `handshake` (its name or its wire
+package's `wire.format`, `wire.envelope` or `wire.handshake` (its name or its wire
 parameters) moves every protocol's line. Giving up version honesty doesn't move it, since
 nothing on the wire changed. Renaming a namespace or a protocol doesn't move it
 either, because neither name travels. Each protocol's changes come from the diff with every
@@ -268,7 +268,7 @@ from the later release.
 ### Number
 
 Every protocol and function gets a `u16` **wire number**: a protocol's is
-unique in the package, a function's in its protocol. A framing that calls by
+unique in the package, a function's in its protocol. An envelope that calls by
 number (`calls = by_id`) addresses calls with them. The numbers live in the
 version's facts, never in the schema.
 
@@ -306,7 +306,7 @@ number out. It's optional: Comline numbers everything anyway.
 - Dropping an `@id` keeps the item's number. Changing it to another number
   retires the old one, and it's major where calls are by number.
 
-No framing requires `@id`s today. A framing whose profile demands explicit
+No envelope requires `@id`s today. An envelope whose profile demands explicit
 ids may require them.
 
 ### Releases only
@@ -329,17 +329,17 @@ a `0.x` minor release, so a line names a `0.x.0` version.
 The shape hash is blake3 over a canonical CBOR encoding of only what reaches
 the wire:
 
-- the format, framing and handshake in play, by their parameter hashes;
+- the format, envelope and handshake in play, by their parameter hashes;
 - the functions: names, argument names and types, return type, the errors
   they throw (ordinal, name, fields) and `@provider`/`@consumer`;
 - every struct, enum and error they reach, with field names, types and
   optionality and variant names.
 
-Order counts only where it travels, as the encodings' profiles state:
+Order counts only where it travels, as the wire profiles state:
 
-- functions are hashed in declaration order where the framing calls them by
+- functions are hashed in declaration order where the envelope calls them by
   index (`calls = by_index`), and sorted by name otherwise;
-- where the framing calls by number (`calls = by_id`), the protocol's number
+- where the envelope calls by number (`calls = by_id`), the protocol's number
   and each function's are hashed too, so a moved number changes the hash and
   the order doesn't. Elsewhere numbers are left out, and the hash is what it
   was before numbers existed;
@@ -347,9 +347,9 @@ Order counts only where it travels, as the encodings' profiles state:
   (`struct_fields = by_position`, `enum_variants = by_index`), and are
   sorted by name otherwise.
 
-An encoding without an official profile counts as order-sensitive. So
-reordering functions under `jsonrpc` leaves the hash alone, and under
-`datagram@2` changes it.
+A wire entry without an official profile counts as order-sensitive. So
+reordering functions under `jsonrpc@1` leaves the hash alone, and under
+`comline.call@2` changes it.
 
 Aliases are resolved. Each declaration gets a number in the order it is first
 reached, so type names don't count. Docstrings, spans, validators, constants,
@@ -359,22 +359,22 @@ computed when asked for, not stored.
 
 ### Parameter hash
 
-Each format, framing and handshake in play gets blake3 over the CBOR of its
-kind, canonical name and parameters. The parameters are a framing's
+Each format, envelope and handshake in play gets blake3 over the CBOR of its
+kind, canonical name and parameters. The parameters are an envelope's
 `{ name = ..., ... }` entries other than `name`, a handshake's
-[wire parameters](wire/handshakes/comline@2.md#hashing-and-changing-them) that aren't
-at their default (its policies never), plus, for an encoding the package declares
-in `encodings`, its profile's hash.
+[wire parameters](wire/handshakes/comline.handshake@2.md#hashing-and-changing-them) that aren't
+at their default (its policies never), plus, for a wire entry the package declares
+in `wire.declares`, its profile's hash.
 
 ### Storage
 
 Lines, sinces and numbers need history, so each build records them in its commit as a
-`facts` blob beside `config` and `docs`. The blob also records the format, framing and
+`facts` blob beside `config` and `docs`. The blob also records the format, envelope and
 handshake each protocol used, resolved at that build, so a later change to core's
 defaults can't change how the version reads. A version that recorded none was
-built before `datagram@3` and `comline@2` were the defaults, and reads as
-`datagram@2` and `comline@1` wherever it stated nothing: see
-[Defaults before `comline@2`](wire/handshakes/index.md#defaults-before-comline2). The schema blobs, `schema_ir_hash`
+built before `comline.call@3` and `comline.handshake@2` were the defaults, and reads as
+`comline.call@2` and `comline.handshake@1` wherever it stated nothing: see
+[Defaults before `comline.handshake@2`](wire/handshakes/index.md#defaults-before-comlinehandshake2). The schema blobs, `schema_ir_hash`
 and generated code don't change. A version built before facts were recorded
 gets them computed from its history when read, as does one recorded before
 numbers were (its stored lines and sinces are kept), and recomputing a stored blob

@@ -27,10 +27,10 @@ These hold whichever option is taken, and aren't repeated below.
 
 - **No wire number moves.** A protocol keeps its package's number, line and shape hash in
   every set it is in. A peer built from the package with no sets, and a peer built with sets,
-  compare protocol by protocol as `comline@2` does today.
+  compare protocol by protocol as `comline.handshake@2` does today.
 - **A set is a connection.** It has its own `accept`, `serve`, `connect`, `Services`,
-  `ClientServices`, `Connection<T>`, `Framing` and `Format`, written from the protocols it
-  lists, on the framing and handshake they share. What is generated for the whole package
+  `ClientServices`, `Connection<T>`, `Envelope` and `Format`, written from the protocols it
+  lists, on the envelope and handshake they share. What is generated for the whole package
   today is what a set with every protocol would generate.
 - **The default stays as it is.** A package that declares nothing gets exactly today's output,
   file for file. The generators' golden outputs for it don't change.
@@ -58,7 +58,7 @@ shop-admin      depends on shop-types; protocol Admin        one connection: Ser
 **What is generated.** Exactly today's: each package's own `connection.rs`. `Health` lives in
 `shop-types`, so a consumer reaches it by `use` under
 [Proposal A](../dependency-protocols/multi-package-connection.md) (one connection, when the
-encodings match), or serves it on `shop-types`' own connection (C).
+wire entries match), or serves it on `shop-types`' own connection (C).
 
 **What core checks.** Nothing new.
 
@@ -140,18 +140,18 @@ await admin.serve(transport, { admin: adminImpl, health: healthImpl });
 
 Each set's `Services` has a field per protocol the server provides in that set and
 `ClientServices` one per protocol the dialling side provides in it, so leaving one out still
-doesn't compile. Under `comline@2` each set embeds its own Hello, listing only its protocols
-and its encodings. [Question 12](index.md#open-questions) is the naming and layout.
+doesn't compile. Under `comline.handshake@2` each set embeds its own Hello, listing only its protocols
+and its wire entries. [Question 12](index.md#open-questions) is the naming and layout.
 
 **What core checks.**
 
 - Every path names a protocol the package declares (or, under A, reaches).
 - A set's name is unique, a valid identifier, and not reserved.
-- The encodings agree per set: its protocols share a framing and a handshake, as a package's
+- The wire entries agree per set: its protocols share an envelope and a handshake, as a package's
   must today. A disagreement names the set and both protocols.
 - Whether a protocol may be in no set, or in several: [questions 5 and 6](index.md#open-questions).
 - A set naming a protocol that isn't on a connection at all, such as a server-only protocol
-  on `datagram@1`, is an error.
+  on `comline.call@1`, is an error.
 
 **Versioning.** A table in `config.idp` is part of the package and the frozen config, so
 changing it needs a rule ([versioning](#versioning-in-every-option)). In `comline.toml` it
@@ -206,9 +206,9 @@ protocol Health { function ping(); }
 protocol Admin { function refund(id: OrderId); }
 ```
 
-(The list value is illustrative; whether an annotation takes one is part of the design.) This is in the style of `@provider`, `@framing` and `@handshake`: they are protocol
+(The list value is illustrative; whether an annotation takes one is part of the design.) This is in the style of `@provider`, `@envelope` and `@handshake`: they are protocol
 annotations that core already writes into each protocol's parameters, where the generator
-reads them (`Provider::of(parameters)` and `framing(parameters)`). A new known annotation
+reads them (`Provider::of(parameters)` and `envelope(parameters)`). A new known annotation
 probably needs no new unit kind; that is to be checked against the format document. A
 protocol's sets read off the protocol, and the set's membership is spread across the files
 where the protocols are.
@@ -260,8 +260,8 @@ It differs from Options 1 and 2 in two ways.
   protocols join a connection is decided by `use`, a reach put on the whole package. A
   declaration naming them gives a set its own reach. That is a change to an accepted point of
   A (that `use` of a protocol puts it on the connection) unless the two are kept together
-  ([question 8](index.md#open-questions)). It depends on `comline@3` being built: under
-  `comline@2`, step 0 keeps a dependency's protocols off a package's connection, so there
+  ([question 8](index.md#open-questions)). It depends on `comline.handshake@3` being built: under
+  `comline.handshake@2`, step 0 keeps a dependency's protocols off a package's connection, so there
   would be nothing to name.
 - **It carries direction.** `provide` and `consume` say which side implements a protocol, which
   today `@provider` on the protocol states for every connection the protocol is on, and
@@ -276,7 +276,7 @@ bindings rather than regenerate them.
 
 **What core checks.** As Options 1 and 2, and:
 
-- The three encodings of a dependency's protocol match the set's, by parameter hash in its
+- The three wire entries of a dependency's protocol match the set's, by parameter hash in its
   facts, as A requires; otherwise the error points to a connection of its own (C).
 - One version per package per end: if a set reaches a dependency by two paths with different
   pinned versions, it is refused, as in A.
@@ -298,7 +298,7 @@ whose protocols it carries. It is the form with the most prior art, and the one 
 to dependencies.
 
 **Against.** The largest language change of the four, a second place to say direction, and a
-dependency on `comline@3`. A set that is only "which of my own protocols" has no use for it.
+dependency on `comline.handshake@3`. A set that is only "which of my own protocols" has no use for it.
 
 ## Versioning in every option
 
@@ -322,8 +322,8 @@ the consumer's (Option 1's second place).
 
 | | No sets declared | A set `admin` |
 | --- | --- | --- |
-| Rust | `connection.rs` with `Services`, `ClientServices`, `accept`, `serve`, `connect`, `Connection<T>`, `Framing`, `Format` | the same items, per set, in a module or under prefixed names ([question 12](index.md#open-questions)) |
+| Rust | `connection.rs` with `Services`, `ClientServices`, `accept`, `serve`, `connect`, `Connection<T>`, `Envelope`, `Format` | the same items, per set, in a module or under prefixed names ([question 12](index.md#open-questions)) |
 | TypeScript | `connection.ts` with the same | the same, per set |
-| Hello (`comline@2`) | every protocol on the package's connection | the set's protocols only |
-| `comline@1` hash | every schema in the package | whole package, or per set ([question 11](index.md#open-questions)) |
+| Hello (`comline.handshake@2`) | every protocol on the package's connection | the set's protocols only |
+| `comline.handshake@1` hash | every schema in the package | whole package, or per set ([question 11](index.md#open-questions)) |
 | JSON-RPC | the package-wide rule | the rule, per set ([question 13](index.md#open-questions)) |

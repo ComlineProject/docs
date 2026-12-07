@@ -1,16 +1,16 @@
-# `datagram@3`
+# `comline.call@3`
 
 | Frame    | Bytes                                                                                      |
 |  ---     |  ---                                                                                       |
 | request  | `00`, protocol number (varint), function number (varint), request id (`u64` LE), arguments |
-| reply    | `01`, protocol number (varint), request id (`u64` LE), envelope (as `datagram@2`)          |
+| reply    | `01`, protocol number (varint), request id (`u64` LE), outcome (as `comline.call@2`)           |
 
 - The numbers are the **wire numbers** core gives each protocol and
   function (core#127): unique in their scope, binding from `comline
   release`, and never reused once retired. Reordering or inserting
   functions doesn't move them, so the profile states `calls = by_id`.
-- A reply is byte for byte a `datagram@2` reply.
-- It's meant for [`comline@2`](../handshakes/comline@2.md), which checks
+- A reply is byte for byte a `comline.call@2` reply.
+- It's meant for [`comline.handshake@2`](../handshakes/comline.handshake@2.md), which checks
   compatibility by those same numbers.
 
 For example, a call to function 3 of protocol 0, request id 42, with the

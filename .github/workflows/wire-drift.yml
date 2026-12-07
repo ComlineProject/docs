@@ -1,7 +1,7 @@
-name: Encodings drift
+name: Wire profiles drift
 
-# The tables in `reference/wire/official-encodings.md` are rendered from the
-# official encodings package core embeds (`core_stdlib/packages/comline`):
+# The tables in `reference/wire/official-wire-profiles.md` are rendered from the
+# official wire package core embeds (`core_stdlib/packages/comline`):
 # its `config.idp` and the profiles it declares. This fails when the page no
 # longer matches what core says, so a profile that changes in core reaches
 # the docs.
@@ -18,9 +18,9 @@ on:
     - cron: '45 7 * * 1'
   pull_request:
     paths:
-      - 'docs/docs/reference/wire/official-encodings.md'
-      - 'scripts/sync-official-encodings.py'
-      - '.github/workflows/encodings-drift.yml'
+      - 'docs/docs/reference/wire/official-wire-profiles.md'
+      - 'scripts/sync-official-wire.py'
+      - '.github/workflows/wire-drift.yml'
   workflow_dispatch:
 
 permissions:
@@ -29,11 +29,11 @@ permissions:
 # A newer push to the same pull request supersedes this run; scheduled and
 # manual runs queue.
 concurrency:
-  group: encodings-drift-${{ github.event.pull_request.number || github.ref }}
+  group: wire-drift-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  encodings:
+  wire:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -55,9 +55,9 @@ jobs:
         # status, not tee's.
         shell: bash
         run: |
-          if ! python3 scripts/sync-official-encodings.py --check | tee drift.txt; then
+          if ! python3 scripts/sync-official-wire.py --check | tee drift.txt; then
             {
-              echo '### Encodings drift'
+              echo '### Wire profiles drift'
               echo
               echo '```'
               cat drift.txt

@@ -71,9 +71,9 @@ a pure-Rust tree-sitter runtime (`rust-sitter` → `tree-sitter-c2rust`). No
 > codegen or transpile on the path — so a `comline-core` change is not needed
 > beyond one read-only WASM function.
 
-The full runtime is transport + call framing + routing + dispatch. In a browser:
+The full runtime is transport + call envelope + routing + dispatch. In a browser:
 
-- **serialisation** (`rmp-serde` / `serde_json`), **call framing** (JSON-RPC),
+- **serialisation** (`rmp-serde` / `serde_json`), **call envelope** (JSON-RPC),
   **in-process routing** — all WASM-able.
 - **real sockets** — no. Use an **in-memory loopback**: client → a fake "wire" →
   runtime → handler, all in one context, where the wire is an inspectable queue

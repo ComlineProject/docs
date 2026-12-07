@@ -18,9 +18,9 @@ has no store to check, and shows no facts.
 
 For each protocol, the package's own and then its dependencies':
 
-- **The choices:** the format, framing and handshake it resolves to, their
+- **The choices:** the format, envelope and handshake it resolves to, their
   parameters, and where each came from.
-- **The guarantees:** schema agreement, encoding agreement, encoding
+- **The guarantees:** schema agreement, wire agreement, wire
   conformance, version honesty and bounded size. Each one is held or given up. A given-up
   one shows the cause and whether it's been accepted. The protocol's
   `@unverified` reason is shown with its choices.
@@ -33,10 +33,10 @@ For each protocol, the package's own and then its dependencies':
 
 | Shown as | JSON `source` | Meaning |
 |---|---|---|
-| `from @framing`, `from @handshake` | `annotation` | The protocol's own annotation. |
-| `from config.idp ...` | `package_default` | The package's `wire.format`, `wire.framing` or `handshake` ([Wire defaults](../../../guides/packages/index.md#wire-defaults)). |
-| `core's default` | `core_default` | Nothing named one, so core's default applies: `packed@1`, `datagram@3`, `comline@2` (`comline@1` in a package whose protocols aren't all on `datagram@3`). |
-| `JSON-RPC's format` | `framing` | The framing is JSON-RPC and the package names no format, so the format is JSON. |
+| `from @envelope`, `from @handshake` | `annotation` | The protocol's own annotation. |
+| `from config.idp ...` | `package_default` | The package's `wire.format`, `wire.envelope` or `wire.handshake` ([Wire defaults](../../../guides/packages/index.md#wire-defaults)). |
+| `core's default` | `core_default` | Nothing named one, so core's default applies: `comline.packed@1`, `comline.call@3`, `comline.handshake@2` (`comline.handshake@1` in a package whose protocols aren't all on `comline.call@3`). |
+| `JSON-RPC's format` | `envelope` | The envelope is JSON-RPC and the package names no format, so the format is JSON. |
 
 A dependency's protocol shows its own package's defaults, not yours.
 
@@ -47,13 +47,13 @@ The causes are core's, the same ones `comline check` reports:
 - `handshake `none``: no handshake, so neither agreement is checked.
 - `handshake `<name>` doesn't establish it`: the handshake's profile doesn't
   state that guarantee.
-- `framing `<name>` ships no conformance vectors` (or `format`): nothing proves
+- `envelope `<name>` ships no conformance vectors` (or `format`): nothing proves
   an implementation encodes what the name promises.
 - `a string, list or nesting it reaches has no maximum`: the protocol gave up
   `bounded_size` ([maxima](../../../guides/idl/types.md#every-string-and-list-has-a-maximum)).
 
-What the official encodings state and establish is listed in
-[Official encodings](../../wire/official-encodings.md).
+What the official wire profiles state and establish is listed in
+[Official wire profiles](../../wire/official-wire-profiles.md).
 
 ### Who has accepted it
 
@@ -71,13 +71,13 @@ that dependency in its own `config.idp` (`accept_unverified`). So:
 ```
 $ comline --plain inspect
 protocol api::Orders (shop)
-  format     packed@1                 core's default
-  framing    datagram                 from config.idp `wire.framing`
-  handshake  comline@1                core's default
+  format     comline.packed@1         core's default
+  envelope   comline.call@1           from config.idp `wire.envelope`
+  handshake  comline.handshake@1      core's default
 
   schema agreement       held
-  encoding agreement     held
-  encoding conformance   held
+  wire agreement         held
+  wire conformance       held
   version honesty        held
   bounded size           held
 
@@ -90,17 +90,17 @@ protocol api::Orders (shop)
 
 protocol api::Legacy (shop)
   format     json@1                   JSON-RPC's format
-  framing    jsonrpc (method_names = qualified) from @framing
+  envelope   jsonrpc@1 (method_names = qualified) from @envelope
   handshake  none                     from @handshake
   unverified "the 2009 gateway can't run a handshake"
 
   schema agreement       given up
       because handshake `none`
       acceptance: up to each consumer's config.idp
-  encoding agreement     given up
+  wire agreement         given up
       because handshake `none`
       acceptance: up to each consumer's config.idp
-  encoding conformance   held
+  wire conformance       held
   version honesty        held
   bounded size           held
 ```
@@ -119,8 +119,8 @@ protocol looks like this:
   "dependency": false,
   "schema": "api",
   "name": "Legacy",
-  "format": { "value": "json@1", "params": {}, "source": "framing" },
-  "framing": { "value": "jsonrpc", "params": { "method_names": "qualified" }, "source": "annotation" },
+  "format": { "value": "json@1", "params": {}, "source": "envelope" },
+  "envelope": { "value": "jsonrpc@1", "params": { "method_names": "qualified" }, "source": "annotation" },
   "handshake": { "value": "none", "params": {}, "source": "annotation" },
   "unverified": true,
   "guarantees": [
@@ -161,8 +161,8 @@ build:
       ]
     }
   ],
-  "encodings": [
-    { "kind": "format", "name": "packed@1", "params": {}, "param_hash": "…" },
+  "wire_entries": [
+    { "kind": "format", "name": "comline.packed@1", "params": {}, "param_hash": "…" },
     ...
   ]
 }
@@ -170,7 +170,7 @@ build:
 
 ## In the editor
 
-Hovering a protocol's name, its `@framing` or its `@handshake` in VS Code
+Hovering a protocol's name, its `@envelope` or its `@handshake` in VS Code
 shows the same summary as tables. The language server compiles the package
 from disk for it, so it reflects the last save.
 

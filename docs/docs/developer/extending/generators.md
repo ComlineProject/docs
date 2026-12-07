@@ -25,7 +25,7 @@ happens before it's called and what the CLI does with its files, is in
    or IR format with, naming both sides.
 3. It sends one **`Generate`** request per target: every schema in the package
    as frozen IR, the mode, the package's name and version, the target
-   language and version, and which type implements each encoding.
+   language and version, and which type implements each wire entry.
 4. The generator answers with a list of files: a relative path and the
    contents of each.
 
@@ -76,10 +76,10 @@ language versions it handles. Look at the `comline-codegen-rust` and
   unknown target, a generator that fails, and a generator that panics all come
   back as an error response. Only a failure to read stdin or write stdout
   fails the process.
-- A generator should call the encodings check before it renders: every
-  encoding the package uses has a mapping in the request, and an unmapped one
+- A generator should call the wire check before it renders: every
+  wire entry the package uses has a mapping in the request, and an unmapped one
   is one sentence naming it and the language
-  ([Map it to a type](encodings.md#5-map-it-to-a-type)).
+  ([Map it to a type](wire.md#5-map-it-to-a-type)).
 
 A generator doesn't have to be written in Rust. It needs to read and write
 CBOR, and to decode the IR (the frozen units) in the form

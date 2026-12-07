@@ -48,15 +48,15 @@ nav:
     - Rust:
       - 'languages/rust/index.md'
       - Connections: 'languages/rust/connections.md'
-      - Lockstep datagram: 'languages/rust/client-and-server.md'
-      - Framing & wire format: 'languages/rust/framing-and-wire-format.md'
+      - Lockstep client & server: 'languages/rust/client-and-server.md'
+      - Envelope & format: 'languages/rust/envelope-and-format.md'
       - Sync, async & concurrency: 'languages/rust/concurrency.md'
     
     - TypeScript:
       - 'languages/typescript/index.md'
       - Connections: 'languages/typescript/connections.md'
-      - Lockstep datagram: 'languages/typescript/client-and-server.md'
-      - Framing & wire format: 'languages/typescript/framing-and-wire-format.md'
+      - Lockstep client & server: 'languages/typescript/client-and-server.md'
+      - Envelope & format: 'languages/typescript/envelope-and-format.md'
 
     - C: 'languages/c/index.md'
   
@@ -64,9 +64,9 @@ nav:
     - 'developer/index.md'
     - Extending Comline:
       - 'developer/extending/index.md'
-      - Encodings: 'developer/extending/encodings.md'
+      - Wire: 'developer/extending/wire.md'
       - Formats: 'developer/extending/formats.md'
-      - Framings: 'developer/extending/framings.md'
+      - Envelopes: 'developer/extending/envelopes.md'
       - Handshakes: 'developer/extending/handshakes.md'
       - Generators: 'developer/extending/generators.md'
       - Testing generators: 'developer/extending/testing-generators.md'
@@ -100,24 +100,24 @@ nav:
 
     - Wire:
       - 'reference/wire/index.md'
-      - Framings:
-        - 'reference/wire/framings/index.md'
-        - 'reference/wire/framings/datagram@1.md'
-        - 'reference/wire/framings/datagram@2.md'
-        - 'reference/wire/framings/datagram@3.md'
+      - Envelopes:
+        - 'reference/wire/envelopes/index.md'
+        - 'reference/wire/envelopes/comline.call@1.md'
+        - 'reference/wire/envelopes/comline.call@2.md'
+        - 'reference/wire/envelopes/comline.call@3.md'
 
       - Handshakes:
         - 'reference/wire/handshakes/index.md'
-        - 'reference/wire/handshakes/comline@1.md'
-        - 'reference/wire/handshakes/comline@2.md'
+        - 'reference/wire/handshakes/comline.handshake@1.md'
+        - 'reference/wire/handshakes/comline.handshake@2.md'
 
       - Formats:
         - 'reference/wire/formats/index.md'
-        - packed@1: 'reference/wire/formats/packed@1.md'
+        - comline.packed@1: 'reference/wire/formats/comline.packed@1.md'
         - msgpack@1: 'reference/wire/formats/msgpack@1.md'
         - json@1: 'reference/wire/formats/json@1.md'
 
-      - Official encodings: 'reference/wire/official-encodings.md'
+      - Official wire profiles: 'reference/wire/official-wire-profiles.md'
 
     - Tools:
       - Tools: 'reference/tools/index.md'
@@ -207,7 +207,7 @@ nav:
       - 'proposals/dependency-protocols/index.md'
       - 'Part 1 — capabilities': 'proposals/dependency-protocols/capabilities.md'
       - 'Proposal A': 'proposals/dependency-protocols/multi-package-connection.md'
-      - 'datagram@4': 'proposals/dependency-protocols/datagram@4.md'
+      - 'comline.call@4': 'proposals/dependency-protocols/comline.call@4.md'
       - 'Proposal B': 'proposals/dependency-protocols/consumer-numbers.md'
       - 'Proposal C': 'proposals/dependency-protocols/connection-per-package.md'
     - Package wire defaults: 'proposals/package-wire-defaults.md'

@@ -22,7 +22,7 @@ Defaults for every target.
 | `external_std` | bool | on in `lib`, off in `code` | Reference `std` as its own package instead of inlining it — see [below](#external_std). |
 | `validate_on_decode` | `"collect"` \| `"first"` \| `{ off = "why" }` | `"collect"` | Whether decoding a value runs its [`@validators`](../../guides/idl/validator.md); off is a give-up with its reason — see [below](#validate_on_decode). |
 | `async` | bool | `false` | Generate protocols on a connection for an async driver — see [below](#async). |
-| `encodings` | table | — | Which type implements each encoding (format, framing, handshake) in the generated code — see [below](#encodings). |
+| `wire` | table | — | Which type implements each wire entry (format, envelope, handshake) in the generated code — see [below](#wire). |
 | `only` | list of strings | — | Generate just these languages, out of the ones `config.idp` declares — see [below](#only). |
 
 ## `[[generate.target]]`
@@ -44,7 +44,7 @@ declare is an error. To generate *fewer* than the package declares, use
 | `out`, `layout`, `mode`, `package_versions`, `external_std`, `validate_on_decode`, `async` | — | Per-target override of the `[generate]` value. |
 | `generator` | string (path) | A generator outside the CLI, a `.wasm` or a native executable, relative to `comline.toml`'s directory. Unset, the built-in generator for `language` is used. See [below](#generator). |
 | `timeout` | integer (seconds) | With `generator` only: how long each call to it may take. At least 1; default 60. |
-| `encodings` | table | Per-target mapping, over `[generate]`'s, name by name. |
+| `wire` | table | Per-target mapping, over `[generate]`'s, name by name. |
 | `flatten` | bool | `lib`/`dylib` only, target-only (no `[generate]` default): write the crate straight into `out` instead of `out/<language>/`. See [below](#flatten). |
 
 ```toml
@@ -74,24 +74,24 @@ languages it offers, and may be left out if it offers one; it must still be one
 process, unsandboxed. The limits and path rules are in
 [Generators](../../developer/extending/generators.md#limits).
 
-### `encodings`
+### `wire`
 
 ```toml
 [generate]
-encodings = { "com.acme.lines@1" = "acme_lines::LinesFraming" }
+wire = { "com.acme.lines@1" = "acme_lines::LinesEnvelope" }
 
 [[generate.target]]
-language  = "rust"
-encodings = { "com.acme.lines@1" = { type = "acme_lines::LinesFraming", package = "acme-lines", version = "0.1" } }
+language = "rust"
+wire     = { "com.acme.lines@1" = { type = "acme_lines::LinesEnvelope", package = "acme-lines", version = "0.1" } }
 ```
 
-Maps an encoding's name to the type that implements it, in the target's
+Maps a wire entry's name to the type that implements it, in the target's
 language. A value is the type alone, or a table with `type` and optionally
-`package` and `version`. For each encoding the package uses, the first of these
+`package` and `version`. For each wire entry the package uses, the first of these
 that answers wins: this table (the target's over `[generate]`'s), then the
-`map` the declaring package suggests in its `config.idp`. An encoding that is
-used and has no mapping is a generation error. See
-[Map it to a type](../../developer/extending/encodings.md#5-map-it-to-a-type).
+`map` the declaring package suggests in its `config.idp`. A wire entry that
+is used and has no mapping is a generation error. See
+[Map it to a type](../../developer/extending/wire.md#5-map-it-to-a-type).
 
 ### `flatten`
 
@@ -189,8 +189,8 @@ an async one instead:
 - **`typescript`:** nothing changes; its handlers and senders return Promises
   either way.
 
-Every protocol is on a connection unless it's lockstep (the `datagram`
-framing, or JSON-RPC with no client-provided protocol); those are the same
+Every protocol is on a connection unless it's lockstep (the `comline.call@1`
+envelope, or JSON-RPC with no client-provided protocol); those are the same
 either way, and `comline generation` warns when `async = true` changes nothing. Like
 `external_std`, it's a consumer's choice: the same package can be generated
 async for one application and blocking for another.
@@ -267,18 +267,19 @@ package_versions = "all"
 layout           = "{{language}}/{{package_version}}/{{namespace}}.{{ext}}"
 ```
 
-## `default_framing` (moved)
+## `default_envelope` (moved)
 
-The framing is part of the schema, since both ends have to agree on it, so it
-moved to the package: `config.idp`'s `wire = { framing = "..." }`
+The envelope is part of the schema, since both ends have to agree on it, so it
+moved to the package: `config.idp`'s `wire = { envelope = "..." }`
 ([Wire defaults](../../guides/packages/index.md#wire-defaults)). A
-`default_framing`, in `[generate]` or in a target, is an error that names the
+`default_envelope`, in `[generate]` or in a target, is an error that names the
 line to write there instead:
 
 ```text
-`default_framing` moved from comline.toml to config.idp
-  help: drop it here, and declare the package's framing in config.idp:
-      wire = { framing = "jsonrpc" }
+`default_envelope` moved from comline.toml to config.idp
+  help: drop it here, and declare the package's envelope in config.idp:
+      wire = { envelope = "jsonrpc@1" }
+  Protocols with no `@envelope` default to `comline.call@3` without it.
 ```
 
 ## Precedence
@@ -312,11 +313,11 @@ checks it reports:
 
 - a `language` that `config.idp` doesn't declare;
 - a version no built-in generator handles;
-- an `encodings` key that no package in view declares;
-- an encoding the package uses but leaves unmapped;
+- a `wire` key that no package in view declares;
+- a wire entry the package uses but leaves unmapped;
 - a `generator` path that isn't a file.
 
-It completes `language` from `config.idp` and `encodings` keys from their
+It completes `language` from `config.idp` and `wire` keys from their
 declarations, and its quick fixes correct a misspelt key or value, or declare a
 missing language in `config.idp`. It never runs a generator.
 

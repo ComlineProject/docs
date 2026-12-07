@@ -42,8 +42,8 @@ Concretely, by the end of Phase 2 the playground can:
 - **record and replay** a session, and share it as a URL;
 - run a **user-written behaviour** for a function as a sandboxed Rhai script
   instead of only the canned ones;
-- compare the **same call across framings and codecs** (datagram / JSON-RPC,
-  `packed@1` / JSON / MessagePack) side by side;
+- compare the **same call across envelopes and codecs** (comline.call / JSON-RPC,
+  `comline.packed@1` / JSON / MessagePack) side by side;
 - be **embedded** in a tutorial lesson with a fixed, partly-locked topology.
 
 ## Architecture — the engine is its own crate
@@ -112,11 +112,11 @@ Three core generalisations carry the rest:
 |---|---|---|---|
 | **2a** | **Many connections** — `connections[]`, N live wires, canvas draws & selects N edges, per-connection frame log | fan-out: one `Chat` server, two clients, both replies correct, log shows two connections; removing one leaves the other live | ✅ |
 | **2b** | **Nodes host many instances + forwarding** — a gateway node; a **Forward** behaviour that calls out on another connection before replying | a gateway relays `B.send` → `A.send` → back; the log shows the nested call; a cycle is refused | ✅ |
-| **2c** | **Fault injection** — `FaultSpec` per connection: drop / delay / reorder / corrupt / partition; a client call timeout | `dropProb=1` on responses → the call times out and the wire goes `dead`; clearing the fault + `rebuild` restores service; a corrupted frame reads `framing: undecodable` | ✅ |
+| **2c** | **Fault injection** — `FaultSpec` per connection: drop / delay / reorder / corrupt / partition; a client call timeout | `dropProb=1` on responses → the call times out and the wire goes `dead`; clearing the fault + `rebuild` restores service; a corrupted frame reads `envelope: undecodable` | ✅ |
 | **2d** | **Virtual clock** — the discrete-event queue; step / advance / play; deterministic given a seed | a delay fault + stepped clock: `send` is issued, `step` fires one event at a time, the reply lands only after time passes the delay; same seed ⇒ same frame order twice | ✅ |
 | **2e** | **Record & replay + shareable session** — `Session` ⇄ `#s=…` link; input capture; replay | a recorded session replays to a byte-identical frame log; a link round-trips a fan-out and reconnects it | ✅ |
 | **2f** | **User-written behaviours** — a sandboxed **Rhai** script as an 8th behaviour kind; the canned ones stay | a script returning `#{ body: params[0] }` drives `send`; an infinite-loop script is stopped (operations limit), not hung; `state` persists between calls | ✅ |
-| **2g** | **Framing / codec matrix** — the same call through datagram + JSON-RPC, JSON + MessagePack, side by side | one `send` rendered three ways (`jsonrpc/msgpack` isn't a real combo — JSON-RPC is JSON-only); the decoded bodies match; the JSON-RPC and datagram request frames differ only as their specs say | ✅ |
+| **2g** | **Envelope / codec matrix** — the same call through comline.call + JSON-RPC, JSON + MessagePack, side by side | one `send` rendered three ways (`jsonrpc/msgpack` isn't a real combo — JSON-RPC is JSON-only); the decoded bodies match; the JSON-RPC and comline.call request frames differ only as their specs say | ✅ |
 | **2h** | ~~Route A — transpile the generated TS in-browser~~ | — | **subsumed** — the Rust engine already runs the real `comline-runtime` contract; there is no re-implementation to reconcile |
 | **2i** | **Interactive lesson, not an embedded `<sim>`** — `ComlineProject/tutorial` ships its own small `Simulation.svelte` driving `comline-simulator` directly (the lean, `--no-default-features` wasm); no canvas, palette, or inspector reused | the "two services talk" lesson (part 1, "Try it") wires `chat-1` / `chat-2`, lets you pick the server's `send` behaviour, and sends a live call | ✅ |
 
@@ -188,7 +188,7 @@ and `client of Internal`, forwarding `Public.request` to `Internal.handle`.
 against the spec + the seeded RNG: deliver now, deliver after a delay scheduled on
 the clock, hold for reorder, corrupt then deliver, or drop. RNG draws are
 consumed in a fixed order so a stepped run is reproducible. A dropped frame is in
-the log annotated `dropped`; a corrupted one decodes to `framing: undecodable`.
+the log annotated `dropped`; a corrupted one decodes to `envelope: undecodable`.
 Partition cuts every frame both ways (handshakes included) and does not replay
 held frames when lifted.
 
@@ -261,27 +261,27 @@ factory returns a stub that reports scripting is off, and the wasm stays lean.
 
 Not in scope: importing modules, multiple files, a type-checked script surface.
 
-## Framing / codec matrix (2g)
+## Envelope / codec matrix (2g)
 
 The crate side predates the playground UI: `Sim::compare()` runs one call over a
-throwaway connection in every framing/codec combo the protocol supports and
+throwaway connection in every envelope/codec combo the protocol supports and
 returns each combo's frames plus its decoded outcome; `Sim::set_transport()`
 pins a live connection to a specific combo instead of `auto`.
 
 The playground's CALL tab gets a **compare** button next to `send` on each
 function block, params filled in once: it renders a verdict — `✓ all N combos
 agree` or `⚠ combos disagree` — plus a table of combo → wire bytes → decoded
-outcome, so a divergence (a bug in a framing or a codec) is visible at a glance.
-The connection inspector's read-only `framing` fact becomes an editable framing /
+outcome, so a divergence (a bug in an envelope or a codec) is visible at a glance.
+The connection inspector's read-only `envelope` fact becomes an editable envelope /
 wire-format picker, calling `set_transport`.
 
-Seven combos ship: `datagram@2` and `datagram`, each with `packed`, `json` and
+Seven combos ship: `comline.call@2` and `comline.call@1`, each with `packed`, `json` and
 `msgpack`, plus `jsonrpc/json`. `jsonrpc/msgpack` is never offered —
 JSON-RPC's own spec is JSON text, so a MessagePack-encoded JSON-RPC envelope
 isn't a meaningful combination, and `compare()` never returns it. JSON-RPC
 still needs JSON.
 
-`packed@1` is the default format for new connections; a saved link without a
+`comline.packed@1` is the default format for new connections; a saved link without a
 format still opens as JSON. The simulator's values are untyped JSON, so the
 schema's types (type aliases included) drive the runtime's own `Packed`
 serializer and deserializer. The bytes are the ones a generated peer writes.

@@ -85,9 +85,9 @@ and a worst-case size in memory per target.
 
 | Where | What |
 |---|---|
-| Build | `max 0`; a constant named `max` used as a length; a value breaking a bound (defaults, constants); a validator's minimum above the type's maximum (error) or a validator capping below it (warning); untagged union members differing only by bound; worst-case wire sizes against each framing's default frame limit and every configured one; worst-case memory per target against its budget |
+| Build | `max 0`; a constant named `max` used as a length; a value breaking a bound (defaults, constants); a validator's minimum above the type's maximum (error) or a validator capping below it (warning); untagged union members differing only by bound; worst-case wire sizes against each envelope's default frame limit and every configured one; worst-case memory per target against its budget |
 | Generating | a target supports the full declared maximum and depth or refuses to generate, naming the target (generators configure their parsers' depth); a generator that doesn't declare the bounds feature is refused |
-| Handshake | the compatibility facts (`comline@2`) carry each position's resolved maximum |
+| Handshake | the compatibility facts (`comline.handshake@2`) carry each position's resolved maximum |
 | Sending | an encoder never produces bytes a conforming decoder refuses: out-of-bound values fail locally |
 | Receiving | decoders refuse out-of-bound values while decoding, before allocating where the format allows; validators, on by default, run after |
 | Connecting | the shared runtime core refuses a connection configured below a protocol's worst-case message, unless given up |
@@ -98,13 +98,13 @@ The bytes don't change; only what a decoder accepts does.
 
 | Format | Array of at most N | String of at most N characters |
 |---|---|---|
-| `packed@1`, `msgpack@1` | a count above N is refused before allocating | a byte length above 4 × N is refused before allocating; characters are counted during the strict UTF-8 check |
+| `comline.packed@1`, `msgpack@1` | a count above N is refused before allocating | a byte length above 4 × N is refused before allocating; characters are counted during the strict UTF-8 check |
 | `json@1` | refused at item N + 1 | counted after unescaping |
 
 A single `char` is sent per format at no size or speed cost: raw UTF-8 in
-`packed@1`, a one-character string in `msgpack@1` and `json@1`. An array of
+`comline.packed@1`, a one-character string in `msgpack@1` and `json@1`. An array of
 `char` is always text: `char[N]` sends a byte length too, unlike other fixed
-arrays in `packed@1`. Text is never normalized; what's sent is what's counted.
+arrays in `comline.packed@1`. Text is never normalized; what's sent is what's counted.
 
 ### Version comparison
 
@@ -158,7 +158,7 @@ runtime core primitive is used only where measurement shows it's faster.
 ## Not part of this decision
 
 - **[Transports](../proposals/transports.md):** a separate draft; bounds work
-  with framings and configured limits without it.
+  with envelopes and configured limits without it.
 - **C text** (`c_char`, `c_byte`) belongs to
   [Comline for systems software](../proposals/systems-software.md).
 

@@ -13,22 +13,22 @@ copy.
 
 ## What you use
 
-Which generated items you use depends on the protocol's framing and on who
+Which generated items you use depends on the protocol's envelope and on who
 provides it. The names below are for protocols `Chat` (the server provides it)
 and `Events` (the client does), and `Mail` and `Rpc` for the others.
 
 | Case | You implement | To serve | To dial | To call through |
 |---|---|---|---|---|
-| **The default connection**: every protocol on one [connection](connections.md), `datagram@3` | each protocol's interface: `Chat`, and `Events` for what the client provides. Handlers take the peer first | `serve(transport, { chat })`. `accept(transport, { chat })` takes the same and hands back the connection | `connect(transport, { events })`, or `connect(transport)` when the client provides nothing | `new ChatSender(conn).send({ n })`, on what `connect` returns, what `accept` returns, or the peer a handler is given |
-| **The lockstep `datagram`**: one protocol per transport ([lockstep](client-and-server.md)) | the protocol's interface: `Mail` | `serveMail(impl, transport)` | `MailClient.connect(transport)` | `MailClient`'s methods |
-| **JSON-RPC**, a protocol the client provides | as the default connection | as the default: the package's `serve` opens the connection with `JsonCodec` and `JsonRpcConnectionFraming` ([over JSON-RPC](connections.md#over-json-rpc)) | as the default | as the default |
+| **The default connection**: every protocol on one [connection](connections.md), `comline.call@3` | each protocol's interface: `Chat`, and `Events` for what the client provides. Handlers take the peer first | `serve(transport, { chat })`. `accept(transport, { chat })` takes the same and hands back the connection | `connect(transport, { events })`, or `connect(transport)` when the client provides nothing | `new ChatSender(conn).send({ n })`, on what `connect` returns, what `accept` returns, or the peer a handler is given |
+| **The lockstep `comline.call@1`**: one protocol per transport ([lockstep](client-and-server.md)) | the protocol's interface: `Mail` | `serveMail(impl, transport)` | `MailClient.connect(transport)` | `MailClient`'s methods |
+| **JSON-RPC**, a protocol the client provides | as the default connection | as the default: the package's `serve` opens the connection with `JsonCodec` and `JsonRpcConnectionEnvelope` ([over JSON-RPC](connections.md#over-json-rpc)) | as the default | as the default |
 | **JSON-RPC**, a server-only protocol | the protocol's interface: `Rpc` | `serveRpc(impl, transport)` | `RpcClient.connect(transport)`, encoding JSON | `RpcClient`'s methods |
-| **By hand** | the same interfaces | `Connection.accept(transport, Format, CONNECTION_IR_HASH, new Datagram3Framing(), handshake([SERVICES_HELLO.chat], [CLIENT_SERVICES_HELLO.events]))`, then `new ChatDispatcher(chat).provideOn(conn)` ([by hand](connections.md#by-hand)). Lockstep: `new Server(new MailDispatcher(mail), codec, framing).serve(transport, IR_HASH)` | `Connection.connect(…)`, the same way. Lockstep: `Client.connect(transport, codec, IR_HASH, framing)` | the same senders and clients |
+| **By hand** | the same interfaces | `Connection.accept(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), handshake([SERVICES_HELLO.chat], [CLIENT_SERVICES_HELLO.events]))`, then `new ChatDispatcher(chat).provideOn(conn)` ([by hand](connections.md#by-hand)). Lockstep: `new Server(new MailDispatcher(mail), codec, envelope).serve(transport, IR_HASH)` | `Connection.connect(…)`, the same way. Lockstep: `Client.connect(transport, codec, IR_HASH, envelope)` | the same senders and clients |
 
 A side can provide just some of its protocols ([serving a subset](connections.md#serving-a-subset)):
 `serve(transport, { chat })`, leaving the other fields out.
 
-A package whose protocols disagree on the framing or the handshake has no one
+A package whose protocols disagree on the envelope or the handshake has no one
 connection, so no `serve` or `connect`; each protocol keeps its own dispatcher
 and sender ([when they're generated](connections.md#when-theyre-generated)).
 
@@ -48,7 +48,7 @@ re-exports; a lone file keeps its own.
 
 What is marked `@internal` is wire plumbing: the `…ParamsLayout` constants, the
 `…_CALLS` tables, the dispatchers of a connection, `provideServices` and
-`provideClientServices`, and what the `comline@2` handshake is built from
+`provideClientServices`, and what the `comline.handshake@2` handshake is built from
 (`HELLO_HEADER`, `SERVICES_HELLO`, `CLIENT_SERVICES_HELLO` and `handshake(provided, called)`). It stays exported, for by-hand use, and is not what you
 call.
 
@@ -70,8 +70,8 @@ to a `runtime` revision by `scripts/vendor-core.sh`
 
 | Runs on the core, once it has loaded | Stays in TypeScript |
 |                          ---         |          ---        |
-| `nameHash` and the `comline@1` handshake frames | The read loop, scheduling and dispatch |
-| With a built-in framing (`Datagram2Framing`, `JsonRpcConnectionFraming`): framing, request ids and waiting state, in `Connection` ([ts#89](https://github.com/ComlineProject/comline-typescript/pull/89)) | Custom framings, and everything when the core can't load (a strict CSP, say) |
+| `nameHash` and the `comline.handshake@1` handshake frames | The read loop, scheduling and dispatch |
+| With a built-in envelope (`Call2Envelope`, `JsonRpcConnectionEnvelope`): envelope, request ids and waiting state, in `Connection` ([ts#89](https://github.com/ComlineProject/comline-typescript/pull/89)) | Custom envelopes, and everything when the core can't load (a strict CSP, say) |
 | | Codecs, generated types, transports and the `Handshake` plug-in |
 
 Behaviour is the same on either path, and the tests run each session on both.
@@ -93,8 +93,8 @@ median of 5. They are not a CI gate; see
 
 | Workload | TypeScript | Core | Change |
 |    ---   |    ---:    | ---: |  ---:  |
-| `datagram@2` round trip, 16 B | 44,902 | 42,072 | -6.3% |
-| `datagram@2` round trip, 4096 B | 74,892 | 59,105 | -21.1% |
+| `comline.call@2` round trip, 16 B | 44,902 | 42,072 | -6.3% |
+| `comline.call@2` round trip, 4096 B | 74,892 | 59,105 | -21.1% |
 | `jsonrpc@1` round trip, 16 B | 189,461 | 54,782 | -71.1% |
 | `jsonrpc@1` round trip, 4096 B | 626,016 | 104,459 | -83.3% |
 | name hash | 14,468 | 1,121 | -92.3% |
@@ -104,8 +104,8 @@ median of 5. They are not a CI gate; see
 
 - [Connections](connections.md) — the default: every protocol on one
   connection, calls in both directions.
-- [Lockstep `datagram`: client & server](client-and-server.md) — the lockstep
-  framing's `<Protocol>Client`, dispatcher and `serve<Protocol>`, and the shape
+- [Lockstep `comline.call@1`: client & server](client-and-server.md) — the lockstep
+  envelope's `<Protocol>Client`, dispatcher and `serve<Protocol>`, and the shape
   codegen emits for them.
-- [Framing & wire format](framing-and-wire-format.md) — what's pluggable
+- [Envelope & format](envelope-and-format.md) — what's pluggable
   today and what isn't yet.

@@ -3,19 +3,19 @@
 A **format** turns values into bytes: a call's parameters, its result and its
 error bodies. It decides how a struct, an enum or an integer looks on the
 wire. It doesn't decide which call a message is or how a reply says it
-failed; that's the [framing](framings.md).
+failed; that's the [envelope](envelopes.md).
 
-The official formats are `packed@1` (the default), `json@1` and `msgpack@1`.
+The official formats are `comline.packed@1` (the default), `json@1` and `msgpack@1`.
 Their exact bytes are in the [Formats reference](../../reference/wire/formats/index.md).
 
-A format is an [encoding](encodings.md), so it's declared, profiled, proven
-and mapped the way every encoding is. This page covers what's particular to a
+A format is a [wire entry](wire.md), so it's declared, profiled, proven
+and mapped the way every wire entry is. This page covers what's particular to a
 format.
 
 ## Declare and use one
 
 Declare it with `kind = "format"`
-([Declare it](encodings.md#1-declare-it)). A package then picks it for its
+([Declare it](wire.md#1-declare-it)). A package then picks it for its
 whole wire in `config.idp`:
 
 ```idp title="config.idp"
@@ -41,7 +41,7 @@ version comparison reads:
 | `unknown_variant` | `rejected`, `tolerated` | what a reader does with a variant its schema doesn't have |
 | `integer_width` | `by_value`, `exact` | whether an integer written wider than the reader's type is read when its value fits, or refused |
 
-See [Write the profile](encodings.md#2-write-the-profile) for the file itself.
+See [Write the profile](wire.md#2-write-the-profile) for the file itself.
 
 ## Its vectors
 
@@ -99,13 +99,13 @@ interface Codec {
 ```
 
 Generated code passes each type's `Layout`. A self-describing format, like
-JSON, can ignore it; a positional one, like `packed@1`, needs it. A `Shape`
+JSON, can ignore it; a positional one, like `comline.packed@1`, needs it. A `Shape`
 says only where a value holds integers too wide for `number`.
 
 Generated code builds the class with `new`, imported from the mapping's
-`package` ([Map it to a type](encodings.md#5-map-it-to-a-type)).
+`package` ([Map it to a type](wire.md#5-map-it-to-a-type)).
 
 ## Becoming official
 
-A format becomes official the way every encoding does
-([Becoming official](encodings.md#becoming-official)).
+A format becomes official the way every wire entry does
+([Becoming official](wire.md#becoming-official)).

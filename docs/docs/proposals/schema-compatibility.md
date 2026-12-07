@@ -6,7 +6,7 @@ Status: **under discussion** · tracked in
 before 1.0 and author-set bumps) · **the rules are implemented**
 ([core#154](https://github.com/ComlineProject/core/pull/154), step 1 of
 core#119): see [Versioning rules](../reference/versioning.md#schema-changes).
-Not yet: `@open` enums, facts recorded per version (step 2), `comline@2`
+Not yet: `@open` enums, facts recorded per version (step 2), `comline.handshake@2`
 (step 3), `versioning.allow` / `--deny`. Builds and releases, and bumps set
 by the author, shipped separately ([core#122](https://github.com/ComlineProject/core/issues/122))
 
@@ -22,7 +22,7 @@ The comparison behind it (`core/src/schema/ir/diff.rs`) looks at a fraction of
 the schema:
 
 - **Not compared at all:**
-  - annotations, including `@framing` and `@validators`;
+  - annotations, including `@envelope` and `@validators`;
   - type aliases and validator declarations;
   - constants, beyond their docstring;
   - an error's fields, message and ordinal;
@@ -44,8 +44,8 @@ change breaks depends on how it travels:
   other side, and so does reordering fields. JSON keys fields by name and
   tolerates both. Today adding an optional field is minor, whichever format the
   package uses.
-- **`datagram` framing addresses a call by its function's declaration index.**
-  Inserting a function before others re-addresses them. `jsonrpc` addresses
+- **`comline.call@1` envelope addresses a call by its function's declaration index.**
+  Inserting a function before others re-addresses them. `jsonrpc@1` addresses
   calls by name.
 - **An error travels as its ordinal.** Local errors are numbered in declaration
   order, so inserting one renumbers the rest.
@@ -55,11 +55,11 @@ Finally, the handshake compares a hash of the **whole** frozen schema, spans and
 docstrings included. Any edit, even a reformat, makes old and new peers refuse
 each other, so no bump can be relied on at runtime yet. **That is fixed
 first:** a handshake that checks compatibility instead of exact identity
-(`comline@2`, [runtime#15](https://github.com/ComlineProject/runtime/issues/15))
+(`comline.handshake@2`, [runtime#15](https://github.com/ComlineProject/runtime/issues/15))
 lands before the rules below are implemented, so that they mean something at
 runtime from the start.
 Its design is in
-[Checking compatibility](extensibility.md#checking-compatibility-strategies-and-comline2).
+[Checking compatibility](extensibility.md#checking-compatibility-strategies-and-comlinehandshake2).
 
 ## What "breaking" protects
 
@@ -77,17 +77,17 @@ major.
 - **Patch:** a change that alters nothing on the wire and removes no name, such
   as documentation, advisory annotations or a respelled type.
 
-## Versioned formats and framings
+## Versioned formats and envelopes
 
 The rules depend on the encoding, so the encoding must be named exactly, and the
 package must say which ones it speaks.
 
-- **Every format and framing gets a version:** `json@1`, `msgpack@1`,
-  `datagram@1`, `jsonrpc@1`. A third-party one is namespaced
+- **Every format and envelope gets a version:** `json@1`, `msgpack@1`,
+  `comline.call@1`, `jsonrpc@1`. A third-party one is namespaced
   (`com.acme.cbor@1`). A later encoding, such as a name-keyed `msgpack@2`
   ([runtime#16](https://github.com/ComlineProject/runtime/issues/16)), gets a
   new version instead of silently changing what `"msgpack"` means.
-- **A name must be specific.** `@framing = "jsonrpc"` becomes a build error
+- **A name must be specific.** `@envelope = "jsonrpc@1"` becomes a build error
   that suggests `"jsonrpc@1"`, with an editor quick fix, and there is no
   deprecation period. The handshake carries the versioned names
   ([runtime#14](https://github.com/ComlineProject/runtime/issues/14)).
@@ -96,58 +96,58 @@ package must say which ones it speaks.
 
   ```
   wire_formats = ["json@1", "msgpack@1"]
-  framings = ["datagram@1", "jsonrpc@1"]
+  envelopes = ["comline.call@1", "jsonrpc@1"]
   ```
 
   The key names are open. The package's own choice of one format and one
-  framing has shipped as `config.idp`'s `wire = { format, framing }`
+  envelope has shipped as `config.idp`'s `wire = { format, envelope }`
   ([Package wire defaults](package-wire-defaults.md)); declaring *several*
   that peers may pick from is still this proposal's.
-- **Defaults belong to the producer.** A protocol's framing is resolved, most
+- **Defaults belong to the producer.** A protocol's envelope is resolved, most
   specific first, from:
-  1. its own `@framing`;
+  1. its own `@envelope`;
   2. the package default in `config.idp`;
-  3. core's built-in default, `datagram@2` (was `datagram@1`; see below).
+  3. core's built-in default, `comline.call@2` (was `comline.call@1`; see below).
 
-  The framing is part of the contract, so the consumer has no say:
-  `default_framing` leaves `comline.toml`, and using it there becomes an error
+  The envelope is part of the contract, so the consumer has no say:
+  `default_envelope` leaves `comline.toml`, and using it there becomes an error
   pointing to `config.idp`. Today two consumers of one package can generate
   clients that can't talk to each other, with nothing in the package showing
   it. Two safeguards keep this sound:
-  - **The resolved framing is frozen per protocol** into the compiled schema,
+  - **The resolved envelope is frozen per protocol** into the compiled schema,
     so the comparison and the generators read one value. A change at any of
     the three levels shows as a change to that protocol.
   - **Core's default only changes in a new edition** (`specification_version`,
     [core#102](https://github.com/ComlineProject/core/issues/102)), never
     between releases, because every package relying on it has it in its
     contract. *Amended:* before 1.0 the default changed once without an
-    edition, from `datagram@1` to `datagram@2`
+    edition, from `comline.call@1` to `comline.call@2`
     ([Package wire defaults](package-wire-defaults.md)). The rule holds from
     1.0 on.
 
-  This part has shipped: `wire.framing`, `default_framing` refused in
-  `comline.toml`, and the resolved framing frozen per protocol.
+  This part has shipped: `wire.envelope`, `default_envelope` refused in
+  `comline.toml`, and the resolved envelope frozen per protocol.
 
-  The package default must be one of the declared framings; with only one
+  The package default must be one of the declared envelopes; with only one
   declared, that one is the default.
   - **The package default isn't gated.** Writing it in the package's own
-    `config.idp` is deliberate enough. The `annotations.framing.allowed` gate
-    stays on per-protocol `@framing` overrides, since mixing framings within
+    `config.idp` is deliberate enough. The `annotations.envelope.allowed` gate
+    stays on per-protocol `@envelope` overrides, since mixing envelopes within
     one package is the less common case.
-  - **One framing per protocol.** A protocol isn't served under several
-    framings. A consumer behind a gateway (JSON-RPC, say) talks to the
+  - **One envelope per protocol.** A protocol isn't served under several
+    envelopes. A consumer behind a gateway (JSON-RPC, say) talks to the
     gateway's contract, and the gateway translates. A producer that wants two
-    framings declares two protocols, which states it more plainly. Handshakes resolve the same way: core's
-  default is `comline@1`. Formats don't need a default, since the call site
+    envelopes declares two protocols, which states it more plainly. Handshakes resolve the same way: core's
+  default is `comline.handshake@1`. Formats don't need a default, since the call site
   picks among the declared ones.
 - **The comparison applies the strictest rules among the declared
-  encodings.** With none declared, the package is taken to speak every known
+  wire entries.** With none declared, the package is taken to speak every known
   one.
 - **Generated code offers only the declared formats**
   ([generation#67](https://github.com/ComlineProject/generation/issues/67)).
   In Rust, this could be a sealed trait implemented only for them.
 
-## Encoding profiles
+## Wire profiles
 
 A format doesn't declare which bumps its changes take. It declares **facts about
 its encoding**, and the comparison turns those facts into bumps with one set of
@@ -161,7 +161,7 @@ copied once per format.
 
 ### What a profile states
 
-A format and a framing are chosen separately, so each has its own profile:
+A format and an envelope are chosen separately, so each has its own profile:
 
 ```jsonc
 // msgpack@1 (format)
@@ -174,7 +174,7 @@ A format and a framing are chosen separately, so each has its own profile:
   "integer_width": "by_value"       // a wider integer decodes if its value fits
 }
 
-// datagram@1 (framing)
+// comline.call@1 (envelope)
 {
   "calls": "by_index",              // jsonrpc@1: "by_name"; comline.packet@1: "by_id"
   "errors": "by_ordinal",
@@ -198,7 +198,7 @@ Each rule that depends on the encoding is written once, against properties:
 - **Reorder enum variants:** major if `enum_variants` is `by_index`; none
   otherwise.
 
-Over the formats and framings a package declares, the strictest result wins. The
+Over the formats and envelopes a package declares, the strictest result wins. The
 reported reason names the property that decided it: "major under `msgpack@1`:
 fields are positional". That reason tells the author what to change, or which
 encoding to drop.
@@ -218,7 +218,7 @@ than introducing a "maybe" level.
 
    A profile then can't claim something the runtime doesn't do, the same
    guarantee the support tables already have.
-2. **Core keeps a pinned copy for the encodings it knows,** because core can't
+2. **Core keeps a pinned copy for the wire entries it knows,** because core can't
    depend on the runtime. It's drift-checked against the corpus, the way
    comline-typescript vendors the vectors.
 3. **A profile is fixed for its version.** If a property changes, that is a new
@@ -238,19 +238,19 @@ corpus.
 Types are compared **after resolving aliases**, each version through its own.
 The bump a build takes is still the largest of its changes.
 
-Where a row below names a format or framing, that's the rule applied to today's
+Where a row below names a format or envelope, that's the rule applied to today's
 profiles; the rule itself is written against the property, as above.
 
 ### Fields (structs, and error bodies)
 
 | Change | Bump | Why |
 |---|---|---|
-| add an optional field | minor under `json@1`; **major under `msgpack@1` and `packed@1`** | JSON readers ignore unknown fields and read a missing one as absent; `msgpack@1` and `packed@1` are positional |
+| add an optional field | minor under `json@1`; **major under `msgpack@1` and `comline.packed@1`** | JSON readers ignore unknown fields and read a missing one as absent; `msgpack@1` and `comline.packed@1` are positional |
 | add a required field | major | an old writer never sends it |
 | remove a field | major | a name disappears (and a required one stops arriving) |
 | required → optional | major | a new writer may send `null`, which an old reader rejects |
 | optional → required | major | an old writer may send `null` |
-| reorder fields | none under `json@1`; major under `msgpack@1` and `packed@1` | |
+| reorder fields | none under `json@1`; major under `msgpack@1` and `comline.packed@1` | |
 | change the type | major | including widening: an old reader fails on a value outside its range, and in TypeScript `u32` → `u64` changes `number` to `bigint` |
 | swap the type for an equivalent alias, either way | patch | same bytes, same generated type; reported as "same type, respelled" |
 | change the default | patch | defaults never reach the wire |
@@ -259,7 +259,7 @@ profiles; the rule itself is written against the property, as above.
 
 | Change | Bump | Why |
 |---|---|---|
-| add a variant | minor | with a caveat for a closed enum: an old reader can't decode the new variant, so a peer must not send it to one that predates it. `comline@2`'s `degrade` will enforce that. Under an `@open` enum there's no caveat |
+| add a variant | minor | with a caveat for a closed enum: an old reader can't decode the new variant, so a peer must not send it to one that predates it. `comline.handshake@2`'s `degrade` will enforce that. Under an `@open` enum there's no caveat |
 | mark an enum `@open`, or remove the mark | major | generated code gains or loses the `Unknown` case |
 | remove or rename a variant | major | |
 | reorder variants | none | variants travel by name |
@@ -268,26 +268,26 @@ profiles; the rule itself is written against the property, as above.
 [runtime#17](https://github.com/ComlineProject/runtime/issues/17)):
 
 - **Strict by default:** an unknown variant fails to decode. That gives up
-  nothing, since `comline@2` stops a newer peer from sending it.
+  nothing, since `comline.handshake@2` stops a newer peer from sending it.
 - **`@open` enums, opt-in:** generated code gets an extra `Unknown(raw value)`
   case that code must handle, as Protobuf's open enums and Rust's
   `#[non_exhaustive]` do. The schema declares it, so nothing is given up.
 - **No silent fallback** to a default: that would misread data unnoticed,
-  giving up encoding conformance. It isn't offered.
+  giving up wire conformance. It isn't offered.
 
 ### Protocols and functions
 
 | Change | Bump | Why |
 |---|---|---|
 | add a function at the end | minor | |
-| insert a function before others, or reorder | major under `datagram@1`; none under `jsonrpc@1` | `datagram@1` calls by index |
+| insert a function before others, or reorder | major under `comline.call@1`; none under `jsonrpc@1` | `comline.call@1` calls by index |
 | remove a function | major | |
 | rename, add, remove or reorder an argument | major | JSON keys arguments by name; MessagePack and Rust's positional signature by order |
 | change the return type | major | |
 | switch between one-way and request/response | major | one side waits for a reply the other never sends, or gets one it doesn't expect |
 | add an error to `!` | minor | an old client receives it as `Remote` |
 | remove an error from `!` | major | a generated error variant disappears |
-| a protocol's resolved framing changes, at any level (`@framing`, the package default, or core's default in a new edition) | major | compared in canonical, versioned form |
+| a protocol's resolved envelope changes, at any level (`@envelope`, the package default, or core's default in a new edition) | major | compared in canonical, versioned form |
 | a protocol's resolved handshake changes, at any level | major | the first frame on the wire changes ([handshakes](extensibility.md#handshakes)) |
 | a guarantee given up (`@unverified`, [giving up a guarantee](extensibility.md#giving-up-a-guarantee)), or one more added to the set | major | peers lose a guarantee they relied on |
 | a given-up guarantee restored | minor | |
@@ -345,8 +345,8 @@ So any change other than pure removal counts as narrowing.
 
 | Change | Bump |
 |---|---|
-| a declared format or framing removed | major |
-| a declared format or framing added | minor |
+| a declared format or envelope removed | major |
+| a declared format or envelope added | minor |
 | a namespace (schema file) renamed | major, reported as a rename |
 | a protocol renamed | major, reported as a rename |
 
@@ -361,12 +361,12 @@ TypeScript import path, and a dependent's `use pkg::chat::Message`. All of them
 stop resolving.
 
 The wire doesn't carry either name today:
-- a call is addressed by its function's index within the protocol (datagram)
+- a call is addressed by its function's index within the protocol (comline.call)
   or by its bare function name (JSON-RPC);
 - one connection serves exactly one protocol.
 
-The namespace only reaches the wire indirectly, through `comline@1`'s
-whole-schema hash. The compatibility-checking `comline@2`
+The namespace only reaches the wire indirectly, through `comline.handshake@1`'s
+whole-schema hash. The compatibility-checking `comline.handshake@2`
 ([runtime#15](https://github.com/ComlineProject/runtime/issues/15)) leaves
 the namespace out of its
 [wire-shape hash](extensibility.md#core-provides-the-facts-the-handshake-picks-the-strategy),
@@ -407,7 +407,7 @@ Cargo's convention:
   - from then on a breaking change is a major bump, and peers and consumers
     rely on that;
   - what the package exposes, in summary: its protocols, the formats and
-    framings it speaks, and any guarantees it gives up;
+    envelopes it speaks, and any guarantees it gives up;
   - anything worth settling first, such as deprecated declarations or
     guarantees given up. These are listed for information only, not as
     requirements.
@@ -527,7 +527,7 @@ Points to weigh:
   - the comparison, with rules written against profile properties;
   - a pinned, drift-checked copy of the known profiles;
   - the `config.idp` declaration;
-  - versioned `@framing` values and their error;
+  - versioned `@envelope` values and their error;
   - pairing schemas by namespace;
   - the `0.x` convention, a first release at `0.1.0`, the computed bump as a
     floor;
@@ -546,6 +546,6 @@ Points to weigh:
   and `build --deny`.
 - **cli:** reporting the full set of changes and the bump in `build` and `diff`
   ([cli#80](https://github.com/ComlineProject/cli/issues/80)).
-- **language server:** the quick fix for a bare format or framing name.
+- **language server:** the quick fix for a bare format or envelope name.
 - **docs:** [Versioning rules](../reference/versioning.md), rewritten once the
   rules are agreed.

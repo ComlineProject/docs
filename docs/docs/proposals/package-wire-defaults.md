@@ -14,11 +14,11 @@ little code it takes to serve every protocol it has.
 
 Four changes, made together because each leans on the others:
 
-1. A package declares its framing and wire format in `config.idp`, under a
+1. A package declares its envelope and wire format in `config.idp`, under a
    `wire` key.
-2. The built-in framing becomes `datagram@2`, so every protocol runs on a
+2. The built-in envelope becomes `comline.call@2`, so every protocol runs on a
    connection unless it opts out.
-3. A new wire format, `packed@1`, becomes the built-in format: fixed-width
+3. A new wire format, `comline.packed@1`, becomes the built-in format: fixed-width
    fields with no tags and no names, like a packed C struct.
 4. Generated code gets a `Services` struct and a package-level `serve`, so
    serving every protocol is one call.
@@ -45,7 +45,7 @@ pub fn serve_one(listener: TcpListener, state: SharedAppState) -> Result<(), Run
 It has three problems:
 
 - **It doesn't serve all three.** Each `serve` runs until the peer
-  disconnects. The default framing, `datagram` (`@1`), names only the call in a
+  disconnects. The default envelope, `comline.call@1` (`@1`), names only the call in a
   request, not the protocol, so one transport can carry only one protocol.
   `Account` gets the whole connection; `Player` then runs a handshake on a
   closed stream and fails.
@@ -55,10 +55,10 @@ It has three problems:
 - **Forgetting a protocol compiles.** Nothing ties the set of dispatchers
   passed in to the set of protocols the package provides.
 
-Connections (`datagram@2`, see [Connections](connections.md)) already carry a
+Connections (`comline.call@2`, see [Connections](connections.md)) already carry a
 protocol number in each frame and let one transport serve many protocols. But a
-package only gets one by writing `@framing = "datagram@2"`, which settings
-forbid by default, or `default_framing` in `comline.toml`, which belongs to
+package only gets one by writing `@envelope = "comline.call@2"`, which settings
+forbid by default, or `default_envelope` in `comline.toml`, which belongs to
 whoever generates the code rather than to the package.
 
 ## 1. The `wire` key
@@ -68,30 +68,30 @@ congregation game
 specification_version = 1
 
 wire = {
-    format = "packed@1"
-    framing = "datagram@2"
+    format = "comline.packed@1"
+    envelope = "comline.call@2"
 }
 ```
 
 - Both entries are optional, and quoted (the manifest grammar takes a bare
   `msgpack@1` as a key, not a value).
-- **`format`**: `packed@1` (the default), `json@1` or `msgpack@1`. The names are
+- **`format`**: `comline.packed@1` (the default), `json@1` or `msgpack@1`. The names are
   the ones the runtimes already put in the handshake.
-- **`framing`**: any `@framing` spelling, canonicalised the same way.
-  `datagram@1` becomes an accepted spelling of today's `datagram`.
+- **`envelope`**: any `@envelope` spelling, canonicalised the same way.
+  `comline.call@1` becomes an accepted spelling of today's `comline.call@1`.
 - **Resolution, most specific first:**
-  - framing: the protocol's own `@framing`, then `wire.framing`, then
-    `datagram@2`;
-  - format: `wire.format`, then `packed@1`.
-- Core writes the resolved framing into each protocol's compiled IR, the way
+  - envelope: the protocol's own `@envelope`, then `wire.envelope`, then
+    `comline.call@2`;
+  - format: `wire.format`, then `comline.packed@1`.
+- Core writes the resolved envelope into each protocol's compiled IR, the way
   the package `handshake` key already works. Generators and the playground then
   read one place, and the package default isn't subject to the settings gate
-  on `@framing`.
+  on `@envelope`.
 - The format isn't part of the schema IR. Core keeps it in the package config
   and the generation request carries it to the generators.
-- **`default_framing` leaves `comline.toml`.** It becomes an error naming the
+- **`default_envelope` leaves `comline.toml`.** It becomes an error naming the
   `wire` key, as [Schema compatibility](schema-compatibility.md) already
-  planned: the framing is part of the contract both peers build from, so the
+  planned: the envelope is part of the contract both peers build from, so the
   producer decides it.
 - A `format` other than `json@1` is an error when the package has a
   JSON-RPC protocol, since JSON-RPC is JSON by definition.
@@ -103,26 +103,26 @@ This is a narrower form of the declaration in
 than a list of everything the package speaks). A list can still be added later
 alongside the default.
 
-## 2. `datagram@2` by default
+## 2. `comline.call@2` by default
 
-A protocol with no `@framing` and no `wire.framing` runs on a connection.
+A protocol with no `@envelope` and no `wire.envelope` runs on a connection.
 
 - **Several protocols share one transport**, each frame naming its protocol.
 - **Reverse calls work without opting in.** `@provider = Client` no longer
-  needs `@framing = "datagram@2"` next to it.
+  needs `@envelope = "comline.call@2"` next to it.
 - **`async = true` takes effect** on a plain package, since it applies to
   connection protocols.
-- **To keep the old wire**, write `wire = { framing = "datagram@1" }` or
-  `@framing = "datagram@1"` on one protocol.
+- **To keep the old wire**, write `wire = { envelope = "comline.call@1" }` or
+  `@envelope = "comline.call@1"` on one protocol.
 
-**Compatibility.** Every package with a protocol and no declared framing
+**Compatibility.** Every package with a protocol and no declared envelope
 changes its wire: the frames gain a protocol number and the handshake hash
 becomes the package's. Old and new peers can't talk. Comline is before 1.0, so
 the default changes now rather than with a new `specification_version` edition.
 This amends [Schema compatibility](schema-compatibility.md), which planned the
 change only for a new edition.
 
-## 3. `packed@1`
+## 3. `comline.packed@1`
 
 The goal is the smallest, fastest encoding that still decodes safely: the
 schema already says every field's type and width, so the bytes don't repeat
@@ -198,7 +198,7 @@ That's 19 bytes. The same value in `json@1` is 73.
 
 ### Evolution
 
-`packed@1` is positional, like `msgpack@1`:
+`comline.packed@1` is positional, like `msgpack@1`:
 
 - **Major:** adding, removing or reordering fields (an optional one included),
   or reordering enum variants or union members.
@@ -206,7 +206,7 @@ That's 19 bytes. The same value in `json@1` is 73.
   so don't send it to one (the same caveat as for every format).
 
 [Schema compatibility](schema-compatibility.md)'s rules table gains a
-`packed@1` column, matching `msgpack@1`'s.
+`comline.packed@1` column, matching `msgpack@1`'s.
 
 ### In the runtimes
 
@@ -276,8 +276,8 @@ beside the schema files.
   - `accept` returns the connection unstarted, so the caller can take its
     `handle()` before running it;
   - `serve` awaits `run()`.
-- **The framing and handshake** follow the package: JSON-RPC connections use
-  `JsonRpcFraming`, and `@handshake = "none"` skips the handshake. If the
+- **The envelope and handshake** follow the package: JSON-RPC connections use
+  `JsonRpcEnvelope`, and `@handshake = "none"` skips the handshake. If the
   connection protocols disagree on either, there is no single connection to
   set up, so these helpers aren't generated and `comline generate` warns why.
 
@@ -301,33 +301,33 @@ TypeScript gets the same shape:
 
 | Package | Before | After |
 |---|---|---|
-| No `@framing`, no `default_framing` | `datagram@1`, one protocol per transport, format chosen per call | `datagram@2` and `packed@1`; regenerate both peers |
-| `default_framing = "datagram@2"` in `comline.toml` | connections | the same, once the setting moves to `wire.framing` |
-| `@framing = "jsonrpc"` | JSON-RPC, as before | as before; the format default doesn't apply to JSON-RPC, which is JSON by definition |
-| Calls `XDispatcher(..).serve(&mut t, MsgPack)` | compiles | the protocol is now on a connection: use `serve(t, Services { .. })`, or keep the old wire with `wire = { framing = "datagram@1", format = "msgpack@1" }` |
+| No `@envelope`, no `default_envelope` | `comline.call@1`, one protocol per transport, format chosen per call | `comline.call@2` and `comline.packed@1`; regenerate both peers |
+| `default_envelope = "comline.call@2"` in `comline.toml` | connections | the same, once the setting moves to `wire.envelope` |
+| `@envelope = "jsonrpc@1"` | JSON-RPC, as before | as before; the format default doesn't apply to JSON-RPC, which is JSON by definition |
+| Calls `XDispatcher(..).serve(&mut t, MsgPack)` | compiles | the protocol is now on a connection: use `serve(t, Services { .. })`, or keep the old wire with `wire = { envelope = "comline.call@1", format = "msgpack@1" }` |
 
 ## What it touches
 
 In the order it would be built:
 
-1. **runtime**: `packed@1` in Rust and TypeScript, with conformance vectors.
+1. **runtime**: `comline.packed@1` in Rust and TypeScript, with conformance vectors.
 2. **core**:
    - the `wire` key and its config IR;
-   - writing the resolved framing into each protocol;
-   - `datagram@2` as the default;
-   - the reverse-call check no longer requiring an explicit framing;
+   - writing the resolved envelope into each protocol;
+   - `comline.call@2` as the default;
+   - the reverse-call check no longer requiring an explicit envelope;
    - config diffs for `wire`.
-3. **generation**: the format in the generation request, `default_framing`
+3. **generation**: the format in the generation request, `default_envelope`
    removed, and the conformance goldens re-blessed (plain protocols become
    connection protocols).
 4. **comline-rust** and **comline-typescript**: `Format`, `Services`, the
    package functions, and TypeScript's packed shapes.
 5. **cli**:
-   - `default_framing` becomes an error;
+   - `default_envelope` becomes an error;
    - the format reaches the generators;
    - `comline new` writes a commented `wire` entry.
-6. **simulator** and **playground**: `datagram@2` frames, the resolved
-   framing read from the IR, and `packed@1` among the formats (the default),
+6. **simulator** and **playground**: `comline.call@2` frames, the resolved
+   envelope read from the IR, and `comline.packed@1` among the formats (the default),
    encoded from the schema's types.
 7. **language server**, **VS Code extension** and the **docs**.
 
@@ -335,9 +335,9 @@ In the order it would be built:
 
 - **JSON-RPC and `wire.format`.** JSON-RPC carries JSON, so a `wire.format`
   other than `json@1` can't apply to a JSON-RPC protocol. Declaring one in a
-  package that has a JSON-RPC protocol (by its own `@framing` or by
-  `wire.framing`) is a build error naming the protocol. Leaving `wire.format`
-  out is fine: the built-in `packed@1` then applies only to the non-JSON-RPC
+  package that has a JSON-RPC protocol (by its own `@envelope` or by
+  `wire.envelope`) is a build error naming the protocol. Leaving `wire.format`
+  out is fine: the built-in `comline.packed@1` then applies only to the non-JSON-RPC
   protocols.
 - **A `u64` that is usually small** stays 8 bytes. Declaring the field
   narrower is enough; there's no `varint` field annotation.

@@ -41,7 +41,7 @@ Each page carries a status and links the issues / PRs that carry it out.
   inspector: the buildable plan for the "simulate machines" demo. *Built (Phase 1).*
 - [Playground simulation — Phase 2](playground-simulation-phase-2.md) — many
   connections, gateway forwarding, fault injection, a virtual clock, record &
-  replay, sandboxed user behaviours, and a framing/codec comparison — on a
+  replay, sandboxed user behaviours, and an envelope/codec comparison — on a
   Rust → WASM engine that runs the real runtime contract directly, no
   in-browser transpile needed. *Built (Phase 2).*
 - [Brand assets](brand-assets.md) — `ComlineProject/brand` as the single source

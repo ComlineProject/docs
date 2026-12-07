@@ -5,7 +5,7 @@ and [core#222](https://github.com/ComlineProject/core/issues/222) · two parts, 
 [the catalog](catalog.md), then [granular `@unverified`](granular-unverified.md)
 
 **The question.** Comline names many things that several programs have to
-agree on: encodings, handshakes, guarantees, facts and their values,
+agree on: formats, envelopes, handshakes, guarantees, facts and their values,
 conformance features, annotations, settings keys, diagnostic codes, and fuzz,
 bench and report targets. Every repository that needs a name writes it out
 as a string and keeps its own list of the sets it belongs to. **Can those names,
@@ -24,9 +24,9 @@ A name is a literal, copied wherever it's needed:
 
 | Name | Kind | Written in |
 |---|---|---|
-| `packed@1`, `comline@2` | encoding, handshake | runtime (~46 files), core (~20), docs (~40), language server |
-| `framing-datagram` | conformance feature | runtime, core, comline-typescript, docs |
-| `struct_fields`, `unknown_variant` | fact | core's `encodings/profile.rs`, runtime's conformance `profile.rs` (an enum and a hand-written `match` to strings), the conformance CUE specs, docs |
+| `comline.packed@1`, `comline.handshake@2` | encoding, handshake | runtime (~46 files), core (~20), docs (~40), language server |
+| `envelope-call1` | conformance feature | runtime, core, comline-typescript, docs |
+| `struct_fields`, `unknown_variant` | fact | core's `wire/profile.rs`, runtime's conformance `profile.rs` (an enum and a hand-written `match` to strings), the conformance CUE specs, docs |
 | `schema_agreement`, `bounded_size` | guarantee | core's `Guarantee` (an enum and a `match`), `config.idp` acceptances, the language server, docs |
 | `packed_canonical` | fuzz target | the fuzz `Cargo.toml`, two lists in `fuzz.yml`, the fuzz README, the seed generator |
 
@@ -38,7 +38,7 @@ that the copies agree.
 
 Some of the structure already exists. The conformance specs' `profile.cue`
 gives each fact its value domain and how it is proven. Core's
-`encodings/profile.rs` lists the same facts again, and resolves aliases
+`wire/profile.rs` lists the same facts again, and resolves aliases
 (`jsonrpc`, `json-rpc`) in `official.rs`.
 
 ## What this proposes
@@ -59,7 +59,7 @@ gives each fact its value domain and how it is proven. Core's
 
 ## Rules that hold whatever the details
 
-- **A published wire name never changes.** `packed@1` and `comline@2` are hashed
+- **A published wire name never changes.** `comline.packed@1` and `comline.handshake@2` are hashed
   into the handshake, so their spelling is protocol. A rename is a new entry,
   with the old one deprecated.
 - **Third parties are first-class.** Anything the catalog can say about an
@@ -77,12 +77,12 @@ In stages, each useful on its own, in the order the encoding-facts work used:
 
 1. **The spec repository** ([catalog → where it lives](catalog.md#where-it-lives)):
    the catalog in CUE, seeded from `profile.cue`, core's `Guarantee` and the
-   official encodings, with the conformance specs and vectors moved in from
+   official wire entries, with the conformance specs and vectors moved in from
    `runtime/conformance`. *Done.*
 2. **Core reads it:** guarantees, facts, value domains, aliases and official
-   encodings come from the catalog. Unknown annotation names, settings keys
+   wire entries come from the catalog. Unknown annotation names, settings keys
    and diagnostic codes are refused (core#171, core#178). *Done for guarantees,
-   facts, aliases and encodings. The refusal waits until the catalog holds
+   facts, aliases and wire entries. The refusal waits until the catalog holds
    annotations, settings keys and diagnostic codes.*
 3. **The runtime and conformance read it:** fact names, conformance
    features, and the fuzz and bench target sets. The CI matrices and the

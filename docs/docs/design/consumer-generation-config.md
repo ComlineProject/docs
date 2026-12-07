@@ -289,7 +289,7 @@ The one-line version ("read it from the CAS ref") is right but hides several
 sub-decisions. Deferred until `mode = "lib"` / `"dylib"` is built, recorded here
 so it is not rediscovered.
 
-**First, the framing question: is the generated crate the *package's* identity or
+**First, the envelope question: is the generated crate the *package's* identity or
 a *consumer build artifact*?**
 
 - *Mirror* — the crate **is** the comline package, transliterated. `name` =

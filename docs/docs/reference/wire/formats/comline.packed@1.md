@@ -1,4 +1,4 @@
-# `packed@1`
+# `comline.packed@1`
 
 The default wire format: a value is its fields back to back, in declaration
 order, like a packed C struct. There's no padding and there are no headers,
@@ -113,7 +113,7 @@ That's 19 bytes. The same value in `json@1` is 73.
 
 ## Evolution
 
-`packed@1` is positional, like `msgpack@1`:
+`comline.packed@1` is positional, like `msgpack@1`:
 
 - **Major:** adding, removing or reordering fields (an optional one included),
   or reordering enum variants or union members.

@@ -82,13 +82,13 @@ Chosen over [the `phase` block](phase-block.md), with these points settled:
 
 1. **Settings keys follow the existing path shape.** A default is
    `protocol.provider = Server`, beside gates like
-   `protocol.annotations.framing.allowed`, with no `defaults.` group.
+   `protocol.annotations.envelope.allowed`, with no `defaults.` group.
    - The settings group names (`annotations`, `validators`, `diagnostics`,
      `mode`) become reserved annotation names. Equally, a future settings
      group can't take an existing annotation's name.
-   - **A default obeys the same gate as the annotation.** If `@framing` is
-     forbidden, a `protocol.framing` default is forbidden too, so a default is
-     never a way around a policy. (The package framing default in `config.idp`
+   - **A default obeys the same gate as the annotation.** If `@envelope` is
+     forbidden, a `protocol.envelope` default is forbidden too, so a default is
+     never a way around a policy. (The package envelope default in `config.idp`
      is a separate key, not gated.)
 2. **The phase enum is marked with `@phases`,** an annotation, not a keyword.
    Phases need no new construct, and an annotation is typed and gated like the
@@ -118,10 +118,10 @@ Chosen over [the `phase` block](phase-block.md), with these points settled:
    by name. Enum variant values and union tags
    ([core#126](https://github.com/ComlineProject/core/issues/126)) should be one
    mechanism.
-6. **Id uniqueness depends on the framing.** With a family field in the header,
+6. **Id uniqueness depends on the envelope.** With a family field in the header,
    (family, id) is unique per phase and direction. Without one (flat tables),
    ids are unique across every family active in that phase and direction. So
-   the framing's [profile](../schema-compatibility.md#encoding-profiles) states
+   the envelope's [profile](../schema-compatibility.md#wire-profiles) states
    whether the header carries a family, and core checks against it.
 
 Annotations on enums and on enum variants (`@phases`, `@initial`) aren't

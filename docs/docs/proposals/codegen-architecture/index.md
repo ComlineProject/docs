@@ -34,7 +34,7 @@ Every generation bug found so far was a **missing-model** bug:
 | `error_type_names` same-file-only in **both** generators, falling back to `UnknownError<n>` | no cross-schema lookup |
 | `ModuleTree` and `NamespaceTree` written twice, each refusing different things | no shared module model |
 | `lib/foo` accepted by the Rust generator, clobbering the crate root — only the exact name `lib` was guarded | no shared module model |
-| Framing selection drifting across three implementations until centralised in `annotations::canonical_value` | duplicated knowledge |
+| Envelope selection drifting across three implementations until centralised in `annotations::canonical_value` | duplicated knowledge |
 | `map_str_type`, manifest dependency logic, and `external_std` filtering each written twice | duplicated knowledge |
 
 Now test each approach against that list. **Templates would have prevented

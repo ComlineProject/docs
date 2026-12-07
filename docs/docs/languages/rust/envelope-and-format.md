@@ -1,4 +1,4 @@
-# Framing & wire format
+# Envelope & format
 
 [Call systems & serialization](../../guides/runtime/call-system.md)
 introduces these as two independent axes — how a call is framed, and how
@@ -7,62 +7,62 @@ its payload is serialized. This page is the concrete Rust API for both.
 Both are the package's choice, declared once in `config.idp`:
 
 ```idp
-wire = { format = "packed@1" framing = "datagram@2" }
+wire = { format = "comline.packed@1" envelope = "comline.call@2" }
 ```
 
 Those two values are the defaults, so a package that writes nothing gets
 them. See [Wire defaults](../../guides/packages/index.md#wire-defaults).
 
-## Framing is a build-time choice
+## Envelope is a build-time choice
 
-Which framing the generated code uses is decided when the code is generated,
-not when it runs. A protocol's own `@framing` wins; otherwise it gets the
-package's `wire.framing`, else `datagram@2` — see
+Which envelope the generated code uses is decided when the code is generated,
+not when it runs. A protocol's own `@envelope` wins; otherwise it gets the
+package's `wire.envelope`, else `comline.call@2` — see
 [Protocols](../../guides/idl/protocol.md#annotations). The result is baked into
-the generated code: there's no framing argument to swap it at the call site.
+the generated code: there's no envelope argument to swap it at the call site.
 
 ```ids
-@framing = "jsonrpc"
+@envelope = "jsonrpc@1"
 protocol Mail {
     function send_message(message: Message) -> string ! RecipientNotFound;
 }
 ```
 
-Four framings exist:
+Four envelopes exist:
 
-- **`Datagram3Framing`** (`datagram@3`, the default): every frame says whether
+- **`Call3Envelope`** (`comline.call@3`, the default): every frame says whether
   it's a request or a reply, and which protocol it's for, so protocols run on
   a [connection](connections.md), where either end can call and one transport
   carries them all. Calls are addressed by
   [wire number](../../reference/versioning.md#number).
-- **`Datagram2Framing`** (`datagram@2`): the same, with calls addressed by
-  position. The default before `datagram@3`.
-- **`DatagramFraming`** (`datagram`, also spelled `datagram@1`): the lockstep
-  framing. A client sends a request and reads the next frame as its reply, one
+- **`Call2Envelope`** (`comline.call@2`): the same, with calls addressed by
+  position. The default before `comline.call@3`.
+- **`Call1Envelope`** (`comline.call@1`): the lockstep
+  envelope. A client sends a request and reads the next frame as its reply, one
   protocol per transport. A protocol on it gets a `<Proto>Client` and a
   `<Proto>Dispatcher` with their own `connect` / `serve`
   ([Client & server](client-and-server.md)).
-- **`JsonRpcFraming`**: a [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
+- **`JsonRpcEnvelope`**: a [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
   wire shape.
 
-They live in `comline_runtime::contract` and `comline_runtime::framing`. If
+They live in `comline_runtime::contract` and `comline_runtime::envelope`. If
 you're wiring up a lockstep `Client` / `Server` by hand instead of through
 generated code, pick one explicitly:
 
 ```rust
 use comline_runtime::client::Client;
 use comline_runtime::format::Json;
-use comline_runtime::framing::JsonRpcFraming;
+use comline_runtime::envelope::JsonRpcEnvelope;
 
-let client = Client::connect_with_framing(transport, Json, JsonRpcFraming, IR_HASH)?;
+let client = Client::connect_with_envelope(transport, Json, JsonRpcEnvelope, IR_HASH)?;
 ```
 
-`Client::connect` / `Server::new` default to `DatagramFraming`;
-`connect_with_framing` / `with_framing` take any `F: Framing`. The runtime
-fills the handshake in from the format's and framing's names; you pass only
+`Client::connect` / `Server::new` default to `Call1Envelope`;
+`connect_with_envelope` / `with_envelope` take any `F: Envelope`. The runtime
+fills the handshake in from the format's and envelope's names; you pass only
 the schema's `IR_HASH`.
 
-## The wire format is the package's `Format`
+## The format is the package's `Format`
 
 The generated code names the package's format once:
 
@@ -89,11 +89,11 @@ Three formats implement `comline_runtime::contract::WireFormat`:
 
 | Format | Type | Needs | |
 |---|---|---|---|
-| `packed@1` (default) | `format::Packed` | nothing: `no_std`, no allocator | fixed-width fields, no tags or names; see [`packed@1`](../../reference/wire/formats/packed@1.md) |
+| `comline.packed@1` (default) | `format::Packed` | nothing: `no_std`, no allocator | fixed-width fields, no tags or names; see [`comline.packed@1`](../../reference/wire/formats/comline.packed@1.md) |
 | `json@1` | `format::Json` | `std` | `serde_json`; readable on the wire |
 | `msgpack@1` | `format::MsgPack` | `std` | `rmp-serde`, structs encoded positionally |
 
-`packed@1` and `msgpack@1` are positional: a struct is its fields in
+`comline.packed@1` and `msgpack@1` are positional: a struct is its fields in
 declaration order, with no names. That's why the append-only field discipline
 schema evolution already requires (see
 [Versioning rules](../../reference/versioning.md)) matters just as much for
@@ -103,14 +103,14 @@ desync two ends on different schema versions.
 ## Both ends must agree
 
 The [handshake](../../guides/runtime/call-system.md#handshake) checks the
-schema fingerprint, the wire format's name, and the framing's name — and
+schema fingerprint, the wire format's name, and the envelope's name — and
 refuses the connection on any mismatch, before a real call is attempted.
 There's no negotiation; both sides are expected to be built from the same
 schema, so they get the same `Format`.
 
 ## Shipped combinations
 
-Every framing works with every format the runtime has, except JSON-RPC, which
+Every envelope works with every format the runtime has, except JSON-RPC, which
 carries JSON only: a package with a JSON-RPC protocol can't declare another
 `wire.format`. What the runtime is proven to speak, feature by feature, is on
 the [Rust reference page](../../reference/languages/rust.md#runtime).

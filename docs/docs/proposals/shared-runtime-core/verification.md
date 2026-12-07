@@ -68,14 +68,14 @@ except where noted.
 - **Properties and fuzz targets**
   ([runtime#37](https://github.com/ComlineProject/runtime/pull/37)): proptest
   properties and four cargo-fuzz targets, `decode_no_panic`,
-  `packed_canonical`, `framing_decode` and `seed_vs_derive`.
+  `packed_canonical`, `envelope_decode` and `seed_vs_derive`.
   - CI runs them on every pull request, 60 seconds per target. A nightly run
     takes 10 minutes per target plus proptest at 100,000 cases, and opens an
     issue on a finding.
   - Findings so far:
     - JSON read some `f64` values one ulp off. Fixed with serde_json's
       `float_roundtrip`, and `found-f64-exact-digits` added to the vectors.
-    - `packed@1` couldn't read back an array of elements that take no bytes.
+    - `comline.packed@1` couldn't read back an array of elements that take no bytes.
       See core#141 below.
 - **Instruction-count gates**
   ([runtime#35](https://github.com/ComlineProject/runtime/pull/35)):
@@ -90,7 +90,7 @@ except where noted.
 - **Core refuses an array of a type with no data**
   ([core#141](https://github.com/ComlineProject/core/pull/141)): `T[]` where
   the element type carries no data is `validation::array-of-dataless-type`.
-  The user chose this over relaxing `packed@1`'s "count no larger than the
+  The user chose this over relaxing `comline.packed@1`'s "count no larger than the
   bytes left" guard. It was cascaded to every tool
   ([cli#103](https://github.com/ComlineProject/cli/pull/103),
   [language-server#86](https://github.com/ComlineProject/language-server/pull/86),
@@ -100,7 +100,7 @@ except where noted.
 - **Connection sequences**
   ([runtime#39](https://github.com/ComlineProject/runtime/pull/39)):
   - a proptest model test of the sans-IO `State`, ordered and unordered, under
-    `datagram@2` and `jsonrpc@1`, 20,000 cases each. Two planted `State` bugs
+    `comline.call@2` and `jsonrpc@1`, 20,000 cases each. Two planted `State` bugs
     were both caught; no bugs were found;
   - a `session` op in `comline-reference` with the events `call`, `receive`,
     `abandon` and `reply`, so another language can drive its own connection
@@ -108,7 +108,7 @@ except where noted.
 - **TypeScript's differential harness**
   ([comline-typescript#76](https://github.com/ComlineProject/comline-typescript/pull/76)):
   fast-check properties against `comline-reference`, covering the formats, the
-  framings, the envelope and the handshake. Pull requests run a short suite;
+  envelopes, the outcome and the handshake. Pull requests run a short suite;
   a nightly run takes 20,000 cases.
   - The corpus was re-vendored to include the new vectors.
   - `known-divergences.json` lists each divergence class with its issue. A
@@ -134,9 +134,9 @@ except where noted.
 - **The ABI's vectors, from Rust, C and Node**
   ([runtime#56](https://github.com/ComlineProject/runtime/pull/56)): one harness per host, on the same cases and
   with the same checks, against the six vector files the ABI can carry
-  (`name-hash`, `handshake`, `envelope`, `framing-datagram`,
-  `framing-datagram2`, `framing-jsonrpc`).
-  - The cases are 65. The nine `datagram@1` cases have no connection form, so
+  (`name-hash`, `handshake-1`, `outcome`, `envelope-call1`,
+  `envelope-call2`, `envelope-jsonrpc`).
+  - The cases are 65. The nine `comline.call@1` cases have no connection form, so
     for them the harness checks that the ABI refuses it.
   - C is built against `comline.h` and runs on the static library, the dynamic
     library, and the static one under ASan and UBSan. Node runs against the
@@ -153,7 +153,7 @@ except where noted.
     statuses, spans inside the frame, exact retry sizes, refusals spend no
     request id, nothing allocates after `comline_connection_new`.
   - `ffi_vs_core` adds the comparison: each call is also made through `State`,
-    the connection framings and `HandshakeFrame` directly, and must give the
+    the connection envelopes and `HandshakeFrame` directly, and must give the
     same status, bytes, request id, `*consumed` and event.
   - `tests/differential.rs` runs the same driver on proptest's sequences, with
     100,000 cases nightly. Both targets share the driver, so a sequence fails the
@@ -167,7 +167,7 @@ except where noted.
   - `runtime/ffi/bench` is a package of its own, so the ABI is built as a host
     links it, without the crate's test hooks. Each call is measured twice:
     through its `extern "C"` function (`ffi/abi/...`) and as the same work on
-    `State` and the framings (`ffi/core/...`). That is 104 benchmarks.
+    `State` and the envelopes (`ffi/core/...`). That is 104 benchmarks.
   - The gate now runs every bench target, listed once as `TARGETS` in
     `bench-report.py`. The limit (1%), the ledger and the rename rules are the
     same for all. Ids are unique across targets: the runtime's keep the shared
@@ -189,7 +189,7 @@ except where noted.
 Open issues the work turned up:
 
 - [runtime#33](https://github.com/ComlineProject/runtime/issues/33): trailing
-  bytes are accepted by `msgpack@1`, the envelope and the handshake, in both
+  bytes are accepted by `msgpack@1`, the outcome and the handshake, in both
   runtimes.
 - [runtime#38](https://github.com/ComlineProject/runtime/issues/38): `json@1`
   writes NaN and infinity as `null`, which the receiver refuses.
@@ -204,7 +204,7 @@ Open issues the work turned up:
 - [runtime#42](https://github.com/ComlineProject/runtime/issues/42):
   `jsonrpc@1` accepts invalid UTF-8 inside members it ignores.
 - [runtime#58](https://github.com/ComlineProject/runtime/issues/58): `jsonrpc@1` decoding allocates after
-  `comline_connection_new`, which the C ABI promises it doesn't. The framing
+  `comline_connection_new`, which the C ABI promises it doesn't. The envelope
   parses with serde_json, which allocates:
   - on any refused frame, because it boxes its errors;
   - when a member name has an escape;
@@ -220,7 +220,7 @@ Open issues the work turned up:
   - `serde_json_allocates` in `tests/common/drive.rs` lets the fuzz targets and
     the differential proptest through on exactly those three cases, on
     `jsonrpc@1` feeds only;
-  - every `datagram@2` feed and every encode must still allocate nothing;
+  - every `comline.call@2` feed and every encode must still allocate nothing;
   - the fuzz README lists it under "Open", and the fix deletes the exemption and
     un-ignores the test.
 - In TypeScript, each listed as a known divergence:
@@ -279,7 +279,7 @@ As of the proposal, before the work in [What's built](#whats-built).
   - `features.json` lists 9 wire features. `vectors/<feature>.json` holds 163
     cases, 37 of them `"expect": "reject"`.
   - `format-packed` has 44 cases (12 rejections), `format-json` 31,
-    `format-msgpack` 31, `framing-datagram2` 12, and the handshake 9.
+    `format-msgpack` 31, `envelope-call2` 12, and the handshake 9.
   - The cases are computed from `comline-runtime` in `src/lib.rs` (1,667 lines).
     `vectors_are_current` fails when the checked-in files differ, and
     `CONFORMANCE_BLESS=1` rewrites them.
@@ -304,7 +304,7 @@ As of the proposal, before the work in [What's built](#whats-built).
   - It vendors the corpus at the commit in `runtime/test/conformance/VECTORS_REV`,
     and `scripts/vendor-conformance.sh --check` runs in CI.
   - It builds a `Layout` from each case's value or type and drives
-    `PackedCodec`, `JsonCodec` and the framings.
+    `PackedCodec`, `JsonCodec` and the envelopes.
   - `runtime/conformance-support.json` claims `format-json` as `partial`, with
     the two #57 cases listed as `failing`, and `format-msgpack` as
     `unsupported`.
@@ -342,7 +342,7 @@ implementation.
 | Option | How | Works before stage 2 | Cost |
 |---|---|---|---|
 | **(a) `comline-reference`, a process** | A binary built from the runtime repository, speaking a line protocol on stdin and stdout | yes | One process round trip per batch. Needs a native binary on the CI runner. |
-| **(b) The reference linked in** | Through the stage 2 C ABI or WASM build | no | In-process and fastest. But once a language's framing *is* the core, fuzzing that framing against the core compares the core with itself. |
+| **(b) The reference linked in** | Through the stage 2 C ABI or WASM build | no | In-process and fastest. But once a language's envelope *is* the core, fuzzing that envelope against the core compares the core with itself. |
 | **(c) A generated corpus** | Rust writes millions of random cases to files; each language replays them | yes | No process at all. No coverage guidance: language X's fuzzer can't steer toward its own unexplored branches, and mutated inputs X invents never reach the reference. |
 
 **Recommended: (a).**
@@ -357,7 +357,7 @@ implementation.
   C ABI is built, [runtime#53](https://github.com/ComlineProject/runtime/pull/53); no language's fuzzer links it
   yet), a language may link the reference in-process for speed. Codecs stay native
   ([stage 3](generated-codecs.md)), so the differential check stays
-  meaningful there. For framing it then checks the binding, not the logic.
+  meaningful there. For envelope it then checks the binding, not the logic.
 - **(c) falls out of (a)** for free: the reference can dump a batch of cases to a
   file. That is useful for a host where spawning a process is awkward, but it
   is not the main path.
@@ -367,13 +367,13 @@ the conformance corpus's own encoding: a request carries a vector case's `op`,
 `input` and `bytes`, so there is nothing new to learn:
 
 ```json
-{"id": 1, "op": "encode", "input": {"format": "packed@1", "value": {...}}}
+{"id": 1, "op": "encode", "input": {"format": "comline.packed@1", "value": {...}}}
 → {"id": 1, "bytes": "0102..."}
-{"id": 2, "op": "decode", "input": {"format": "packed@1", "type": {...}}, "bytes": "0102..."}
+{"id": 2, "op": "decode", "input": {"format": "comline.packed@1", "type": {...}}, "bytes": "0102..."}
 → {"id": 2, "accept": true, "input": {...}}   or   {"id": 2, "accept": false}
 ```
 
-- The ops are the corpus's ops (`name_hash`, `handshake`, `envelope`,
+- The ops are the corpus's ops (`name_hash`, `handshake`, `outcome`,
   `request`, `response`, `encode`, `decode`), plus `check` and `version`.
   `session`, for [connection sequences](#connection-sequences), was added in
   runtime#39.
@@ -390,7 +390,7 @@ reference has to decode by a type description at run time. It does now
 
 - **The building block is there.** `Packed::decode_seed` exists for this
   purpose. The simulator's `src/packed.rs` (~790 lines) already drives the
-  runtime's `packed@1` serializer and deserializer from a run-time `TypeDef`,
+  runtime's `comline.packed@1` serializer and deserializer from a run-time `TypeDef`,
   and `serde_json` and `rmp-serde` take a `DeserializeSeed` the same way.
 - **The risk is that a schema-driven path behaves differently from what
   generated Rust does,** which is `serde` derives. The reference's seed must make
@@ -410,7 +410,7 @@ reference has to decode by a type description at run time. It does now
 |---|---|---|
 | **Value → bytes** | For every format a language claims, encoding a value gives exactly the reference's bytes. JSON compares by the corpus's `"compare": "json"` rule. | random schema, random value of it |
 | **Bytes → accept or refuse** | Both accept or both refuse. If both accept, the values are equal. | valid encodings, then mutated ones |
-| **Framing and handshake** | Request and response frames encode identically and decode identically, including refusals. | random call ids, request ids, protocol numbers, envelopes and payloads; mutated frames |
+| **Envelope and handshake** | Request and response frames encode identically and decode identically, including refusals. | random call ids, request ids, protocol numbers, envelopes and payloads; mutated frames |
 | **Connection sequences** | The same sequence of events gives the same frames and the same events out. | a generated sequence, see below |
 
 **Strictness parity is the point of the second row.** Mutations aim at
@@ -418,7 +418,7 @@ exactly the places a lenient decoder gets wrong:
 
 - overlong varints, and lengths or counts past the end of the input;
 - `bool` and option tags other than `00` and `01`;
-- bad envelope tags and unknown frame kinds;
+- bad outcome tags and unknown frame kinds;
 - trailing bytes after a complete value;
 - integers out of range for the field, such as a JSON `2^40` in a `u32`;
 - unknown enum variants, by index or by name;
@@ -431,8 +431,8 @@ exactly the kind of bug this row finds by itself.
 **Rust's own targets** need no second implementation:
 
 - decoding never panics and never allocates more than the input justifies (the
-  `packed@1` module promises to refuse an oversized length before allocating);
-- for `packed@1`, if bytes decode, re-encoding gives the same bytes. The format
+  `comline.packed@1` module promises to refuse an oversized length before allocating);
+- for `comline.packed@1`, if bytes decode, re-encoding gives the same bytes. The format
   promises one encoding per value;
 - the profile facts hold for random inputs, not only for the named cases.
 
@@ -543,8 +543,8 @@ and values, and is vendored with the vectors.
 
 | Benchmark | Per | Shapes |
 |---|---|---|
-| **Encode, decode** | format (`packed@1`, `json@1`, `msgpack@1`) | small scalar struct; string-heavy struct; nested structs and options; a large array of small structs; enum-heavy |
-| **Framing encode, decode** | framing (`datagram@1`, `datagram@2`, `jsonrpc@1`) | payloads of 16 B, 256 B, 4 KB and 64 KB |
+| **Encode, decode** | format (`comline.packed@1`, `json@1`, `msgpack@1`) | small scalar struct; string-heavy struct; nested structs and options; a large array of small structs; enum-heavy |
+| **Envelope encode, decode** | envelope (`comline.call@1`, `comline.call@2`, `jsonrpc@1`) | payloads of 16 B, 256 B, 4 KB and 64 KB |
 | **Handshake** | | encode, decode, compare |
 | **Connection step** | | issue a call, receive its reply |
 | **Core crossing** (once [stage 2](core-interface.md) exists) | binding | an empty call, then one frame at each payload size above |
@@ -613,7 +613,7 @@ Each language has a budget per benchmark, in two parts:
   The re-baseline path isn't built yet. The Rust gate (runtime#35) fails on
   any slowdown over its limit, whatever the cause.
 - **The ratios are stage 4's evidence.** For each host and each piece
-  (framing, handshake, connection), the native implementation and the core
+  (envelope, handshake, connection), the native implementation and the core
   through its binding are both measured. The core replaces native code only
   where it is at least as fast at every measured size.
 
@@ -653,7 +653,7 @@ support check enforces this the way it already enforces `failing` lists.
   down at all. Vectors stay as the floor and the record of findings, but they
   can't be the whole check at ten languages.
 - **Property tests per language, without a reference.** Rejected. A round-trip
-  property (`decode(encode(x)) == x`) holds for an encoding that is wrong
+  property (`decode(encode(x)) == x`) holds for a wire entry that is wrong
   symmetrically, and a decoder that accepts everything never fails it. So it
   catches neither byte incompatibility nor leniency, which are exactly the two
   bug classes found so far. Property engines are used here, but checked
@@ -673,7 +673,7 @@ support check enforces this the way it already enforces `failing` lists.
 - **How the reference reaches language CI:** built from source at `VECTORS_REV`
   with `cargo install`, or a prebuilt binary attached to the runtime
   repository per commit.
-- **Whether the simulator's schema-driven `packed@1` code moves into the
+- **Whether the simulator's schema-driven `comline.packed@1` code moves into the
   `comline-reference` crate,** with the simulator depending on it, so that schema-driven
   decoding exists once.
 - **Tagged unions in the value model.** The value model now covers every

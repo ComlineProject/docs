@@ -5,7 +5,7 @@ with one refinement, below · See the [section
 overview](index.md) for the question all four answer
 
 **The idea:** a single marker with a reason. Core works out which guarantees
-are affected, from the handshake and encodings in use, and reports them. The
+are affected, from the handshake and wire entries in use, and reports them. The
 schema says *that* something isn't verified; core says *what*.
 
 ## Shape
@@ -39,7 +39,7 @@ comparison reports it growing as a major change.
 ## The case for it
 
 - **It works with today's syntax.** It's a plain string annotation, gated with
-  `annotations.unverified.allowed` like `@framing`. No grammar work.
+  `annotations.unverified.allowed` like `@envelope`. No grammar work.
 - **Nothing to drift.** The affected guarantees are computed, not declared, so
   the schema can't claim a different set from the one actually given up.
 - **One concept to learn,** and one marker per protocol however many guarantees

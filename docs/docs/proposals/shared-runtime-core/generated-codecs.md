@@ -23,7 +23,7 @@ mechanisms do the byte work:
 
 | Where | What does the bytes | Lines on `main` |
 |---|---|---|
-| Rust runtime, `runtime/core/src/format/packed.rs` | a serde `Serializer` and `Deserializer` for `packed@1`, `no_std`, no `alloc` | 1,015 (737 code, 278 tests) |
+| Rust runtime, `runtime/core/src/format/packed.rs` | a serde `Serializer` and `Deserializer` for `comline.packed@1`, `no_std`, no `alloc` | 1,015 (737 code, 278 tests) |
 | Rust runtime, `format/json.rs`, `format/msgpack.rs` | thin wrappers over `serde_json` and `rmp-serde`, both `std`-gated | 56, 89 |
 | TypeScript runtime, `runtime/src/packed.ts` | `PackedCodec`, a generic codec that walks a `Layout` at run time | 534 |
 | TypeScript runtime, `runtime/src/json.ts`, `codec.ts` | an exact JSON parser to a `JsonNode` tree, then a walk driven by a `Shape` | 272, 36 |
@@ -31,7 +31,7 @@ mechanisms do the byte work:
 
 ### Rust
 
-- **`packed@1` is a serde data format.** Its rules are in the module doc:
+- **`comline.packed@1` is a serde data format.** Its rules are in the module doc:
   - fixed-width little-endian numbers, and `bool` as `00` or `01`;
   - strings and bytes as a varint length, then the bytes;
   - sequences as a varint count; tuples and fixed arrays with no count;
@@ -98,8 +98,8 @@ mechanisms do the byte work:
   (383 lines) lowers it into an `impl Validate` per type and the shadow type
   `validate_on_decode` needs. TypeScript hasn't lowered it yet.
 - **`connections.rs` (443 lines) already centralizes part of the glue:**
-  framing resolution (`framing`, protocol `@framing` over the package's
-  `wire.framing` over `datagram@2`), `on_connection`, JSON-RPC method names,
+  envelope resolution (`envelope`, protocol `@envelope` over the package's
+  `wire.envelope` over `comline.call@2`), `on_connection`, JSON-RPC method names,
   protocol numbers and the connection IR hash.
 
 ### The glue each generator still re-derives
@@ -114,9 +114,9 @@ frozen IR:
 | Its own `FnInfo` | yes | yes |
 | `UnknownError{o}` fallback for an ordinal with no error type | in `fn_info` | inline in `protocol()` |
 | Undecodable params: one-way drops, request/response faults | `dispatch_arms` | the `try`/`catch` in the dispatcher |
-| Client outcome: ok, fault, err by ordinal, `Remote{id}` | `Envelope` match | `"ok" in env`, `"fault" in env`, `switch (env.err.id)` |
+| Client outcome: ok, fault, err by ordinal, `Remote{id}` | `Outcome` match | `"ok" in env`, `"fault" in env`, `switch (env.err.id)` |
 | JSON-RPC carries JSON whatever the package format is | `format_of` | `default_codec` |
-| Framing name to runtime type | `framing_for` | `framing_for` |
+| Envelope name to runtime type | `envelope_for` | `envelope_for` |
 
 The copies already differ: Rust's dispatcher runs param checks when
 `validate_on_decode` asks for it, and TypeScript's has no such step.
@@ -133,7 +133,7 @@ type, with every decision a codec needs already made:
 - **fixed widths and endianness:** each scalar's width, little-endian;
 - **varint lengths and enum indexes:** where a varint goes, and which ones are
   counts that must not exceed the bytes left;
-- **option presence:** a presence byte in `packed@1`, `null`-or-missing in
+- **option presence:** a presence byte in `comline.packed@1`, `null`-or-missing in
   JSON, `nil` in MessagePack;
 - **union tags:** the member index;
 - **fixed arrays vs sequences:** `T[N]` has no count, `T[]` has one;
@@ -216,7 +216,7 @@ pub struct Rules {
   The renderer walks it once at generate time, so the tree costs nothing at
   run time. A backend that wants a flat op list, a C backend say, can flatten
   it locally.
-- **`Rules` are the conformance profile's facts.** `profiles/packed@1.json`,
+- **`Rules` are the conformance profile's facts.** `profiles/comline.packed@1.json`,
   `json@1.json` and `msgpack@1.json` already record `struct_fields`,
   `unknown_field`, `missing_optional`, `enum_variants`, `unknown_variant` and
   `integer_width`, each proven by named vectors. A kernel test checks that
@@ -232,7 +232,7 @@ own language: straight-line code specialized to that type, with no reflection,
 no schema walk and no `Layout` object at run time.
 
 For `struct Player { id: u64, name: str, class: Class, pos: f32[3], guild?: u32 }`
-under `packed@1`, the TypeScript backend would render something like:
+under `comline.packed@1`, the TypeScript backend would render something like:
 
 ```ts
 export function encodePlayer(w: Writer, v: Player): void {
@@ -271,7 +271,7 @@ export function decodePlayer(r: Reader): Player {
 ### 3. A small primitive set per language
 
 Each language's runtime keeps only the primitives the rendered code calls.
-For the binary formats (`packed@1`, and the integer and length encodings
+For the binary formats (`comline.packed@1`, and the integer and length encodings
 MessagePack needs) the set is:
 
 | Writer | Reader |
@@ -410,13 +410,13 @@ computes a **`ProtocolPlan`** that backends render:
 pub struct ProtocolPlan {
     pub origin: Origin,
     pub provider: Provider,               // from connections.rs
-    pub framing: FramingValue,            // resolved by connections::framing
+    pub envelope: EnvelopeValue,            // resolved by connections::envelope
     pub on_connection: bool,
     pub number: Option<u16>,              // connections::protocol_number
-    pub handshake: Handshake,             // comline@1 or none, and @unverified
+    pub handshake: Handshake,             // comline.handshake@1 or none, and @unverified
     /// JSON-RPC carries JSON whatever the package's format is.
     pub body_format: BodyFormat,          // Package | Json
-    /// The call table, in schema order: index = datagram call id.
+    /// The call table, in schema order: index = comline.call call id.
     pub calls: Vec<CallPlan>,
     /// Every `!` across the protocol, by ordinal, deduplicated.
     pub errors: Vec<ErrorRef>,
@@ -459,14 +459,14 @@ A backend renders those rules in its own idiom: `Result` and `Fault<E>` in
 Rust, `throw` and error classes in TypeScript, exceptions or result types
 elsewhere. The plan says what happens, and the backend decides only how it's
 spelled. That retires both `FnInfo`s, both `UnknownError{o}` fallbacks, and
-the `format_of` / `default_codec` and `framing_for` pairs, and closes the
+the `format_of` / `default_codec` and `envelope_for` pairs, and closes the
 `validate_params` gap between the two dispatchers.
 
 ## What a new language then costs
 
 | | Today | With stages 2 and 3 |
 |---|---|---|
-| Runtime | about 2,350 lines in TypeScript: codecs, framings, handshake, connection, envelopes | the primitive set (about 150 lines binary, plus a JSON set) and a thin binding to the core ([core interface](core-interface.md)) |
+| Runtime | about 2,350 lines in TypeScript: codecs, envelopes, handshake, connection, outcomes | the primitive set (about 150 lines binary, plus a JSON set) and a thin binding to the core ([core interface](core-interface.md)) |
 | Generator | 1,635 lines in TypeScript, about 2,075 non-test in Rust | type mapping, naming, manifests, plus a renderer for `LayoutPlan` and `ProtocolPlan` |
 | Proof | the vendored vectors | vectors, differential fuzzing and benchmark gates ([verification](verification.md)) |
 
@@ -505,7 +505,7 @@ no fault policy and no error mapping, which are the parts that drifted.
 - **Non-finite floats in JSON.** JSON has no NaN or infinity. What `json@1`
   does with one should be written down and vectored, not left to each host's
   writer.
-- **Third-party encodings.** Can an encoding defined the
+- **Third-party wire entries.** Can a wire entry defined the
   [extensibility](../extensibility.md) way declare its rules for the plan,
   instead of shipping a codec per language? `Rules` would then have to be data,
   not a closed set of enums.
@@ -525,13 +525,13 @@ gates show its replacement is equal and at least as fast.
 1. **The plan in the kernel.** `layout.rs` with `LayoutPlan` and `Rules`, a test
    that `Rules` matches each conformance profile, and the CI-only Rust renderer
    fuzzed against serde.
-2. **`packed@1` first.** It's the default format, it has the strictest rules,
+2. **`comline.packed@1` first.** It's the default format, it has the strictest rules,
    and TypeScript's `PackedCodec` is the clearest generic walker to beat.
    - The TypeScript backend renders encode and decode functions per type.
    - `PackedCodec` and the `Layout` constants stay until the gates pass, then go.
 3. **JSON, then MessagePack.**
    - TypeScript's JSON codec moves to rendered code with an exact tokenizer.
-   - `parseJson` stays for the JSON-RPC framing until stage 4 moves framing to
+   - `parseJson` stays for the JSON-RPC envelope until stage 4 moves envelope to
      the core, and `jsonEqual` stays as the test comparator.
    - TypeScript gains MessagePack.
 4. **The glue.** `protocol.rs` with `ProtocolPlan`; both generators render it,

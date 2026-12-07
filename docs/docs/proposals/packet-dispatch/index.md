@@ -9,8 +9,8 @@ the slim systems that typically come from C, and generates their dispatch. In
 those systems, a header identifies each packet by an id, often within a family
 or group. Both sides know every table ahead of time, and the tables often
 change with the connection's **phase** and **direction**. Such a system has its
-own framing, handshake and dispatch, so it's its own encoding with its own
-identifier, as different from JSON-RPC as JSON-RPC is from datagram.
+own envelope, handshake and dispatch, so it's its own encoding with its own
+identifier, as different from JSON-RPC as JSON-RPC is from comline.call.
 
 ## The shape of packet systems
 
@@ -35,20 +35,20 @@ They vary along independent axes:
    sparse** ids, because those ids *are* the contract.
 3. **A connection serves one protocol,** so there are no families.
 4. **There are no phases.**
-5. **A framing can't read addressing from the schema.** Under
+5. **An envelope can't read addressing from the schema.** Under
    [the extensibility proposal](../extensibility.md#what-a-format-cant-be), a
-   framing that needs more than the generated data model is a language feature,
+   envelope that needs more than the generated data model is a language feature,
    and packet addressing is exactly that.
 
-## The approach: addressing in the schema, bytes in the framing
+## The approach: addressing in the schema, bytes in the envelope
 
 **Addressing** is the family, the id, the direction and the phase. It goes in
 the schema: both ends must agree on it, so it's part of the contract and of the
 [version comparison](../schema-compatibility.md). Generators turn it into
 **dispatch tables**, mapping (phase, direction, family, id) to a decoder and a
-handler, plus the phase transitions. **A framing only lays out the header
+handler, plus the phase transitions. **An envelope only lays out the header
 bytes,** looking ids up in those tables. A legacy system's exact header is then
-a small custom framing, not a fork of Comline.
+a small custom envelope, not a fork of Comline.
 
 ## Decided so far
 
@@ -97,7 +97,7 @@ protocol LoginClientbound {
 
 ### Explicit ids, available everywhere
 
-- Any function may state its id. A packet framing **requires** ids. Datagram
+- Any function may state its id. A packet envelope **requires** ids. Datagram
   uses them when present, which makes reordering functions harmless there too.
 - Ids are written in decimal or hex. Integer literals are decimal-only today,
   so hex needs a small grammar addition, useful for constants as well.
@@ -189,9 +189,9 @@ Also decided (2026-10-20):
   the old phase has protocols travelling back towards the sender. Minecraft's
   handshake has no clientbound packets, so the client's `hello` needs none.
 - **Where the acknowledgement comes from:**
-  - **Under `comline.packet@1`** the framing generates it, as a control frame
+  - **Under `comline.packet@1`** the envelope generates it, as a control frame
     outside the schema's id tables. Nothing is declared.
-  - **Under a legacy framing** the schema names the packet that acknowledges,
+  - **Under a legacy envelope** the schema names the packet that acknowledges,
     with `@acknowledges` on it. Minecraft's "login acknowledged" answers
     "login success":
 
@@ -228,7 +228,7 @@ Also decided (2026-10-20):
   (`@transition = next`), limited by a validator
   ([phase syntax](../phase-syntax/enum-and-annotations.md#as-accepted)).
 - **An out-of-phase packet** is a decode error that ends the connection,
-  reported as a framing fault.
+  reported as an envelope fault.
 
 ### Replies: both one-way and correlated
 
@@ -240,7 +240,7 @@ Packet protocols do both, often within one protocol and chosen per packet:
 - X11: some requests have replies and some don't, and events arrive unprompted.
 
 The return forms these map to (one-way, quiet, acknowledged, value), and which
-framings carry each, are in [Return forms](../return-forms.md).
+envelopes carry each, are in [Return forms](../return-forms.md).
 
 Real protocols match a reply to its request in about five ways:
 
@@ -255,19 +255,19 @@ Real protocols match a reply to its request in about five ways:
 Decided: **both are supported.** How, split by whose protocol it is
 (2026-10-20):
 
-#### Comline's own packet framing
+#### Comline's own packet envelope
 
 Decided for `comline.packet@1`, so `->` and `!` mean the same as under
-datagram and JSON-RPC:
+comline.call and JSON-RPC:
 
 - **A function without `->` is a one-way packet,** always allowed. One-way and
   `->` functions mix freely in one family, as MQTT and Kafka mix them per
   packet: the function's signature decides.
 - **How a reply is matched is a fact in the encoding's
-  [profile](../schema-compatibility.md#encoding-profiles):** `correlation`.
+  [profile](../schema-compatibility.md#wire-profiles):** `correlation`.
   `comline.packet@1` offers `none` or `header_id` (an id of a configurable
   width in the header), set as a
-  [framing parameter](#where-the-framings-parameters-are-written).
+  [envelope parameter](#where-the-envelopes-parameters-are-written).
 - **Under `correlation = none`,** `->` and `!` are build errors.
 - **When correlation is on, the header carries a kind marker,** request or
   reply. A reply travels in the other direction, so without it a reply's id
@@ -276,7 +276,7 @@ datagram and JSON-RPC:
   [below](#request-ids-in-both-directions)).
 - **A reply's header carries a status:** ok, an error's ordinal, or a provider
   fault. That's what Comline's three outcomes need, and the closest match to
-  datagram.
+  comline.call.
 - **Timeouts stay client-side** (`@timeout_ms`). A reply arriving after its
   call timed out is dropped by its id.
 
@@ -316,10 +316,10 @@ id split are needed.
 
 - `jsonrpc@1` already works this way (a message with `method` is a request).
 - `comline.packet@1` gets it from the kind marker above.
-- `datagram@1` implies the kind from the direction today. Allowing `Multiple`
-  under it needs a kind marker in its frame, which is a new framing version.
+- `comline.call@1` implies the kind from the direction today. Allowing `Multiple`
+  under it needs a kind marker in its frame, which is a new envelope version.
 - If Comline ever gets streams, those would need the split, as a fact of the
-  framing's profile, not a per-schema choice.
+  envelope's profile, not a per-schema choice.
 
 ### Sub-packets are tagged unions
 
@@ -333,10 +333,10 @@ explicit tag values
 written is weighed in [Tagged unions](../tagged-unions/index.md)), which serve
 more than packets.
 
-### The mechanism, plus an official framing
+### The mechanism, plus an official envelope
 
 - **For anyone:** addressing in the schema and generated dispatch tables. A
-  custom framing (`com.acme.legacy@1`, mapped per target as in
+  custom envelope (`com.acme.legacy@1`, mapped per target as in
   [the extensibility proposal](../extensibility.md#how-generated-code-reaches-one))
   reads them.
 - **Official:** `comline.packet@1`, a configurable header covering the common
@@ -348,34 +348,36 @@ more than packets.
   - correlation: none, or a header id of a given width, which adds the
     request/reply kind marker and the reply status.
 
-  Its [profile](../schema-compatibility.md#encoding-profiles) states that calls go
+  Its [profile](../schema-compatibility.md#wire-profiles) states that calls go
   by explicit id, so reordering never matters under it. Its bytes are
   specified on [its own page](comline.packet@1.md). Every parameter sets
   facts or limits of that profile: see
   [What each parameter sets](#what-each-parameter-sets).
 
-#### Where the framing's parameters are written
+#### Where the envelope's parameters are written
 
-Decided 2026-11-14: **named framing instances in
-`config.idp`.** These extend the declared framings list
+Decided 2026-11-14: **named envelope instances in
+`config.idp`.** These extend the declared envelopes list
 ([core#117](https://github.com/ComlineProject/core/issues/117)) from plain
 names to named, configured entries:
 
 ```
-framings = {
-    "game" = {
-        encoding = "comline.packet@1"
-        length = "varint"
-        id = "u8"
-        family = "none"
-        endianness = "big"
-        correlation = "none"
+wire = {
+    envelopes = {
+        "game" = {
+            encoding = "comline.packet@1"
+            length = "varint"
+            id = "u8"
+            family = "none"
+            endianness = "big"
+            correlation = "none"
+        }
+        "rpc" = { encoding = "jsonrpc@1" }
     }
-    "rpc" = { encoding = "jsonrpc@1" }
 }
 ```
 
-A schema writes `@framing = "game"`, and the package's framing default can name
+A schema writes `@envelope = "game"`, and the package's envelope default can name
 an instance.
 
 Why there, and not elsewhere:
@@ -384,24 +386,24 @@ Why there, and not elsewhere:
   contract. They're frozen and seen by the version comparison: changing any
   of them is major. That rules out the consumer's `comline.toml`.
 - **Protocols sharing a connection must agree exactly,** so the parameters are
-  stated once and referenced. Writing them in each protocol's `@framing`
+  stated once and referenced. Writing them in each protocol's `@envelope`
   value would repeat them and let copies drift.
 - **One block per encoding would allow only one configuration.** A gateway
   speaking to two legacy systems needs two.
 - **A `settings` default is scoped to a file or preset,** but a connection's
-  framing is a package-wide contract.
+  envelope is a package-wide contract.
 
-How many framings a package has shapes the syntax:
+How many envelopes a package has shapes the syntax:
 
-| Kind of package | Framings |
+| Kind of package | Envelopes |
 |---|---|
-| most | **1**: one framing throughout |
-| some | **2**: say a packet framing plus a JSON-RPC admin API |
+| most | **1**: one envelope throughout |
+| some | **2**: say a packet envelope plus a JSON-RPC admin API |
 | gateways and bridges | 2 or more |
 
-So one framing must be effortless. With one declared it's the package default
-automatically, and no schema writes `@framing`. Encodings without parameters
-keep the plain-list form (`framings = ["datagram@1"]`), so most packages never
+So one envelope must be effortless. With one declared it's the package default
+automatically, and no schema writes `@envelope`. Wire entries without parameters
+keep the plain-list form (`envelopes = ["comline.call@1"]`), so most packages never
 write a block. There are just two forms, the list and the named map, with no
 third shorthand.
 
@@ -410,7 +412,7 @@ Also part of it:
 - **The encoding defines its parameters.** Its profile lists what each one
   accepts and which profile fact it sets: `family = "none"` means ids are
   unique across families, and `correlation = "none"` makes `->` an error.
-  Third-party encodings get configurable parameters the same way.
+  Third-party wire entries get configurable parameters the same way.
 - **The handshake covers them.** Two peers agreeing on `comline.packet@1` but
   differing in id width would misread each other, so `comline@N` hashes the
   parameters along with the name. A legacy handshake can't check them; an
@@ -423,7 +425,7 @@ Decided 2026-10-20 ([core#117](https://github.com/ComlineProject/core/issues/117
   shows at a glance which kind of name it is. An instance can't shadow an
   encoding.
 - **A dependency's instances are used by qualified name,** for example
-  `@framing = "minecraft.game"`, so two packages speaking one legacy system
+  `@envelope = "minecraft.game"`, so two packages speaking one legacy system
   share one definition instead of copies that drift. A change to the
   dependency's instance counts towards this package's bump by reach, as any
   dependency change does.
@@ -463,8 +465,8 @@ just within one, and the build checks that per phase and direction.
 **The error status** (decided 2026-11-14). A correlated reply's status
 carries an error's ordinal, so its width sets `errors_per_schema`. It's part
 of the `correlation` parameter, because it only exists when replies do, and it
-defaults to `u16`, as in the other framings. Like every parameter it's a
-framing setting, not a format: it changes the header, not how values are
+defaults to `u16`, as in the other envelopes. Like every parameter it's a
+envelope setting, not a format: it changes the header, not how values are
 encoded, and it's in the parameter hash, so peers that differ are refused.
 
 **Build errors** name the parameter that set the limit:
@@ -482,14 +484,14 @@ phase and direction
 ```
 
 A fixed-width header and a varint one have the trade-offs set out for
-[`datagram@4`](../dependency-protocols/datagram@4.md#why-fixed-widths). A varint
+[`comline.call@4`](../dependency-protocols/comline.call@4.md#why-fixed-widths). A varint
 length or id is offered because legacy systems use them (Minecraft's lengths
 and ids are varints). A system designed for Comline is better served by fixed
 widths.
 
 #### Packages on a packet connection
 
-A packet framing's ids are fixed in the schema, and a legacy system fixes
+A packet envelope's ids are fixed in the schema, and a legacy system fixes
 them, so nothing is negotiated
 ([Connections](../connections.md#several-protocols-on-one-connection)). The
 ids are unique in a package, and nothing binds numbers per connection
@@ -523,8 +525,8 @@ explicit id, or one uses another instance, gets a
   `in_order` and `sequence` correlation, and errors as declared packets (see
   [Describing legacy protocols](#describing-legacy-protocols)), deferred until
   a real legacy schema needs them.
-- ~~**The framing's parameters**~~: decided, named framing instances in
-  `config.idp` ([Where the framing's parameters are written](#where-the-framings-parameters-are-written)).
+- ~~**The envelope's parameters**~~: decided, named envelope instances in
+  `config.idp` ([Where the envelope's parameters are written](#where-the-envelopes-parameters-are-written)).
 - ~~**The error status width**~~: decided, part of `correlation`, `u16` by
   default ([What each parameter sets](#what-each-parameter-sets)).
 - ~~**A dependency's packet protocols on the package's connection**~~:
@@ -540,7 +542,7 @@ explicit id, or one uses another instance, gets a
 - **The handshake as a declared axis**
   ([runtime#18](https://github.com/ComlineProject/runtime/issues/18)),
   **`@unverified`** ([core#121](https://github.com/ComlineProject/core/issues/121)),
-  and **encodings and their mapping**
+  and **wire entries and their mapping**
   ([core#120](https://github.com/ComlineProject/core/issues/120)).
 - **Typed annotation values**
   ([core#124](https://github.com/ComlineProject/core/issues/124)): lists and

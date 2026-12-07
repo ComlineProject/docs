@@ -47,13 +47,13 @@ flowchart LR
 | Target | Checks |
 | --- | --- |
 | `decode_no_panic` | decoding never panics, stays within the memory caps, and anything it accepts passes `check` |
-| `packed_canonical` | bytes that decode in `packed@1` re-encode to exactly themselves |
-| `framing_decode` | every framing, envelope and handshake decoder: no panic; binary frames re-encode exactly; JSON-RPC decodes the same after a round trip |
+| `packed_canonical` | bytes that decode in `comline.packed@1` re-encode to exactly themselves |
+| `envelope_decode` | every envelope, outcome and handshake decoder: no panic; binary frames re-encode exactly; JSON-RPC decodes the same after a round trip |
 | `seed_vs_derive` | the conformance crate's `TypeSeed` accepts, refuses and reads exactly what a `serde` derive does |
 | `stream_split` | stream framing splits and prefixes exactly by the declared length and limit |
 | `ffi_feed` | the C ABI keeps its own rules: no panic crosses, statuses and spans are valid, no allocation after `comline_connection_new` |
 | `ffi_vs_core` | the C ABI gives the same results as the core called directly |
-| `ffi_comline2` | a `comline@2` connection through the C ABI, under any side and parameters, fed any frames |
+| `ffi_handshake2` | a `comline.handshake@2` connection through the C ABI, under any side and parameters, fed any frames |
 
 Property tests: `conformance/tests/properties.rs` (round trips over random
 types and values) and `ffi/tests/differential.rs` (the C ABI against the

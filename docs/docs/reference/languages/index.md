@@ -72,9 +72,9 @@ commit. A runtime's suite runs every example against it:
 | enums <br><sub>`enums`</sub> | ✅ supported | ✅ supported |
 | optional fields <br><sub>`optional-fields`</sub> | ✅ supported | ✅ supported |
 | arrays <br><sub>`arrays`</sub> | ✅ supported | ✅ supported |
-| fixed-length arrays <br><sub>`fixed-arrays`</sub> | ✅ supported | 🟡 partial: rendered as `T[]`: the length isn't part of the type |
-| fixed arrays over 32 elements, nested <br><sub>`large-fixed-arrays-nested`</sub> | ❌ unsupported: a fixed array over 32 elements renders only as a struct or error field's own, non-optional type (serde's derive stops at 32) | 🟡 partial: rendered as `T[]`: the length isn't part of the type |
-| unions <br><sub>`unions`</sub> | ❌ unsupported: Rust has no anonymous sum type to render one as | ✅ supported |
+| fixed-length arrays <br><sub>`fixed-arrays`</sub> | ✅ supported | 🟡 partial: rendered as `T[]`: the length isn't part of the type ([comline-typescript#184](https://github.com/ComlineProject/comline-typescript/issues/184)) |
+| fixed arrays over 32 elements, nested <br><sub>`large-fixed-arrays-nested`</sub> | ❌ unsupported: a fixed array over 32 elements renders only as a struct or error field's own, non-optional type (serde's derive stops at 32) ([comline-rust#146](https://github.com/ComlineProject/comline-rust/issues/146)) | 🟡 partial: rendered as `T[]`: the length isn't part of the type ([comline-typescript#184](https://github.com/ComlineProject/comline-typescript/issues/184)) |
+| unions <br><sub>`unions`</sub> | ❌ unsupported: Rust has no anonymous sum type to render one as ([comline-rust#51](https://github.com/ComlineProject/comline-rust/issues/51)) | ✅ supported |
 | type aliases <br><sub>`type-aliases`</sub> | ✅ supported | ✅ supported |
 | constants <br><sub>`constants`</sub> | ✅ supported | ✅ supported |
 | protocols <br><sub>`protocols`</sub> | ✅ supported | ✅ supported |
@@ -86,15 +86,15 @@ commit. A runtime's suite runs every example against it:
 | `lib` mode <br><sub>`lib-mode`</sub> | ✅ supported | ✅ supported |
 | `external_std` <br><sub>`external-std`</sub> | ✅ supported | ✅ supported |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | ✅ supported | ⚪ ignored: no checks are generated to run on decode yet ([core#96](https://github.com/ComlineProject/core/issues/96)) |
-| JSON-RPC framing <br><sub>`framing-jsonrpc`</sub> | ✅ supported | ✅ supported |
+| JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | ✅ supported | ✅ supported |
 | no handshake <br><sub>`handshake-none`</sub> | ✅ supported | ✅ supported |
-| `datagram@3` framing <br><sub>`framing-datagram3`</sub> | ✅ supported | ✅ supported |
-| `comline@2` handshake <br><sub>`handshake-comline2`</sub> | ✅ supported | ✅ supported |
+| `comline.call@3` envelope <br><sub>`envelope-call3`</sub> | ✅ supported | ✅ supported |
+| `comline.handshake@2` handshake <br><sub>`handshake-2`</sub> | ✅ supported | ✅ supported |
 | connections <br><sub>`connections`</sub> | ✅ supported | ✅ supported |
 | `async` <br><sub>`async`</sub> | ✅ supported | ⚪ ignored: handlers and senders always return Promises: the output is async either way |
-| the `packed@1` format <br><sub>`format-packed`</sub> | ✅ supported | ✅ supported |
+| the `comline.packed@1` format <br><sub>`format-packed`</sub> | ✅ supported | ✅ supported |
 | the `json@1` format <br><sub>`format-json`</sub> | ✅ supported | ✅ supported |
-| the `msgpack@1` format <br><sub>`format-msgpack`</sub> | ✅ supported | ❌ unsupported: `@comline/runtime` has no MessagePack codec yet |
+| the `msgpack@1` format <br><sub>`format-msgpack`</sub> | ✅ supported | ❌ unsupported: `@comline/runtime` has no MessagePack codec yet ([comline-typescript#182](https://github.com/ComlineProject/comline-typescript/issues/182)) |
 | bounds <br><sub>`bounds`</sub> | ✅ supported | ✅ supported |
 | single characters <br><sub>`chars`</sub> | ✅ supported | ✅ supported |
 
@@ -108,16 +108,16 @@ commit. A runtime's suite runs every example against it:
 | Feature | [rust](rust.md#runtime) | [typescript](typescript.md#runtime) |
 |---|---|---|
 | name hash <br><sub>`name-hash`</sub> | ✅ supported | ✅ supported |
-| handshake <br><sub>`handshake`</sub> | ✅ supported | ✅ supported |
-| envelope <br><sub>`envelope`</sub> | ✅ supported | ✅ supported |
-| datagram framing <br><sub>`framing-datagram`</sub> | ✅ supported | ✅ supported |
-| datagram@2 framing <br><sub>`framing-datagram2`</sub> | ✅ supported | ✅ supported |
-| datagram@3 framing <br><sub>`framing-datagram3`</sub> | ✅ supported | ✅ supported |
-| comline@2 handshake <br><sub>`handshake-comline2`</sub> | ✅ supported | ❌ unsupported: Comline2Handshake runs on the Comline core (ABI 0.2), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet |
+| handshake <br><sub>`handshake-1`</sub> | ✅ supported | ✅ supported |
+| outcome <br><sub>`outcome`</sub> | ✅ supported | ✅ supported |
+| comline.call@1 envelope <br><sub>`envelope-call1`</sub> | ✅ supported | ✅ supported |
+| comline.call@2 envelope <br><sub>`envelope-call2`</sub> | ✅ supported | ✅ supported |
+| comline.call@3 envelope <br><sub>`envelope-call3`</sub> | ✅ supported | ✅ supported |
+| comline.handshake@2 handshake <br><sub>`handshake-2`</sub> | ✅ supported | ❌ unsupported: Handshake2 runs on the Comline core (ABI 0.3), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet (specification#25) |
 | stream framing <br><sub>`stream`</sub> | ✅ supported | ❌ unsupported: no length-prefixed framing or frame limit yet: the transports are message-oriented ([comline-typescript#80](https://github.com/ComlineProject/comline-typescript/issues/80)) |
-| JSON-RPC framing <br><sub>`framing-jsonrpc`</sub> | ✅ supported | ✅ supported |
+| JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | ✅ supported | ✅ supported |
 | JSON wire format <br><sub>`format-json`</sub> | ✅ supported | 🟡 partial: decoding doesn't check enum variants or integer ranges ([comline-typescript#57](https://github.com/ComlineProject/comline-typescript/issues/57)) |
-| MessagePack wire format <br><sub>`format-msgpack`</sub> | ✅ supported | ❌ unsupported: JSON and packed@1 ship |
+| MessagePack wire format <br><sub>`format-msgpack`</sub> | ✅ supported | ❌ unsupported: JSON and comline.packed@1 ship ([comline-typescript#182](https://github.com/ComlineProject/comline-typescript/issues/182)) |
 | packed wire format <br><sub>`format-packed`</sub> | ✅ supported | ✅ supported |
 | packed sizes <br><sub>`sizes-packed`</sub> | ✅ supported | ❌ unsupported: no exact encoded size yet: the encoders don't report how many bytes a value takes ([comline-typescript#162](https://github.com/ComlineProject/comline-typescript/issues/162)) |
 | MessagePack sizes <br><sub>`sizes-msgpack`</sub> | ✅ supported | ❌ unsupported: no exact encoded size yet, and msgpack@1 itself doesn't ship ([comline-typescript#162](https://github.com/ComlineProject/comline-typescript/issues/162)) |

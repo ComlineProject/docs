@@ -1,10 +1,10 @@
-# `datagram@4`
+# `comline.call@4`
 
 Status: **accepted** (2026-11-14) with [Proposal A](multi-package-connection.md),
 the fixed-width layout to be confirmed by benchmark · See
 the [section overview](index.md)
 
-`datagram@4` is a binary framing for a connection that carries protocols from
+`comline.call@4` is a binary envelope for a connection that carries protocols from
 **one or more packages**, with calls in both directions. A request names its
 protocol by a **connection number** that the handshake binds, and its
 function by the function's **wire number**. Both numbers are stable, so
@@ -15,7 +15,7 @@ and at a fixed offset.
 ## Requirements
 
 - **A handshake that binds connection numbers** (`binds = protocols`):
-  [`comline@3`](multi-package-connection.md#the-handshake-comline3). With no
+  [`comline.handshake@3`](multi-package-connection.md#the-handshake-comlinehandshake3). With no
   handshake, or one that binds nothing, there are no connection numbers, and
   the build refuses the pairing.
 - **Wire numbers** for every function: core's numbering, from the package's
@@ -35,7 +35,7 @@ Every number is little-endian, at a fixed width:
 
 | Number | Width | Meaning |
 | --- | --- | --- |
-| connection number | `u16` | the protocol's number on this connection, as the handshake binds it. Under `comline@3`, it's the protocol's position in the initiator's Hello. Packages are listed by ascending id and protocols by ascending wire number, so the first protocol listed is 0 |
+| connection number | `u16` | the protocol's number on this connection, as the handshake binds it. Under `comline.handshake@3`, it's the protocol's position in the initiator's Hello. Packages are listed by ascending id and protocols by ascending wire number, so the first protocol listed is 0 |
 | function number | `u16` | the function's wire number in its protocol, from its package's history: unique in the protocol, and never reused once retired |
 | request id | `u32` | chosen by the caller, sequentially (see [Request ids](#request-ids)) |
 | error ordinal | `u16` | the error's position in the error space of the schema that declares the protocol |
@@ -139,7 +139,7 @@ What the frame's widths allow. Stated in the [profile](#profile) as
 | errors per schema | 65536 | the `u16` error ordinal |
 | requests awaiting a reply, per direction | 4294967296 | the `u32` request id |
 
-The largest frame isn't the framing's limit. It's the transport's.
+The largest frame isn't the envelope's limit. It's the transport's.
 
 ## Examples
 
@@ -180,8 +180,8 @@ Function 65535 of connection number 300 is `00 2c01 ffff …`.
 
 ```json
 {
-  "name": "datagram@4",
-  "kind": "framing",
+  "name": "comline.call@4",
+  "kind": "envelope",
   "facts": {
     "calls": "by_id",
     "protocols": "by_binding",
@@ -200,7 +200,7 @@ Function 65535 of connection number 300 is `00 2c01 ffff …`.
 
 (The profile in the corpus gives each fact and limit with `value` and
 `proven_by`.) The facts and limits are [described here](capabilities.md#proposed-facts).
-The profile is fixed: a change to any of them would be `datagram@5`.
+The profile is fixed: a change to any of them would be `comline.call@5`.
 
 ## Pros and cons
 
@@ -242,7 +242,7 @@ The profile is fixed: a change to any of them would be `datagram@5`.
   Every common target reads unaligned integers, but a strict-alignment target
   has to copy them out first.
 - **`u16` ceilings.** 65536 protocols per connection and functions per
-  protocol. Core's wire numbers have the same ceiling, so the framing adds no
+  protocol. Core's wire numbers have the same ceiling, so the envelope adds no
   new one.
 - **The reply's protocol is redundant** for matching. It costs 2 bytes per
   reply, kept for attribution and checking.
@@ -275,7 +275,7 @@ rejected:
 
 The choice should still be confirmed by measurement. The runtime's
 [benchmark gates](../shared-runtime-core/verification.md) can time encoding,
-decoding and dispatch for this layout beside `datagram@3`, at small and large
+decoding and dispatch for this layout beside `comline.call@3`, at small and large
 numbers.
 
 ## What it can't do
@@ -284,25 +284,25 @@ numbers.
   once the handshake has bound them. Generated code names a protocol by its
   package id and wire number, and looks up the connection number after
   connecting.
-- **Run without a binding handshake.** It requires `comline@3`, so it can't
+- **Run without a binding handshake.** It requires `comline.handshake@3`, so it can't
   be paired with `none`.
 - **Report which request it couldn't read.** A malformed frame ends the
   connection.
 - **Exceed its [limits](#limits).**
 - **Stream, cancel or fragment.** One request has one reply at most, and one
   frame has one message. Each must fit the transport's frame limit.
-- **Order calls.** The framing says nothing about order. The connection
+- **Order calls.** The envelope says nothing about order. The connection
   decides it (by default, one call at a time per connection).
 
 ## Proven by
 
-`framing-datagram4` vectors in the runtime's corpus, byte-exact:
+`envelope-call4` vectors in the runtime's corpus, byte-exact:
 
 - a request, a one-way request and each reply outcome;
 - numbers at 0, 255, 256 and 65535, and request ids at 0 and 4294967295;
 - two packages whose protocols are both #0, called on one connection under
   their connection numbers (`protocols = by_binding`, with
-  `handshake-comline3`);
+  `handshake-3`);
 - rejections: unknown kind, a frame shorter than its header for each kind, a
   reply with an unknown outcome tag, and a reply naming the wrong protocol;
 - a request to an unbound connection number, answered with a fault; a one-way
