@@ -201,6 +201,12 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   author and its consumer, with profiles stating each transport's largest
   message and whether it loses, reorders or duplicates; a "transport fit"
   guarantee checked only where declared. *draft.*
+- [Envelopes](envelopes.md): renaming the framing layer to **envelope**, since
+  "framing" means stream delimiting everywhere else, and the `datagram@N`
+  family to `comline.call@N`, since it isn't tied to UDP. The handshakes become
+  `comline.handshake@N` and the format `comline.packed@N`, so Comline's own
+  encodings share the `comline.` prefix, and a reply's envelope becomes its outcome. A full rename, with no
+  deprecation. ***accepted*** 2026-12-07, not implemented.
 - [Named connections](named-connections/index.md): letting one package declare
   several named sets of protocols, each generating its own `Services`, `serve`
   and `connect`, against keeping one connection per package and one package per
