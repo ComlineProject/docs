@@ -1,14 +1,16 @@
 # Connections
 
-To be able to have multiple protocols running on a socket, know that both ends are talking the same
-protocols and that the protocol signatures are correct (through handshake), Comline generates some
+To be able to have multiple protocols running on a socket, to know that both ends are talking the same
+protocols and that the protocol signatures are correct (through an handshake), Comline generates some
 code that you can use.
 
 Every protocol runs on a
 [connection](../../guides/idl/protocol.md#calls-in-both-directions) unless it
 picks the lockstep `datagram` framing, in which case it gets a
-[client and server](client-and-server.md) instead. This page is the default
-case in [What you use](index.md#what-you-use), and uses this schema:
+[client and server](client-and-server.md) instead.
+
+For this page, lets presume the following snippet from here on
+as context:
 
 ```ids title="snippet.ids"
 protocol Chat {
@@ -472,6 +474,48 @@ feature adds TCP (`async_connection::tokio::Tcp`) and a timer.
 
 Protocols that aren't on a connection keep their blocking `Client` and
 `Server` either way.
+
+### Sharing one connection across the app
+
+To call the peer from anywhere in the application, keep the handle, not the
+connection. `run()` takes the connection by value, and until it is spawned
+nothing is sent. The handle is cheap to clone and usable from any task, so it
+needs no `Mutex` or `Arc`:
+
+```rust
+use comline_runtime::connection::AsyncHandle;
+use tokio::sync::OnceCell;
+
+static CHAT: OnceCell<AsyncHandle<Format, Framing>> = OnceCell::const_new();
+
+pub async fn chat() -> Result<&'static AsyncHandle<Format, Framing>, RuntimeError> {
+    CHAT.get_or_try_init(|| async {
+        let transport = Tcp::connect(&config().chat_address).await?;
+        let conn = connect(transport, ClientServices { events: EventsImpl::default() }).await?;
+        let handle = conn.handle();
+        tokio::spawn(conn.run());
+        Ok(handle)
+    }).await
+}
+```
+
+A sender only borrows the handle, so make one at each call:
+
+```rust
+let sent = ChatAsyncSender::new(chat().await?).send(3).await?;
+```
+
+Failing to set up the connection, whether over the config or DNS, is the
+application's error, not the runtime's. Give it its own error type with
+`From<RuntimeError>`, rather than reusing a `RuntimeError` variant to mean it.
+A call returns `CallError<E>`, which already carries the runtime's errors
+([Error handling](client-and-server.md#error-handling-two-layers)).
+
+**When it drops.** Once `run()` ends (the peer closed, or the network failed),
+every call on the handle returns `RuntimeError::Transport`, and the
+`OnceCell` above keeps handing out that dead handle. To reconnect, keep the
+handle somewhere it can be replaced, such as a `RwLock<Option<…>>`, and dial
+again when a call fails with `Transport`, once for all the callers that saw it.
 
 ## Without generated code
 
