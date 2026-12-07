@@ -131,17 +131,17 @@ For each target, and for each package version it asks for, the CLI builds one
 | **The target** | The language and version the package declared (or that you raised it to). |
 | **The mode** | `code` (source files to drop into your project) or `lib` (a complete, buildable package with its manifest). |
 | **The package** | Its name and version, for the manifest a `lib` build writes. |
-| **Encodings** | For each format, framing and handshake the package uses, the type that implements it in this language. |
+| **Wire** | For each format, envelope and handshake the package uses, the type that implements it in this language. |
 | **Options** | `external_std`, `async`, `validate_on_decode`: the choices from your `comline.toml`. |
-| **Facts** | Wire numbers and other facts from the package's build history, only for protocols that need them (`datagram@3`, `comline@2`). |
+| **Facts** | Wire numbers and other facts from the package's build history, only for protocols that need them (`comline.call@3`, `comline.handshake@2`). |
 
 Two of these deserve a closer look.
 
-**Encodings** are filled from, in order: your mapping in `comline.toml`, then
-the type suggested by the package that declared the encoding. An encoding the
-package uses that ends up with neither is an error *here*, naming the encoding
+**Wire** mappings are filled from, in order: your mapping in `comline.toml`, then
+the type suggested by the package that declared the entry. A wire entry the
+package uses that ends up with neither is an error *here*, naming the entry
 and the language. There's no fallback. See
-[Encodings](../../developer/extending/encodings.md).
+[Wire](../../developer/extending/wire.md).
 
 **Package versions.** With `package_versions = "latest"` (the default), the
 request is built from your working tree. With `"all"` or a list, the CLI reads
@@ -209,7 +209,7 @@ the tree it prints is exactly what would have been written.
 | A schema error with a source snippet | step 1, compiling | your `.ids` / `config.idp` |
 | "… which config.idp does not declare", or a `lang_version` below the declared one | step 2, targets | `comline.toml` |
 | "no generator for `go`", "older than the … generator handles" | step 3, picking a generator | `config.idp`'s declared version, or which CLI build you have |
-| "encoding `…` has no rust mapping" | step 4, the request | `encodings` in `comline.toml`, or the package declaring it |
+| "wire entry `…` has no rust mapping" | step 4, the request | `wire` in `comline.toml`, or the package declaring it |
 | "the … generator doesn't support …", naming its uses | step 5, or the generator itself | `comline targets --features` |
 | An error prefixed with the generator's name | step 6, the generator | the generator's own repository |
 | A bad path or output too large | step 7, checking | the generator: it returned something invalid |

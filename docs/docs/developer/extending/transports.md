@@ -1,7 +1,7 @@
 # Transports
 
 A **transport** moves frames between two ends: TCP, a WebSocket, a pipe, a
-queue. It doesn't change the bytes a format or framing produce, so it needs no
+queue. It doesn't change the bytes a format or envelope produce, so it needs no
 name, profile or declaration. It is code you pass in at the call site, and the
 handshake never sees which one it is.
 

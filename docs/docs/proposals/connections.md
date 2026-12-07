@@ -18,7 +18,7 @@ directions, per-connection state, and several protocols on one connection.
   request, dispatches it and answers, and never starts a send.
 - **TypeScript works the same way.** `Client.call` awaits the next `recv`, so
   two concurrent calls on one TS client can take each other's replies.
-- **A datagram frame doesn't say whether it's a request or a reply.** A request
+- **A comline.call@1 frame doesn't say whether it's a request or a reply.** A request
   starts with a `u16` call id and a reply with a `u64` request id, so an
   unprompted frame from the server would be misread as a reply.
 - **Nothing generates server-to-client protocols.** `@provider = Client`
@@ -51,7 +51,7 @@ Decided with the user (2026-10-20):
      [target contract](../design/core-target-contract.md) requires.
    - **Client and server become roles** at connect time: who dialled, and who
      answers the handshake offer
-     ([`comline@2`](extensibility.md#comline2-and-its-parameters)).
+     ([`comline.handshake@2`](extensibility.md#comlinehandshake2-and-its-parameters)).
 3. **Calls can nest.** While handling a call, a provider may call its peer and
    wait for the answer, as a language server asks the editor for
    `workspace/configuration` mid-request. So **a side waiting for a reply
@@ -68,8 +68,8 @@ Decided with the user (2026-10-20):
 5. **What the wire needs:** a request/reply kind marker, as decided for
    [request ids in both directions](packet-dispatch/index.md#request-ids-in-both-directions).
    - `jsonrpc@1` works unchanged: a message with `method` is a request.
-   - Datagram needs a new version, `datagram@2`, with the marker. Reverse calls
-     under `datagram@1` are a build error.
+   - Datagram needs a new version, `comline.call@2`, with the marker. Reverse calls
+     under `comline.call@1` are a build error.
    - `comline.packet@1` is covered: one-way packets need no marker, and
      correlated ones carry it.
 6. **Transports that can't carry it are refused up front.** A
@@ -101,7 +101,7 @@ state has a home. It splits by how much Comline has to know:
 ## Several protocols on one connection
 
 Today a `Server` serves one `Dispatch`. A request names only its function, by
-position (datagram) or bare name (JSON-RPC), and the handshake covers one
+position (comline.call) or bare name (JSON-RPC), and the handshake covers one
 schema. Error ids are positions across a whole schema, so two schemas sharing a
 connection could give two different errors the same number.
 [Packet dispatch](packet-dispatch/index.md) already assumes several protocols per
@@ -120,15 +120,15 @@ How other systems name a call's target:
 
 Decided with the user (2026-10-20):
 
-1. **How a frame names its protocol depends on the framing:**
-   - **Comline's own framings: a number the connection hands out.** The
-     client's [offer](extensibility.md#comline2-and-its-parameters) lists the
+1. **How a frame names its protocol depends on the envelope:**
+   - **Comline's own envelopes: a number the connection hands out.** The
+     client's [offer](extensibility.md#comlinehandshake2-and-its-parameters) lists the
      protocols it wants by stable identity: the package id plus the protocol's
      id or name. The server's answer gives each accepted protocol a
      connection-local number, and frames carry that number, one byte in most
      cases. Protocols from different packages, a dependency's health check
      say, then share a connection with no registry of ids across packages.
-   - **Packet framings: the fixed family id** from the schema (`@id` on the
+   - **Packet envelopes: the fixed family id** from the schema (`@id` on the
      protocol). The legacy protocol fixes it, and there's no negotiation.
    - **JSON-RPC: a qualified method name** (see 4), because readable names
      are the point of JSON-RPC.
@@ -140,11 +140,11 @@ Decided with the user (2026-10-20):
 3. **Errors are scoped by their protocol.** A reply identifies its protocol
    (from 1) and the error's position within that protocol, instead of a
    position across the whole schema.
-4. **The existing framings:**
-   - **`datagram@2`** gains the protocol number. It's a new version anyway,
+4. **The existing envelopes:**
+   - **`comline.call@2`** gains the protocol number. It's a new version anyway,
      for the [request/reply kind marker](#calls-in-both-directions), so both
      changes ship together.
-   - **JSON-RPC** gains a framing parameter, `method_names = "bare" |
+   - **JSON-RPC** gains an envelope parameter, `method_names = "bare" |
      "qualified"`. Bare names stay valid for a single protocol; several
      protocols need qualified ones (`"chat.Chat/send"`). It stays `jsonrpc@1`.
 5. **The runtime:** the `Connection` holds a table of dispatchers keyed by
@@ -163,12 +163,12 @@ Built 2026-10-20, as the
 
 - **Core** ([core#136](https://github.com/ComlineProject/core/pull/136)):
   `@provider` and `@consumer` take `Server`, `Client` or `Multiple`. A
-  `Client` or `Multiple` protocol under `datagram@1` is a build error, and so
-  is an `@consumer` that disagrees with `@provider`. `@framing` accepts
-  `datagram@2`.
+  `Client` or `Multiple` protocol under `comline.call@1` is a build error, and so
+  is an `@consumer` that disagrees with `@provider`. `@envelope` accepts
+  `comline.call@2`.
 - **Runtime** ([runtime#23](https://github.com/ComlineProject/runtime/pull/23),
   [comline-typescript#64](https://github.com/ComlineProject/comline-typescript/pull/64)):
-  `datagram@2` with its conformance vectors, the I/O-free core, `Connection`,
+  `comline.call@2` with its conformance vectors, the I/O-free core, `Connection`,
   `Peer`, and `Extensions`. Rust's `Connection` is blocking; TypeScript's
   runs a read loop.
 - **Generators** ([generation#75](https://github.com/ComlineProject/generation/pull/75),
@@ -187,8 +187,8 @@ Built 2026-10-20, as the
 - **JSON-RPC on a connection** ([core#138](https://github.com/ComlineProject/core/pull/138),
   [runtime#25](https://github.com/ComlineProject/runtime/pull/25),
   [generation#81](https://github.com/ComlineProject/generation/pull/81)):
-  `method_names` is written in `@framing`'s dictionary form,
-  `@framing = { name = "jsonrpc", method_names = qualified }`, where the plain
+  `method_names` is written in `@envelope`'s dictionary form,
+  `@envelope = { name = "jsonrpc@1", method_names = qualified }`, where the plain
   name is shorthand for `{ name = ... }`. A qualified method is
   `namespace.Protocol/function`, and the receiver looks a method up among the
   protocols it provides. Once any JSON-RPC protocol in a package runs on a
@@ -197,15 +197,15 @@ Built 2026-10-20, as the
   notification, with no `id`. Both generators claim `connections` as
   supported.
 
-It differs from the decisions above where they need `comline@2`, which
+It differs from the decisions above where they need `comline.handshake@2`, which
 isn't written yet:
 
 - **Protocol numbers are fixed, not negotiated:** a protocol's position among
   the package's protocols, in schema order. The handshake's IR hash covers
   every schema, so both ends agree on them.
-- **`datagram@2` was opt-in** at first. It has since become the default
-  ([Package wire defaults](package-wire-defaults.md)), and `datagram@1`
-  (`datagram`) is the opt-out.
+- **`comline.call@2` was opt-in** at first. It has since become the default
+  ([Package wire defaults](package-wire-defaults.md)), and `comline.call@1`
+  (`comline.call@1`) is the opt-out.
 - **Error ids are still positions across a schema,** not scoped by protocol.
 
 Not built yet:
@@ -223,14 +223,14 @@ Not built yet:
 ## What it touches
 
 - **Runtime** (Rust and TypeScript): the sans-IO core, `Connection`, its
-  blocking and async wrappers, extensions and interceptor hooks, `datagram@2`
+  blocking and async wrappers, extensions and interceptor hooks, `comline.call@2`
   (kind marker and protocol number) and its conformance vectors, the `duplex`
-  requirement in the handshake, protocol numbers handed out by `comline@2`,
+  requirement in the handshake, protocol numbers handed out by `comline.handshake@2`,
   the dispatcher table, JSON-RPC's `method_names`.
 - **Generators:** provider registration on a connection, per-connection
   senders, the connection handle in handlers, `@provider = Client`, error ids
   scoped by protocol.
 - **Core:** `@provider` as a known annotation (from
   [packet dispatch](packet-dispatch/index.md)), the build error for reverse calls
-  under `datagram@1`, and the optional declared set of protocols.
+  under `comline.call@1`, and the optional declared set of protocols.
 - **Docs:** the runtime guide.

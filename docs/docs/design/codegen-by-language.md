@@ -59,7 +59,7 @@ From this schema:
     `schema_ir_hash`, so a TS peer and a Rust peer agree), `<Proto><Fn>Params`
     interfaces, a provider interface of `Promise`-returning methods, a
     `<PROTO>_CALLS` table, a `<Proto>Dispatcher`, a `<Proto>Client` (+ static
-    `connect`), and a `serve<Proto>` helper — framing from `@framing` / the
+    `connect`), and a `serve<Proto>` helper — envelope from `@envelope` / the
     package default. `lib` mode (comline-typescript#9) wraps the per-schema
     output in an npm package — `package.json` (declaring `@comline/runtime`),
     `tsconfig.json`, and a `src/index.ts` barrel.

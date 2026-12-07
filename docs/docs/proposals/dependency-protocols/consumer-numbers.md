@@ -75,6 +75,6 @@ every dependency protocol a second identity without anyone asking for one, and
 it ties the protocol's compatibility to the consumer's releases.
 
 Its one advantage over [A](multi-package-connection.md) is no wire change.
-That lasts only until `comline@3` ships. So it isn't recommended as the
+That lasts only until `comline.handshake@3` ships. So it isn't recommended as the
 mechanism. An explicit "serve this as ours" re-export, one entry at a time,
 could be proposed later for packages that want exactly that.

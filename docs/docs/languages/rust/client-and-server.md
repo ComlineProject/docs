@@ -1,6 +1,6 @@
-# Lockstep `datagram`: client & server
+# Lockstep `comline.call@1`: client & server
 
-A protocol on the lockstep `datagram` framing (`@framing = "datagram"`) gets a
+A protocol on the lockstep `comline.call@1` envelope (`@envelope = "comline.call@1"`) gets a
 client and a server: the client sends a request and reads the next frame as its
 reply, one protocol per transport. This page is only that case. Every other
 protocol runs on a [connection](connections.md), the default, with its own
@@ -9,7 +9,7 @@ which. This page assumes a schema like [Protocols](../../guides/idl/protocol.md)
 `Mail` example has been generated to Rust:
 
 ```ids
-@framing = "datagram"
+@envelope = "comline.call@1"
 protocol Mail {
     @timeout_ms = 1000
     function send_message(message: Message) -> string ! RecipientNotFound;
@@ -141,7 +141,7 @@ let body = client.send_message("hello".to_string())?;
 `connect` encodes with the package's `Format`; `connect_with_format` takes
 another. It builds a `Handshake` from `IR_HASH` and the wire format's name,
 sends it, reads the peer's, and fails with `RuntimeError::Handshake` if the
-schema, wire format, or framing don't match on both ends — before a single
+schema, wire format, or envelope don't match on both ends — before a single
 real call goes out.
 
 **The constraint to know about**: a call borrows the client mutably for as
@@ -188,7 +188,7 @@ for stream in listener.incoming() {
 ```
 
 `MailDispatcher(MyMail).serve(&mut transport)` is the generated
-convenience method: it runs the protocol's handshake (`comline@1`
+convenience method: it runs the protocol's handshake (`comline.handshake@1`
 unless the schema says `none`) with the generated `IR_HASH`, then serves
 calls until the transport closes, encoding with `Format`
 (`serve_with_format` takes another). One
@@ -211,7 +211,7 @@ pub enum Fault<E> {          // provider side
 
 pub enum CallError<E> {      // client side
     App(E),                  // the provider raised a schema error
-    Runtime(RuntimeError),   // transport, framing, decode, timeout, fault, …
+    Runtime(RuntimeError),   // transport, envelope, decode, timeout, fault, …
 }
 ```
 

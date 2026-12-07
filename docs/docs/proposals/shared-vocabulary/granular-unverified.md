@@ -29,7 +29,7 @@ Those stay. This proposal doesn't reopen *whether* core computes the set.
 ## What it doesn't cover
 
 1. **One reason for everything.** A protocol that gives up
-   `encoding_conformance` (a framing without vectors) and `bounded_size` (an
+   `wire_conformance` (an envelope without vectors) and `bounded_size` (an
    unbounded `bytes` argument) explains both in one string. Generated docs and
    hover text can't say which reason belongs to which guarantee, and for a
    third-party encoding they can't name the cause at all (generation#93).
@@ -65,8 +65,8 @@ Everything below serves one rule, which has to hold with no exceptions:
 guarantees. Both can be written at any scope a given-up guarantee allows:
 
 ```ids
-@framing = "com.acme.f@1"
-@unverified(encoding_conformance = "com.acme.f@1 ships no vectors yet")
+@envelope = "com.acme.f@1"
+@unverified(wire_conformance = "com.acme.f@1 ships no vectors yet")
 protocol Billing {
     function charge(order: Order) -> Receipt;
 
@@ -94,9 +94,9 @@ case for it.
 
 | Guarantee | Comes from | Scopes |
 |---|---|---|
-| `schema_agreement`, `encoding_agreement` | the handshake | package, protocol |
-| `version_honesty` | `comline@2` policies | package, protocol |
-| `encoding_conformance` | the format and framing | package, protocol |
+| `schema_agreement`, `wire_agreement` | the handshake | package, protocol |
+| `version_honesty` | `comline.handshake@2` policies | package, protocol |
+| `wire_conformance` | the format and envelope | package, protocol |
 | `bounded_size` | types | protocol, function, argument, field, type |
 
 A marker at a scope its guarantee doesn't allow is an error.
@@ -178,18 +178,18 @@ this is **IR format 4**.
 ### Package-default causes: acknowledged next to the cause
 
 A package setting can give a guarantee up for every protocol that inherits
-it, for example `handshake = "none"` in `config.idp`. Its acknowledgement sits
+it, for example `wire = { handshake = "none" }` in `config.idp`. Its acknowledgement sits
 beside that setting:
 
 ```text
-handshake = "none"
+wire = { handshake = "none" }
 unverified = { schema_agreement = "the gateway pins schemas by contract",
-               encoding_agreement = "the gateway pins schemas by contract" }
+               wire_agreement = "the gateway pins schemas by contract" }
 ```
 
 - It covers **only the causes that come from that setting**, and only for the
   protocols that inherit it. A protocol with its own handshake isn't
-  covered, and neither is any other cause (an unbounded type, a framing
+  covered, and neither is any other cause (an unbounded type, an envelope
   without vectors).
 - Each covered protocol's frozen record says it was acknowledged at package
   scope, with the reason.
@@ -257,14 +257,14 @@ into the pinned form; entries for other protocols are left as written.
 
 **Decided (2026-11-30): a chain with no hops is pinned as one quoted cause
 token.** Some chains have no hops: a guarantee given up by a handshake, a
-package or protocol setting, an encoding without vectors, or a value written
+package or protocol setting, a wire entry without vectors, or a value written
 directly in an argument. Such a chain is one quoted token in core's spelling,
 in place of the hops:
 
 ```text
 Orders = {
-    schema_agreement     = [["handshake = none"]]
-    encoding_conformance = [["format com.acme.f@1"], ["framing com.acme.fr@1 in uploads"]]
+    schema_agreement     = [["wire.handshake = none"]]
+    wire_conformance = [["format com.acme.f@1"], ["envelope com.acme.fr@1 in uploads"]]
     bounded_size         = [
         [shop::orders::Order.blob, uploads::api::Upload.data, blobs::api::Blob],
         ["Orders.send(note)"]
@@ -272,9 +272,9 @@ Orders = {
 }
 ```
 
-- A package setting is `"handshake = none"`, and a protocol's own is
-  `"@handshake = none"`. An encoding is `"format <name>"` or
-  `"framing <name>"`; one declared in a dependency adds `in <package>`, named as
+- A package setting is `"wire.handshake = none"`, and a protocol's own is
+  `"@handshake = none"`. A wire entry is `"format <name>"` or
+  `"envelope <name>"`; one declared in a dependency adds `in <package>`, named as
   the package being built names it.
 - **For a value written directly in an argument, the token is the entry**, as
   core prints it: `"Orders.send(note)"`, `"Orders.send return"`. The cause is

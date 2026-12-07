@@ -47,7 +47,7 @@ Three problems led here:
 
   | Format | `char[]`, `char[max N]`, `char[N]` |
   |---|---|
-  | `packed@1`, `msgpack@1` | UTF-8 bytes after a byte-length prefix, as `string` is today |
+  | `comline.packed@1`, `msgpack@1` | UTF-8 bytes after a byte-length prefix, as `string` is today |
   | `json@1` | a JSON string |
 
   So `char[max 64]` sends the same bytes as `string` does today. Adding a bound
@@ -55,14 +55,14 @@ Three problems led here:
 - **The measure is characters.** It agrees with `value.length` in validators,
   which already counts Unicode scalar values (core#109).
 - **Decoders check it** as [How bounds work](model.md#on-the-wire) describes:
-  - in `packed@1` and `msgpack@1`, a byte-length prefix above 4 × N is refused
+  - in `comline.packed@1` and `msgpack@1`, a byte-length prefix above 4 × N is refused
     before allocating, then characters are counted exactly during the strict
     UTF-8 check decoders already run;
   - in `json@1`, characters are counted after unescaping.
 - **`char[N]` is N characters, not N bytes.** Its encoded size still varies,
   1 to 4 bytes per character, so it isn't a fixed-size type the way `u8[N]` is.
 - **Binary data is `u8[max N]`,** measured in bytes. A **byte budget** for a
-  whole message (a datagram's size, say) belongs to the framing's frame or
+  whole message (a datagram's size, say) belongs to the envelope's frame or
   packet limit. Hover shows a string's worst case in bytes, 4 × N plus its
   length prefix, so the cost is visible.
 - **Generated types:** see [Generated code](#generated-code).
@@ -128,12 +128,12 @@ a character is. So each format picks its cheapest form:
 
 | Format | One `char` | Size | Instead of |
 |---|---|---|---|
-| `packed@1` | the raw UTF-8 bytes, no prefix, checked by the strict UTF-8 check | 1–4 bytes | a one-character string, 2–5 bytes |
+| `comline.packed@1` | the raw UTF-8 bytes, no prefix, checked by the strict UTF-8 check | 1–4 bytes | a one-character string, 2–5 bytes |
 | `msgpack@1` | a one-character string, so other msgpack tools see text | 2–5 bytes | the code point as an integer, 1–5 bytes: 1 byte smaller for ASCII, but a number to every other tool |
 | `json@1` | a one-character string, `"a"` | 3–14 bytes | the code point as a number, `97` |
 
 The per-format choices are proposed; each format's specification records its
-own. A fixed 4 bytes in `packed@1` would keep a struct of fixed-size fields
+own. A fixed 4 bytes in `comline.packed@1` would keep a struct of fixed-size fields
 fixed-size, at 3 extra bytes per ASCII character; it isn't proposed.
 
 Adding `char` adds a type to formats that already exist. No existing bytes

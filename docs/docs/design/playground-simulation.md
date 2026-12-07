@@ -17,13 +17,13 @@ full-width simulate view — palette, canvas + SVG wire, inspector with per-func
 behaviour pickers, the IR-driven call form — driven through a real DOM
 (`linkedom`) in CI. **1e** is done
 ([playground#19](https://github.com/ComlineProject/playground/pull/19)): the
-expandable frame inspector (decoded envelope, hex, framing, Δ latency) and the
+expandable frame inspector (decoded outcome, hex, envelope, Δ latency) and the
 handshake-refusal path — edit a schema, resync one end, watch the connection be
 refused. **Phase 1 is complete.** Buildable because `@comline/runtime` already
 ships the pieces the wire needs: `duplex()` for a
 connected in-memory `Transport` pair, `Client.connect` / `Server.serve`
 that run the real handshake and refuse on an `IR_HASH` mismatch, `Reply` with
-`ok` / `err` / `none` outcomes, and both framings. Nothing here needs a
+`ok` / `err` / `none` outcomes, and both envelopes. Nothing here needs a
 `comline-core` change beyond one read-only WASM function. Two shape decisions are settled: the simulation is a
 **full-width view** (the canvas, inspector and frame log do not fit the existing
 right pane), and `@comline/runtime` is **vendored** into the app (it is an
@@ -49,7 +49,7 @@ In scope:
   raw-JSON escape hatch;
 - a fixed set of **canned server behaviours** — no user code yet;
 - a **frame inspector**: every handshake / `Call` / `Reply` / `CallError` frame,
-  decoded body, raw bytes, framing, direction, simulated latency.
+  decoded body, raw bytes, envelope, direction, simulated latency.
 
 Not in scope — see [Deferred](#deferred-to-phase-2): more than one connection,
 fan-out, node-to-node forwarding; user-written behaviour code and its sandbox;
@@ -64,7 +64,7 @@ shareable sessions; running the actual generated module (route A).
 | **Node** | a box on the canvas hosting one instance. Phase 1: node ≡ instance. |
 | **Connection** | a wire between a client instance and a server instance of the same protocol — a `duplex()` pair. |
 | **Behaviour** | what a server instance does for one function when dispatched; a canned function returning an outcome (`ok` / `err` / `none`). |
-| **Frame** | one `Uint8Array` across the wire — a handshake frame, or a request / response frame from the framing. |
+| **Frame** | one `Uint8Array` across the wire — a handshake frame, or a request / response frame from the envelope. |
 | **Tap** | a transport wrapper that records every frame and emits it to the inspector. |
 | **Session** | the whole sim state — instances, the connection, behaviours, the frame log. One object, rebuilt when the schemas change. |
 
@@ -137,7 +137,7 @@ struct SchemaShape {
 
 struct ProtocolShape {
     name:      String,
-    framing:   String,                 // "datagram" | "jsonrpc"
+    envelope:   String,                 // "comline.call@1" | "jsonrpc@1"
     functions: Vec<FnShape>,
 }
 
@@ -163,11 +163,11 @@ Mapping rules:
 - **index** — a function's position in its `Protocol.functions`; what
   `resolveKind` matches on the wire (the generated `CHAT_CALLS` array is the same
   order).
-- **framing** — from a `Property { name: "framing" }` in the protocol's
-  `parameters` (core has written the package's `wire.framing` there); else
-  `"datagram@2"`. `"jsonrpc"` → `JsonRpcFraming` (`name "jsonrpc@1"`),
-  `"datagram"` → `DatagramFraming` (`name "datagram@1"`), `"datagram@2"` →
-  `Datagram2Framing`, whose frames carry the protocol's number.
+- **envelope** — from a `Property { name: "envelope" }` in the protocol's
+  `parameters` (core has written the package's `wire.envelope` there); else
+  `"comline.call@2"`. `"jsonrpc@1"` → `JsonRpcEnvelope` (`name "jsonrpc@1"`),
+  `"comline.call@1"` → `Call1Envelope` (`name "comline.call@1"`), `"comline.call@2"` →
+  `Call2Envelope`, whose frames carry the protocol's number.
 - **oneway** — `_return.is_none()`. Distinct from `Some(Unit)`, which still sends
   an empty `ok` reply.
 - **throws** — each `u16` ordinal joined to the matching `FrozenUnit::Error` by
@@ -200,7 +200,7 @@ Mapping rules:
 `@comline/runtime` already ships everything: `duplex()` for a connected
 in-memory `Transport` pair, `Client.connect` / `Server.serve` which
 run the real handshake and refuse on an `IR_HASH` mismatch, `Reply` with `ok` /
-`err` / `none` outcomes, and the two framings.
+`err` / `none` outcomes, and the two envelopes.
 
 **`TappedTransport`** wraps one `duplex()` end. `send` / `recv` pass through;
 each frame is timestamped, tagged with a direction and the endpoint pair, and
@@ -242,11 +242,11 @@ class GenericDispatch implements Dispatch {
 }
 ```
 
-Framing and codec come from the `ProtocolShape`: `new JsonCodec()`, and
-`JsonRpcFraming` or `DatagramFraming` per `proto.framing`. (The Rust engine
-that replaced this sketch defaults to `packed@1`; see
+Envelope and codec come from the `ProtocolShape`: `new JsonCodec()`, and
+`JsonRpcEnvelope` or `Call1Envelope` per `proto.envelope`. (The Rust engine
+that replaced this sketch defaults to `comline.packed@1`; see
 [Phase 2](playground-simulation-phase-2.md).) The `Handshake` is
-built with the schema's `ir_hash`, the codec name and the framing name — exactly
+built with the schema's `ir_hash`, the codec name and the envelope name — exactly
 as `serveChat` does.
 
 !!! note "Drift guard"
@@ -287,7 +287,7 @@ keyed by protocol name survive; a vanished protocol drops its instance).
 │               │                                 │ instance  chat-1   │
 │ Chat          │     ┌───────┐        ┌───────┐   │ protocol  Chat     │
 │  ▪ server     │     │chat-1 │━━━━━━━━│chat-2 │   │ role      server   │
-│  ▪ client     │     └───────┘  conn  └───────┘   │ framing   datagram │
+│  ▪ client     │     └───────┘  conn  └───────┘   │ envelope  call@1   │
 │               │                                 │ ir_hash   0x6b34…  │
 │ (drag onto    │                                 │ ── functions ──    │
 │  the canvas)  │                                 │ send   [Reply    ▾]│
@@ -297,7 +297,7 @@ keyed by protocol name survive; a vanished protocol drops its instance).
 │ ▸ 001  chat-1 → chat-2  Handshake       31 B    │ as        chat-2   │
 │ ▸ 002  chat-2 → chat-1  Handshake       31 B    │ fn        send   ▾ │
 │ ▾ 003  chat-2 → chat-1  Call  send  #0  +8 ms   │ text      [______] │
-│     datagram · 41 B · { "text": "hi" }          │ [ send ]           │
+│     call@1 · 41 B · { "text": "hi" }            │ [ send ]           │
 │ ▾ 004  chat-1 → chat-2  Reply send  ok          │                   │
 │     { "body": "HI", "seq": 1 }                  │                   │
 └─────────────────────────────────────────────────┴────────────────────┘
@@ -310,7 +310,7 @@ protocol, opposite role* → the connection; Phase 1 keeps **one** (a second
 replaces it). Selecting a node fills the inspector; selecting the client node
 also shows the call form.
 
-**Inspector** — instance facts (protocol, role, resolved framing, `ir_hash`);
+**Inspector** — instance facts (protocol, role, resolved envelope, `ir_hash`);
 per-function behaviour pickers (server only), expanding to that behaviour's
 config built from the return type / `throws[]`; the call form (client only) — a
 function picker, then an arg form from `FnShape.args`, `send` runs the call and
@@ -325,7 +325,7 @@ of the full params object — the always-available escape hatch.
 **Frame log** (`framelog.ts`) — one row per frame in delivery order: `seq`,
 `from → to`, kind, function, call id `#n`, error ordinal for `CallError`,
 simulated latency, byte length. Expandable: decoded body (pretty JSON), a
-raw-bytes hex toggle, the framing that produced it. Handshake frames are their
+raw-bytes hex toggle, the envelope that produced it. Handshake frames are their
 own kind; a mismatch row is styled danger and reads
 `connection refused · handshake`. "Clear" resets the log; the connection stays
 up.
@@ -371,7 +371,7 @@ acceptance check green.
 | **1b** | Runtime & wire — vendor `@comline/runtime`; `TappedTransport`, `GenericClient`, `GenericDispatch`; headless | `node --test`: a `send` call and a `Rejected` error round-trip over `duplex()`; the drift-guard test shows identical frames to `chat.ts`; every frame reaches the tap |
 | **1c** | Engine & behaviours — `Session`, add / remove / connect, the six behaviours, the serve loop, send routing | from a script: server(Reply) + client, call → constant; flip to Raise error → mapped `SimRemoteError`; flip to Drop → call stays pending |
 | **1d** | Canvas & inspector — the simulate view, header switch, drag-to-place, the one connection, per-function behaviour pickers, the arg form + raw-JSON fallback | everything in 1c done entirely through the UI with the sample schemas |
-| **1e** | Frame inspector — the frame log (expandable envelopes, hex, framing label, latency, handshake frames); the refusal path | the "two services talk" tutorial beat demonstrable end to end, including a handshake refusal after a schema edit |
+| **1e** | Frame inspector — the frame log (expandable outcomes, hex, envelope label, latency, handshake frames); the refusal path | the "two services talk" tutorial beat demonstrable end to end, including a handshake refusal after a schema edit |
 
 ## Open questions
 
@@ -408,6 +408,6 @@ milestones 2a–2i.
 - Datagram vs. JSON-RPC shown side by side for the same call.
 - Route A — transpile the generated TypeScript in the browser and run the real
   module as an instance's implementation.
-- A length-prefixed stream transport. (MessagePack and `packed@1` codecs have since shipped.)
+- A length-prefixed stream transport. (MessagePack and `comline.packed@1` codecs have since shipped.)
 - Extracting `sim/` as a component the tutorial embeds with a fixed topology per
   lesson.

@@ -11,7 +11,7 @@
 
 **The question.** An extension can leave one of Comline's guarantees between
 peers unestablished, and the author then vouches for what replaces it. The
-guarantees are schema agreement, encoding agreement, encoding conformance and
+guarantees are schema agreement, wire agreement, wire conformance and
 version honesty; see [Extending the call system](../extensibility.md#giving-up-a-guarantee).
 That takes an explicit marker in the schema, playing the role `unsafe` plays in
 Rust. **What should the marker say, and how?**
@@ -42,7 +42,7 @@ so they can be read side by side. Tracked in
 The options mix two independent decisions:
 
 1. **Does the marker name the guarantee?** A and B do; C and D don't, and leave
-   core to infer it from the handshake and encodings in use.
+   core to infer it from the handshake and wire entries in use.
 2. **Which word?** *waives*, *assumes*, *unverified* or *unchecked*.
 
 The first decision decides more than the second:

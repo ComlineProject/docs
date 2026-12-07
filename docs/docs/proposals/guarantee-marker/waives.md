@@ -36,7 +36,7 @@ waives = { version_honesty = "a field rename the gateway ignores" }
 ```
 
 Diagnostics follow suit: *"`Billing` waives schema agreement: the 2009 gateway
-has no schema"*, and *"`Billing`'s handshake doesn't establish encoding agreement
+has no schema"*, and *"`Billing`'s handshake doesn't establish wire agreement
 either; waive it too, or use a handshake that does"*.
 
 ## The case for it
@@ -51,7 +51,7 @@ either; waive it too, or use a handshake that does"*.
   - a waiver missing for a guarantee that isn't established is an error;
   - a waiver for one that is established is a warning.
   - The declaration can't silently drift from reality.
-- **Every case reads the same.** Handshakes, unproven encodings and
+- **Every case reads the same.** Handshakes, unproven wire entries and
   version-rule overrides all say "waives *guarantee*: *reason*", in the schema
   and in `config.idp` alike.
 - **Prior art for the consumer side:** Kotlin's `@RequiresOptIn` / `@OptIn`. A

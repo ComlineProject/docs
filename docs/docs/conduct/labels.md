@@ -49,7 +49,7 @@ What kind of issue it is.
 
 What part of Comline the issue touches. An issue can have several.
 
-- `wire`: formats, framings, handshakes.
+- `wire`: formats, envelopes, handshakes.
 - `compiler`: parser, IR, CAS.
 - `config`: packages, `config.idp`, settings.
 - `codegen`: code generation.
@@ -58,7 +58,7 @@ What part of Comline the issue touches. An issue can have several.
 - `playground`: playground and simulator.
 - `stdlib`: standard library.
 - `versioning`: versions and compatibility.
-- `extensibility`: third-party encodings and generators.
+- `extensibility`: third-party wire entries and generators.
 - `testing`: tests, fuzzing, conformance.
 - `diagnostics`: errors and diagnostics.
 - `performance`: speed and size.

@@ -153,7 +153,7 @@ varies. A bound could mean two different things:
 | Integers `u8`…`u64`, `s8`…`s64` | value | range | `month: u8(1..12)` is concise; a generator could pick a narrower type, and a packed format could encode fewer bits | it's what validators do; two ways to say one thing; no allocation to protect |
 | `f32`, `f64` | value | range | as integers | NaN and infinity sit outside every range; inclusive ends on floats are awkward |
 | `bool`, enums | nothing | | | nothing to bound |
-| Structs, unions, `()` | nothing obvious | | an encoded-size limit for datagrams | belongs to the framing, not the type |
+| Structs, unions, `()` | nothing obvious | | an encoded-size limit for datagrams | belongs to the envelope, not the type |
 | `optional T` | `T`'s bound, when present | | | |
 | An alias | its target's bound | | carries the bound where the alias is used | may a use tighten it again? |
 
@@ -213,7 +213,7 @@ and lone surrogates are refused, and `StringBounds` counts characters.
 
 | Format | What's sent | Bytes per character |
 |---|---|---|
-| `packed@1`, `msgpack@1` | the UTF-8 byte length, then the text | 1–4 |
+| `comline.packed@1`, `msgpack@1` | the UTF-8 byte length, then the text | 1–4 |
 | `json@1` | escaped text, no length | 1–12 (`😀` is 12 bytes for one emoji) |
 
 **In each language, a string's own "length" is:**
@@ -232,7 +232,7 @@ bound is defined on the **value**, and each format derives its own early check:
 |---|---|---|
 | Same meaning in every format and language | yes | no: exact only for UTF-8 formats and UTF-8 languages |
 | Agrees with `StringBounds` | yes | no: two units for one idea |
-| Refuse before allocating, `packed@1` / `msgpack@1` | yes: a length prefix over 4 × N | yes: a prefix over N |
+| Refuse before allocating, `comline.packed@1` / `msgpack@1` | yes: a length prefix over 4 × N | yes: a prefix over N |
 | Exact check while decoding | free, during the strict UTF-8 check decoders already run | free |
 | `json@1` | after unescaping; the frame limit caps allocation | the same |
 | Cheap for a sender in a UTF-16 language | yes: counted from UTF-16 | needs an encoding pass |
@@ -242,7 +242,7 @@ UTF-16 units and grapheme clusters are not candidates: they depend on the
 language or on the Unicode version.
 
 If an exact byte budget is ever needed (a datagram's size, say), it belongs to
-the format or framing as a frame or packet limit, not to the string's type.
+the format or envelope as a frame or packet limit, not to the string's type.
 
 A `char` type (one Unicode scalar value) is a separate question. It can't stand
 in for bounded strings: `char[..64]` would travel as an array of 64 values,

@@ -19,7 +19,7 @@ Where things stand:
   prefix) ship.
 - **TypeScript** ships only an in-memory pair.
 - **Configuration never names a transport.** `config.idp` states the format
-  and framing (`wire = { format, framing }`); the transport is chosen in host
+  and envelope (`wire = { format, envelope }`); the transport is chosen in host
   code, so no check can know its limits.
 - **Nothing fails silently today.** An oversized frame is refused at run time,
   and a lost reply ends in a timeout. The failures are loud, but late.
@@ -51,7 +51,7 @@ A transport says nothing until someone declares it.
 ### Transport profiles
 
 Each transport is a profile with stated facts, like the existing format and
-framing profiles:
+envelope profiles:
 
 | Profile | Boundaries | Delivery | Order | Duplicates | Largest message |
 |---|---|---|---|---|---|
@@ -66,18 +66,18 @@ Later ones (QUIC, browser `postMessage`, serial, Bluetooth LE at as little as
 (`com.acme.serial@1`) is unverified by Comline and goes through
 `@unverified`, as third-party formats do.
 
-### What framings need
+### What envelopes need
 
-Each framing states what it needs from a transport, and core checks the
-framing's needs against the transport's facts. Proposed, to be confirmed in
-each framing's specification:
+Each envelope states what it needs from a transport, and core checks the
+envelope's needs against the transport's facts. Proposed, to be confirmed in
+each envelope's specification:
 
-| Framing | Needs |
+| Envelope | Needs |
 |---|---|
-| `datagram@1` (lockstep) | reliable delivery; one call at a time, so order follows |
-| `datagram@2` | reliable delivery; **ordered delivery for a host that waits in order:** such a host treats "a reply that skips the innermost waiting call" as a framing error, so a reordering transport breaks it. An async host, matching replies by id, doesn't need order |
+| `comline.call@1` (lockstep) | reliable delivery; one call at a time, so order follows |
+| `comline.call@2` | reliable delivery; **ordered delivery for a host that waits in order:** such a host treats "a reply that skips the innermost waiting call" as an envelope error, so a reordering transport breaks it. An async host, matching replies by id, doesn't need order |
 | `jsonrpc@1` | message boundaries, or a length prefix; reliable delivery |
-| Packet framings ([packet dispatch](packet-dispatch/index.md)) | stated per framing; a packet framing may provide its own reliability |
+| Packet envelopes ([packet dispatch](packet-dispatch/index.md)) | stated per envelope; a packet envelope may provide its own reliability |
 
 ### Who declares, and why both
 
@@ -93,7 +93,7 @@ Illustrative only; the keys aren't settled:
 
 ```ids
 // config.idp: what the protocol is designed for
-wire = { format = "packed@1", framing = "datagram@2", transport = "udp@1" }
+wire = { format = "comline.packed@1", envelope = "comline.call@2", transport = "udp@1" }
 ```
 
 ```toml
@@ -110,7 +110,7 @@ a reply, the reverse.
 
 - **Now:** each side checks its own limit, since limits aren't exchanged.
 - **Later:** a handshake version exchanges them, so both sides are checked when
-  connecting. A `comline@2` handshake is already under discussion
+  connecting. A `comline.handshake@2` handshake is already under discussion
   ([runtime#67](https://github.com/ComlineProject/runtime/issues/67)).
 
 ### A budget, not discovery
@@ -132,9 +132,9 @@ In scope, through the facts above:
 - **Loss** means timeouts, and a call happens at most once. Retrying risks
   running a call twice. What loss does to each return form (one-way, quiet,
   acknowledged) is in [Return forms](return-forms.md#what-each-transport-changes).
-- **Duplicates** are filtered by request id, by the framing or the core.
-- **Over an unreliable transport,** reliability comes from the framing
-  (acknowledgements, as a packet framing might provide) or from the transport
+- **Duplicates** are filtered by request id, by the envelope or the core.
+- **Over an unreliable transport,** reliability comes from the envelope
+  (acknowledgements, as a packet envelope might provide) or from the transport
   (as QUIC does). Core checks that one of them provides it, or that it's given
   up.
 
@@ -165,10 +165,10 @@ doesn't fit and by how much.
 - **The keys:** where exactly in `config.idp` and `comline.toml`, and whether
   per protocol or per package.
 - **Profile names and versions:** which profiles are official, and their facts.
-- **Each framing's needs:** confirmed in each framing's specification.
+- **Each envelope's needs:** confirmed in each envelope's specification.
 - **Reliability over unreliable transports:** whether Comline provides a
-  framing with acknowledgements, or requires a reliable transport.
-- **Retries:** whether calls can be marked safe to repeat, so a framing may
+  envelope with acknowledgements, or requires a reliable transport.
+- **Retries:** whether calls can be marked safe to repeat, so an envelope may
   retry them.
 - **Streams** ([an open design](https://github.com/ComlineProject/docs/issues/98)):
   how a stream relates to a transport's largest message.

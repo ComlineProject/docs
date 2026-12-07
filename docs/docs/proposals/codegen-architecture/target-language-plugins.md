@@ -101,7 +101,7 @@ across languages.
   and the right plugin version installed. For a tool whose selling point is a
   single binary, that is a real regression in the common case.
 - **A wire contract is a much harder thing to change than a Rust trait.**
-  `GenRequest` has gained fields three times recently — `default_framing`,
+  `GenRequest` has gained fields three times recently — `default_envelope`,
   `lang_version`, `external_std` — each a one-line change with a compiler to
   catch every consumer. As a cross-language wire format, each of those is a
   compatibility negotiation.

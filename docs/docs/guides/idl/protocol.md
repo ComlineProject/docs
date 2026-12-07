@@ -75,7 +75,7 @@ sequenceDiagram
 | Cost | one frame | two |
 
 Use one-way for events and telemetry, and `-> ()` when the caller needs to
-know the call completed. Which forms each framing and transport supports, and
+know the call completed. Which forms each envelope and transport supports, and
 the build checks planned for them, are in the
 [Return forms](../../proposals/return-forms.md) proposal.
 
@@ -84,31 +84,31 @@ the build checks planned for them, are in the
 A `@key=value` annotation on the `protocol` itself configures the whole service.
 
 ```ids linenums="1"
-@framing = "jsonrpc"
+@envelope = "jsonrpc@1"
 protocol Mail {
     function send_message(message: Message) -> char[max 64] ! RecipientNotFound;
 }
 ```
 
-- **`@framing`** picks the wire framing the generated code uses (what a
-  framing is: [Call systems](../runtime/call-system.md#the-layers)). Without
-  it, the protocol takes the package's `wire.framing` from `config.idp`
-  ([Wire defaults](../packages/index.md#wire-defaults)), else `"datagram@3"`,
+- **`@envelope`** picks the wire envelope the generated code uses (what a
+  envelope is: [Call systems](../runtime/call-system.md#the-layers)). Without
+  it, the protocol takes the package's `wire.envelope` from `config.idp`
+  ([Wire defaults](../packages/index.md#wire-defaults)), else `"comline.call@3"`,
   which puts it on a [connection](#calls-in-both-directions) and addresses its
-  calls by [wire number](../../reference/versioning.md#number). `"datagram@2"`
+  calls by [wire number](../../reference/versioning.md#number). `"comline.call@2"`
   is the same connection, its calls addressed by position.
-  `"jsonrpc"` (`json-rpc`, `jsonrpc-2.0`) emits a
+  `"jsonrpc@1"` (`json-rpc`, `jsonrpc-2.0`) emits a
   [JSON-RPC 2.0](https://www.jsonrpc.org/specification) stack, and
-  `"datagram"` (`datagram@1`) the lockstep framing, with a client and a server
+  `"comline.call@1"` the lockstep envelope, with a client and a server
   and one protocol per transport. Both ends must agree — the
   [handshake](../runtime/call-system.md) refuses a mismatch.
 
-  Writing `@framing` is off by default: a package allows it with the setting
-  `annotations.framing.allowed = true`, or sets every protocol's framing at
-  once with `wire.framing`.
+  Writing `@envelope` is off by default: a package allows it with the setting
+  `annotations.envelope.allowed = true`, or sets every protocol's envelope at
+  once with `wire.envelope`.
 
   The name is shorthand for a dictionary, which can say more about the
-  framing: `@framing = { name = "jsonrpc", method_names = qualified }`.
+  envelope: `@envelope = { name = "jsonrpc@1", method_names = qualified }`.
   `method_names` is JSON-RPC's only setting: `bare` (the default) or
   `qualified`; see [JSON-RPC on a connection](#json-rpc-on-a-connection).
 - **`@provider`** says which side implements the protocol: `Server` (the
@@ -117,13 +117,13 @@ protocol Mail {
 - **`@consumer`** is the other side, which follows from `@provider`. You don't
   need to write it, but if you do, it has to agree.
 - **`@handshake`** picks what runs on a connection before the first call:
-  `"comline@2"` (the default) checks they're compatible, and takes
-  [parameters](../../reference/wire/handshakes/comline@2.md#parameters), as in
-  `{ name = "comline@2", scope = package }`; `"comline@1"` checks that both
-  ends share the schema, format and framing; `"none"` sends and checks nothing.
-  Without it, the protocol takes the package's `handshake` from `config.idp`,
-  else `comline@2`, or `comline@1` in a package whose protocols aren't all on
-  `datagram@3` ([Handshakes](../../reference/wire/handshakes/index.md)).
+  `"comline.handshake@2"` (the default) checks they're compatible, and takes
+  [parameters](../../reference/wire/handshakes/comline.handshake@2.md#parameters), as in
+  `{ name = "comline.handshake@2", scope = package }`; `"comline.handshake@1"` checks that both
+  ends share the schema, format and envelope; `"none"` sends and checks nothing.
+  Without it, the protocol takes the package's `wire.handshake` from `config.idp`,
+  else `comline.handshake@2`, or `comline.handshake@1` in a package whose protocols aren't all on
+  `comline.call@3` ([Handshakes](../../reference/wire/handshakes/index.md)).
 - **`@unverified`** says why a protocol gives up a guarantee Comline would
   otherwise give its peers. It's required where one is given up, as with
   `@handshake = "none"`; see [Giving up a guarantee](#giving-up-a-guarantee).
@@ -154,16 +154,16 @@ flowchart LR
 
 - **`@provider = Client`**: the client implements it and the server calls it.
   **`@provider = Multiple`**: both sides implement it and either can call.
-- **The framing has to tell requests from replies,** since both ends now send
-  both. The default, `datagram@3`, does, as do `datagram@2` and
-  [JSON-RPC](#json-rpc-on-a-connection). The lockstep `datagram` can't, so a
+- **The envelope has to tell requests from replies,** since both ends now send
+  both. The default, `comline.call@3`, does, as do `comline.call@2` and
+  [JSON-RPC](#json-rpc-on-a-connection). The lockstep `comline.call@1` can't, so a
   `Client` or `Multiple` protocol on it is a build error
-  (`validation::reverse-calls-need-framing`).
+  (`validation::reverse-calls-need-envelope`).
 - **`@consumer` that disagrees with `@provider`** is a build error
   (`validation::provider-consumer-mismatch`).
 
-Every protocol on `datagram@3` or `datagram@2` — all of them, unless they
-pick another framing — runs on a **connection** instead of a client and a
+Every protocol on `comline.call@3` or `comline.call@2` — all of them, unless they
+pick another envelope — runs on a **connection** instead of a client and a
 server:
 
 - **One connection carries all of them.** Each side provides the protocols it
@@ -172,9 +172,9 @@ server:
 - **Calls can nest.** A handler receives the peer that called it, so it can
   call back before it answers. While a side waits for a reply, it keeps
   serving the peer's requests.
-- **Each protocol has a number on the wire:** on `datagram@3`, its
+- **Each protocol has a number on the wire:** on `comline.call@3`, its
   [wire number](../../reference/versioning.md#number), kept across versions;
-  on `datagram@2`, its position among the package's protocols, in schema
+  on `comline.call@2`, its position among the package's protocols, in schema
   order.
 - **A connection keeps typed data of its own** (a session, a user id) that
   every handler on it can reach.
@@ -188,13 +188,13 @@ JSON-RPC carries calls both ways too: a message with a `method` is a request,
 any other is a reply.
 
 ```ids linenums="1"
-@framing = "jsonrpc"
+@envelope = "jsonrpc@1"
 protocol Chat {
     function send(text: char[max 1024]) -> u64;
 }
 
 @provider = Client
-@framing = { name = "jsonrpc", method_names = qualified }
+@envelope = { name = "jsonrpc@1", method_names = qualified }
 protocol Events {
     function message(text: char[max 1024]) -> bool;
     function ping();
@@ -227,14 +227,14 @@ protocol Billing {
 }
 ```
 
-Nothing then checks that both ends agree on the schema or the encoding, so the
-protocol gives up **schema agreement** and **encoding agreement**. Core works
+Nothing then checks that both ends agree on the schema or the wire, so the
+protocol gives up **schema agreement** and **wire agreement**. Core works
 that out; the schema only says *that* something is unverified and *why*:
 
 - **The marker is required.** Giving a guarantee up without `@unverified` is a
   build error, and the reason can't be empty. A marker on a protocol that gives
   nothing up is a warning.
-- **It's off by default,** like `@framing`: a package allows it with
+- **It's off by default,** like `@envelope`: a package allows it with
   `settings = { annotations = { unverified = { allowed = true } } }`.
 - **Core freezes the set** with the reason. Build output and generated code
   name it ("`Billing` is unverified: schema agreement isn't established
@@ -242,7 +242,7 @@ that out; the schema only says *that* something is unverified and *why*:
   (`unverified::schema-agreement`, …) so an organisation can raise or quiet
   them.
 - **Giving one up is a major change;** restoring one is minor. Restoring version
-  honesty, by leaving `comline@2`'s `same_version_differs = warn`, is a patch.
+  honesty, by leaving `comline.handshake@2`'s `same_version_differs = warn`, is a patch.
 - **Every consumer accepts it,** under the dependency in its own `config.idp`,
   pinned to the chains through which each guarantee is given up:
 
@@ -253,7 +253,7 @@ that out; the schema only says *that* something is unverified and *why*:
           accept_unverified = {
               Billing = {
                   schema_agreement = [["@handshake = none"]]
-                  encoding_agreement = [["@handshake = none"]]
+                  wire_agreement = [["@handshake = none"]]
               }
           }
       }
@@ -264,7 +264,7 @@ that out; the schema only says *that* something is unverified and *why*:
   up and asks before writing it, and `comline deps accept billing` (or
   `billing::Billing`) does the same for one already declared. In the editor,
   the dependency's entry in `config.idp` shows the error, with a quick fix
-  that writes the set form, `Billing = ["schema_agreement", "encoding_agreement"]`,
+  that writes the set form, `Billing = ["schema_agreement", "wire_agreement"]`,
   naming what the protocol gives up; pinning to chains is what `comline deps accept`
   does. Until it's accepted, the build fails, printing the entry. The entry pinned to chains is
   a snapshot of the causes: if a later version of the dependency gives up

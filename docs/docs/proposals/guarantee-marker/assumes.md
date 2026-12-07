@@ -37,11 +37,11 @@ dependencies = {
   contract." That mirrors Rust's `// SAFETY:` comments, which say why an
   invariant holds, not that it's been dropped.
 - **Established vocabulary.** *Assume–guarantee* reasoning is the standard
-  framing for contracts between components in verification: a component
+  envelope for contracts between components in verification: a component
   assumes something of its environment in exchange for what it guarantees.
   Comline guarantees, and the author assumes.
 - **It has A's precision:** per-guarantee acceptance, and core cross-checking
-  the declared assumptions against what the handshake and encodings establish.
+  the declared assumptions against what the handshake and wire entries establish.
 
 ## The case against
 

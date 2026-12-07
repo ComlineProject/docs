@@ -3,7 +3,7 @@
 Status: **accepted** 2026-12-07, not implemented · Renames framings, the
 `datagram` family, the `comline` handshakes and `packed` · Relates to [Transports](transports.md),
 [Packet dispatch](packet-dispatch/index.md) and
-[`datagram@4`](dependency-protocols/datagram@4.md)
+[`datagram@4`](dependency-protocols/comline.call@4.md)
 
 **The question:** Comline calls the layer that wraps a call in a frame a
 **framing**. Everywhere else, framing means splitting a byte stream into
@@ -81,8 +81,8 @@ the Wire reference section already do.
 | Today | Becomes |
 |---|---|
 | encodings, the umbrella | **wire** |
-| [Official encodings](../reference/wire/official-encodings.md) | Official wire profiles |
-| [Extending → Encodings](../developer/extending/encodings.md) | Extending → Wire |
+| [Official encodings](../reference/wire/official-wire-profiles.md) | Official wire profiles |
+| [Extending → Encodings](../developer/extending/wire.md) | Extending → Wire |
 | the official encodings package | the official wire package |
 | `EncodingKind` | `WireKind` |
 | the guarantees encoding agreement and encoding conformance | wire agreement and wire conformance |

@@ -9,7 +9,7 @@ application, share its handle, which needs no lock
 ([Sharing one connection](connections.md#sharing-one-connection-across-the-app)).
 
 This page is about the lockstep `Client` and `Server` that a protocol on the
-`datagram` framing gets. They're plain sync Rust, with no threads and no `Arc`
+`comline.call@1` envelope gets. They're plain sync Rust, with no threads and no `Arc`
 inside, so everything below is a pattern for *your* code, not a feature of
 `comline-runtime`.
 
@@ -25,7 +25,7 @@ Set [`async = true`](../../reference/package/user-configuration.md#async) in
 **async** driver instead: handlers are `async fn`s, the connection is a future
 you spawn on any executor, and handles call the peer from any task
 ([Connections → Async](connections.md#async)). Protocols on the lockstep
-`datagram` framing keep their blocking client and server either way.
+`comline.call@1` envelope keep their blocking client and server either way.
 
 ## Plain sync — the common case
 
@@ -51,10 +51,10 @@ thread::spawn(move || {
 });
 ```
 
-The lock costs nothing the lockstep framing wasn't already costing: [one call
+The lock costs nothing the lockstep envelope wasn't already costing: [one call
 is outstanding at a time](client-and-server.md#connecting-a-client) on any
 single `Client`, since a call borrows the client until its response is
-consumed, and the framing matches a reply to whatever request came before it.
+consumed, and the envelope matches a reply to whatever request came before it.
 
 For several calls in flight, use a [connection](connections.md#async), which
 matches replies by request id, or several `Client`s, each with its own
@@ -63,7 +63,7 @@ transport.
 ## Calling from async code
 
 The lockstep `Client` has no async form. If you can, move the protocol to a
-connection (drop `@framing = "datagram"`) and generate with `async = true`.
+connection (drop `@envelope = "comline.call@1"`) and generate with `async = true`.
 Otherwise, call the sync `Client` without blocking the reactor:
 
 ```rust

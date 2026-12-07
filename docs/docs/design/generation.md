@@ -26,7 +26,7 @@ meanings.
 |---|---|---|---|
 | **code generation** (*codegen*) | frozen IR → **source text** in a target language — `struct`/`enum` types, a trait/interface per protocol | `"code"` | the consumer's build, via `comline generate` |
 | **library generation** (*libgen*) | IR + generated source → **a loadable library**: the package manifest (`Cargo.toml` / `pyproject.toml` / `.rockspec`), an FFI wrapper, build glue (`cbindgen.toml`, …), and — for `dylib` — the compiled artifact | `"lib"` / `"dylib"` | same |
-| **runtime** | *nothing* — it is hand-written, not generated. Transport, call framing, routing. | — | run time, linked by the generated library |
+| **runtime** | *nothing* — it is hand-written, not generated. Transport, call envelope, routing. | — | run time, linked by the generated library |
 
 - **codegen** gives you *types and stubs* in language X.
 - **libgen** wraps those into something language X can *load and call* — the FFI
@@ -198,9 +198,9 @@ enum. A `protocol` emits the full RPC shape against `@comline/runtime` — an
 interfaces, a provider interface of `Promise`-returning methods with `@throws`
 JSDoc, a `<PROTO>_CALLS` table, a `<Proto>Dispatcher` (`implements Dispatch`), a
 `<Proto>Client` (+ static `connect`, running the handshake), and a
-`serve<Proto>` helper. Framing follows `@framing` / the package's
-`wire.framing` (`Datagram2Framing` default, `DatagramFraming` for the lockstep
-`datagram`, `JsonRpcFraming` for `jsonrpc`). Each type also gets a `Layout`
+`serve<Proto>` helper. Envelope follows `@envelope` / the package's
+`wire.envelope` (`Call2Envelope` default, `Call1Envelope` for the lockstep
+`comline.call@1`, `JsonRpcEnvelope` for `jsonrpc@1`). Each type also gets a `Layout`
 for `PackedCodec`, and the package a `connection.ts` with `Format`,
 `Services` and `serve` / `accept` / `connect`.
 Type map: `string` → `string`, `bool` → `boolean`, `u128`/`i128`/`s128`

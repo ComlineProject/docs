@@ -18,7 +18,7 @@ specification_version = 1
 
 settings = {
     annotations = {
-        framing = {
+        envelope = {
             allowed = true
         }
     }
@@ -48,7 +48,7 @@ produce.
 A schema file can also have any number of **named** `settings Name {}`
 blocks. These are not auto-applied — they are reusable presets, opted into
 per-declaration with `@settings = Name`, the same annotation mechanism that
-attaches `@validators` or `@framing`:
+attaches `@validators` or `@envelope`:
 
 ```ids linenums="1"
 settings Strict {
@@ -69,7 +69,7 @@ came before it, recursively, key by key:
 
 ```mermaid
 flowchart LR
-    B["built-in default<br/>@framing, @unverified off"] --> P["package<br/>config.idp settings"]
+    B["built-in default<br/>@envelope, @unverified off"] --> P["package<br/>config.idp settings"]
     P --> S["schema<br/>settings { }"]
     S --> N["preset<br/>@settings = Name"]
     N --> D["what applies<br/>to the declaration"]
@@ -124,7 +124,7 @@ it.
 
 A value of the wrong type is a build error, whether or not anything reads
 the key. So is a key that is unrecognised *within* a group Comline owns
-(`annotations.`, `validators.`, `diagnostics.`) — `annotations.framing.alowed`
+(`annotations.`, `validators.`, `diagnostics.`) — `annotations.envelope.alowed`
 is reported with a suggestion rather than silently doing nothing. An
 unrecognised key at the top level stays legal, as an extension point.
 
@@ -142,7 +142,7 @@ Examples:
 |---|---|
 | `validators.allowed` | validators usable anywhere |
 | `struct.field.validators.allowed` | validators usable on struct fields specifically |
-| `protocol.annotations.framing.allowed` | `@framing` usable on protocols |
+| `protocol.annotations.envelope.allowed` | `@envelope` usable on protocols |
 | `validators.StringBounds.allowed` | kill one validator kind everywhere |
 | `diagnostics."validation::deprecated-type-usage".level` | silence or escalate one diagnostic |
 
@@ -214,16 +214,16 @@ there is no `severity = "warn"` escape hatch. This also surfaces live in the
 language server, not just at `comline check`/`build` time.
 
 ```
-error: annotation '@framing' is forbidden here by 'annotations.framing.allowed = false'
+error: annotation '@envelope' is forbidden here by 'annotations.envelope.allowed = false'
   ...
-  Help: remove '@framing', or set 'annotations.framing.allowed = true' to allow it
+  Help: remove '@envelope', or set 'annotations.envelope.allowed = true' to allow it
 ```
 
 ## The built-in default
 
-Comline ships one built-in default policy: **`@framing` and `@unverified`
-are forbidden until some level explicitly allows them.** Wire framing
-(`jsonrpc` vs. `datagram`) is a wire-compatibility decision an organization
+Comline ships one built-in default policy: **`@envelope` and `@unverified`
+are forbidden until some level explicitly allows them.** Wire envelope
+(`jsonrpc@1` vs. `comline.call@1`) is a wire-compatibility decision an organization
 should make deliberately once, not something any individual protocol can
 silently flip; [giving up a guarantee](protocol.md#giving-up-a-guarantee)
 peers rely on is the same kind of decision.
@@ -235,7 +235,7 @@ drop the layer with `mode = replace` at the root, the same escape hatch any
 other layer has.
 
 Every other annotation and validator stays allowed by default. Write
-`settings = { annotations = { framing = { allowed = true } } }` (or a
+`settings = { annotations = { envelope = { allowed = true } } }` (or a
 decl-path-scoped form) to permit it.
 
 A dependency's schemas are judged by the dependency's own settings, not the

@@ -20,7 +20,7 @@ code_generation = {
     }
 }
 
-wire = { format = "packed@1" framing = "datagram@2" }
+wire = { format = "comline.packed@1" envelope = "comline.call@2" }
 
 dependencies = {
     shared_types = {
@@ -30,7 +30,7 @@ dependencies = {
 
 settings = {
     annotations = {
-        framing = {
+        envelope = {
             allowed = true
         }
     }
@@ -41,7 +41,7 @@ settings = {
 
 - **The first line** is `congregation <name>`, a Comline identifier (letters,
   digits, `_`). Everything after it is `key = value`.
-- **Values** are strings (`"packed@1"`), integers, `true` / `false`, bare
+- **Values** are strings (`"comline.packed@1"`), integers, `true` / `false`, bare
   names, or dictionaries in braces. Entries in a dictionary are separated by
   new lines or spaces; there are no commas.
 - **Keys don't take dots.** `.ids` settings blocks accept
@@ -57,11 +57,9 @@ settings = {
 | `id` | 32 lowercase hex digits, random | The package's identity. `comline new` writes it, and `comline build` adds one to a package without it. A copy of the package must change it. Changing it is a major change. See [Compatibility facts](../versioning.md#compatibility-facts). |
 | `specification_version` | an integer: `1`, the only edition so far | **Required.** The [edition](../versioning.md#editions) of the schema language the files are written in. Leaving it out, or naming an edition this Comline doesn't know, is an error with a fix that `comline fix` applies. |
 | `code_generation` | `{ languages = { <language>#<version> = {} ... } }` | The languages the package can be generated as, each with the oldest toolchain its output must build on. `comline build` proves each one. See [Language versions](../../guides/codegen/generating-code.md#language-versions). |
-| `wire` | `{ format = "..." framing = "..." }` | The format and framing every protocol uses unless it says otherwise. Defaults: `packed@1` and `datagram@3`. See [Wire defaults](../../guides/packages/index.md#wire-defaults). |
-| `handshake` | `"comline@1"`, `"comline@2"` or `"none"`, or `{ name = "comline@2" scope = "package" }` to set [its parameters](../wire/handshakes/comline@2.md#parameters) | What a protocol with no `@handshake` runs before its first call. Default `comline@2`, or `comline@1` in a package whose protocols aren't all on `datagram@3`. See [Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee). |
+| `wire` | `{ format = "..." envelope = "..." handshake = "..." declares = { ... } }`, every key optional | Everything about the wire, in one place. `format` and `envelope` are what every protocol uses unless it says otherwise: defaults `comline.packed@1` and `comline.call@3` ([Wire defaults](../../guides/packages/index.md#wire-defaults)). `handshake` is what a protocol with no `@handshake` runs before its first call: `"comline.handshake@1"`, `"comline.handshake@2"` or `"none"`, or `{ name = "comline.handshake@2" scope = "package" }` to set [its parameters](../wire/handshakes/comline.handshake@2.md#parameters); default `comline.handshake@2`, or `comline.handshake@1` in a package whose protocols aren't all on `comline.call@3` ([Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee)). `declares` is the formats, envelopes and handshakes this package defines, by name ([Wire](../../developer/extending/wire.md)). |
 | `dependencies` | a dictionary of entries by name | Other packages this one imports, from a path or a git commit, each optionally pinned by `hash`, and what it accepts of their [`@unverified`](../../guides/idl/protocol.md#giving-up-a-guarantee) protocols ([`accept_unverified`](#accepting-a-dependencys-unverified-protocols)). See [Dependencies](../../guides/packages/index.md#dependencies). |
 | `settings` | a dictionary, or `<dependency>::settings::<Preset>` | The package-wide authoring policy every schema starts from. See [Settings](../../guides/idl/settings.md). |
-| `encodings` | a dictionary of entries by name | The formats, framings and handshakes this package defines. See [Encodings](../../developer/extending/encodings.md). |
 | `publish_registries` | a dictionary of registries by name | Where the package can be published. Planned; see [Publishing](../../guides/packages/index.md#publishing). |
 
 An unknown key, a value of the wrong kind, or a dependency that doesn't
@@ -85,15 +83,15 @@ dependencies = {
                     [c::api::Order.blob, b::api::Upload.data, a::api::Blob],
                     ["Orders.send(note)"]
                 ]
-                schema_agreement = [["handshake = none"]]
+                schema_agreement = [["wire.handshake = none"]]
             }
         }
     }
 }
 ```
 
-- **The guarantee** is `schema_agreement`, `encoding_agreement`,
-  `encoding_conformance`, `version_honesty` or `bounded_size`. A guarantee with
+- **The guarantee** is `schema_agreement`, `wire_agreement`,
+  `wire_conformance`, `version_honesty` or `bounded_size`. A guarantee with
   no chain is an error: leave it out instead.
 - **A chain with hops** is the path from the protocol to the cause, one hop for
   each declaration: the full namespace with `::` (the package as this package
@@ -102,9 +100,9 @@ dependencies = {
   of `Order` in the `api` schema of `c`. Where two packages on a chain share a
   name, the package carries a short id (`a#1a2b3c4d::api::Blob`).
 - **A chain with no hops** is one quoted cause token, in the spelling core
-  prints: `"handshake = none"` (a package setting; a protocol's own is
-  `"@handshake = none"`), `"format X in pkg"` or `"framing X in pkg"` for an
-  encoding without vectors (`in pkg` only for one a dependency declares), and
+  prints: `"wire.handshake = none"` (a package setting; a protocol's own is
+  `"@handshake = none"`), `"format X in pkg"` or `"envelope X in pkg"` for a
+  wire entry without vectors (`in pkg` only for one a dependency declares), and
   for a value written directly in an argument, its entry, as in
   `"Orders.send(note)"`.
 - **The chains are a set**, compared in any order.

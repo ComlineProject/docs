@@ -3,7 +3,7 @@
 The [IDL guide](../guides/idl/index.md) covered writing a schema; [Code
 generation](../guides/codegen/index.md) covered turning it into source. This
 section is the third piece: actually *using* the generated code at run
-time — spawning a client, serving a protocol, picking framing and wire
+time — spawning a client, serving a protocol, picking envelope and wire
 format, and (for Rust) fitting the runtime into a sync or async program.
 
 Each language gets its own tree. Pick one from the tabs on the left.
@@ -23,7 +23,7 @@ nothing to generate and no runtime to link against.
 
 ## What each runtime speaks
 
-The existing runtimes speak the supported [built-in framings](../reference/wire/framings/index.md),
+The existing runtimes speak the supported [built-in envelopes](../reference/wire/envelopes/index.md),
 the supported [data formats](../reference/wire/formats/index.md) and are
 byte-compatible with each other.
 
@@ -32,7 +32,7 @@ the [language reference](../reference/languages/index.md#runtimes-side-by-side).
 
 ## Before the per-language pages
 
-Framing and wire format are two independent concerns, which are laid out
+Envelope and wire format are two independent concerns, which are laid out
 language-agnostically in [Call systems &
 serialization](../guides/runtime/call-system.md). Read about them first if the
 distinction isn't clear enough, since the per-language pages in this section are

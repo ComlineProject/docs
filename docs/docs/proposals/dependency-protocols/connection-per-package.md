@@ -4,18 +4,18 @@ Status: **accepted** (2026-11-14), complementary to [A](multi-package-connection
 See the [section overview](index.md) for the question all three answer
 
 **The idea:** each package's protocols run on a connection of their own, with
-that package's facts and `comline@2` exactly as written. A dependency's
+that package's facts and `comline.handshake@2` exactly as written. A dependency's
 protocol is served on the dependency's connection, never on the consumer's.
 
 ## Shape
 
 ```text
-connection 1   comline@2, package localdeps 0.2.0   greeting::Foo  #0
-connection 2   comline@2, package test 0.4.0        none::Thing    #0
+connection 1   comline.handshake@2, package localdeps 0.2.0   greeting::Foo  #0
+connection 2   comline.handshake@2, package test 0.4.0        none::Thing    #0
 ```
 
 Generators already emit a connection per package. A dependency's generated
-module gets its own `accept`, `serve` and `connect`, which run `comline@2` with
+module gets its own `accept`, `serve` and `connect`, which run `comline.handshake@2` with
 that package's facts. So C needs no change to the wire, the runtime or the
 handshake, only step 0 and the dependency's facts in the request (as
 [A](multi-package-connection.md#what-it-touches) needs too).
@@ -24,8 +24,8 @@ handshake, only step 0 and the dependency's facts in the request (as
 
 - **One identity, checked against its own version.** Foo is localdeps' #0
   everywhere, and the handshake compares localdeps' versions.
-- **Each package keeps its own encodings.** A dependency on `jsonrpc` and an
-  application on `datagram@3` both work, because neither has to fit the other's
+- **Each package keeps its own wire entries.** A dependency on `jsonrpc@1` and an
+  application on `comline.call@3` both work, because neither has to fit the other's
   connection. A can't do this.
 - **Isolation.** A dependency's handlers can't see the application's
   connection state. A refusal under `scope = package` ends only that
@@ -61,7 +61,7 @@ handshake, only step 0 and the dependency's facts in the request (as
 ## Partial serving
 
 Serving part of what the packages declare doesn't need C by itself. Within one
-connection, both `comline@2` and [A](multi-package-connection.md) handle a
+connection, both `comline.handshake@2` and [A](multi-package-connection.md) handle a
 missing protocol as `unknown_protocol`, so a server can provide only some of
 them. A can also make that choice per dependency protocol.
 
@@ -71,7 +71,7 @@ different trust. Then they need their own connection anyway.
 
 ## When it's the choice
 
-- A dependency's protocol whose framing, handshake or format differs from the
+- A dependency's protocol whose envelope, handshake or format differs from the
   connection's. A refuses it, and C is where it goes.
 - A deployment that wants isolation, separate trust, or the dependency served
   elsewhere.

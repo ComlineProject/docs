@@ -31,7 +31,7 @@ are [rollout](#rollout) steps 1–3. The as-built API is the
   feature that needs `alloc` and no `std`. Request ids are written by a stack
   writer, not through `to_string`.
 - **Body-bytes entry points** ([runtime#50](https://github.com/ComlineProject/runtime/pull/50)):
-  `encode_request_body` on `Framing` and `ConnectionFraming`. `Call` is
+  `encode_request_body` on `Envelope` and `ConnectionEnvelope`. `Call` is
   unchanged.
 - **The stream layer and the handshake step**
   ([runtime#51](https://github.com/ComlineProject/runtime/pull/51)):
@@ -126,22 +126,22 @@ else on this page is as proposed.
     reports `COMLINE_ERR_FRAME_TOO_LARGE` from `encode_reply` and leaves that
     choice to the host;
   - there is no `config.idp` key for it.
-- **One `encode_reply`, built on the envelope.** The lockstep `Framing` has
+- **One `encode_reply`, built on the outcome.** The lockstep `Envelope` has
   three (`encode_response_ok`, `_err` and `_fault`). The ABI has one, as
-  `ConnectionFraming::encode_reply` does, which takes the envelope kind. A
+  `ConnectionEnvelope::encode_reply` does, which takes the outcome kind. A
   `Fault` takes no body.
 - **One-way depends on the mode, and a connection uses only the connection
-  framings.**
-  - `datagram@1` is lockstep and has no connection form, so
-    `comline_connection_new` returns `COMLINE_ERR_UNKNOWN_FRAMING` for it. The
-    ABI carries `datagram@2` and `jsonrpc@1`.
-  - `datagram@2` has no way to say a call is one-way. On `jsonrpc@1` a one-way
+  envelopes.**
+  - `comline.call@1` is lockstep and has no connection form, so
+    `comline_connection_new` returns `COMLINE_ERR_UNKNOWN_ENVELOPE` for it. The
+    ABI carries `comline.call@2` and `jsonrpc@1`.
+  - `comline.call@2` has no way to say a call is one-way. On `jsonrpc@1` a one-way
     call is a notification, with no `id`.
   - An event sets `COMLINE_EVENT_ONE_WAY` only when the frame says so, never from
     a request id of 0.
-- **Which fields each framing reads** is stated per function and set out in
-  [the reference](../../reference/languages/c-abi.md#what-each-framing-reads).
-  `datagram@2` reads `protocol` and `call_id`. `jsonrpc@1` reads `name`, writes
+- **Which fields each envelope reads** is stated per function and set out in
+  [the reference](../../reference/languages/c-abi.md#what-each-envelope-reads).
+  `comline.call@2` reads `protocol` and `call_id`. `jsonrpc@1` reads `name`, writes
   an error's `error_id` as the JSON-RPC `code`, and writes a fault as `-32603`.
 - **JSON-RPC without `std` is confirmed.** `serde_json` with `raw_value` builds
   without `std`, and CI's `wasm32 core` job builds `alloc,jsonrpc` for
@@ -162,12 +162,12 @@ else on this page is as proposed.
 - **Deferred:**
   - `comline_connection_size` and `comline_connection_init` are a later
     addition;
-  - `comline@2`'s negotiation comes before 1.0 if it changes the event struct.
+  - `comline.handshake@2`'s negotiation comes before 1.0 if it changes the event struct.
 
 ### Found along the way
 
 - **[runtime#58](https://github.com/ComlineProject/runtime/issues/58): `jsonrpc@1` decoding allocates after
-  `comline_connection_new`.** The ABI promises no allocation, but the framing
+  `comline_connection_new`.** The ABI promises no allocation, but the envelope
   parses with serde_json, which allocates:
   - on any refused frame, because it boxes its errors;
   - when a member name has an escape;
@@ -180,7 +180,7 @@ else on this page is as proposed.
   later. The exemption is narrow and written down: the test
   `jsonrpc_decode_allocates_nothing` is ignored, and the fuzz targets and the
   differential proptest let through only those cases, on `jsonrpc@1` feeds.
-  Every `datagram@2` feed and every encode must still allocate nothing.
+  Every `comline.call@2` feed and every encode must still allocate nothing.
 
 The rest of this page is the proposal as written. Where the code has since
 changed it, the text says so.
@@ -195,7 +195,7 @@ The core already exists. It is `runtime/core` (crate `comline-runtime`) in
 `ComlineProject/runtime`, and most of what a shared core needs is already
 sans-IO, `no_std` and allocation-free.
 
-**Features** (`runtime/core/Cargo.toml`): `contract` and `packed@1` need only
+**Features** (`runtime/core/Cargo.toml`): `contract` and `comline.packed@1` need only
 `serde`'s core traits. `alloc` adds the connection state, client and server.
 `std` adds JSON, MessagePack, the in-memory and TCP transports, JSON-RPC and
 `package_abi`. `async` and `tokio` add the async driver.
@@ -203,14 +203,14 @@ sans-IO, `no_std` and allocation-free.
 | Piece | Where | Tier | I/O |
 |---|---|---|---|
 | Handshake frame: encode, decode, check; `name_hash` (FNV-1a-64) | `contract/handshake.rs` (190) | `no_std`, no alloc | none |
-| `Envelope` (`Ok` / `Err{id}` / `Fault`, tag byte) | `contract/envelope.rs` (121) | `no_std`, no alloc | none |
-| `datagram@1` | `contract/framing.rs` (208) | `no_std`, no alloc | none |
-| `datagram@2` (kind byte, protocol varint) | `contract/connection_framing.rs` (255) | `no_std`, no alloc | none |
+| `Outcome` (`Ok` / `Err{id}` / `Fault`, tag byte) | `contract/outcome.rs` (121) | `no_std`, no alloc | none |
+| `comline.call@1` | `contract/envelope.rs` (208) | `no_std`, no alloc | none |
+| `comline.call@2` (kind byte, protocol varint) | `contract/envelope/connection.rs` (255) | `no_std`, no alloc | none |
 | `BufMut`, `SliceBuf` (a fixed buffer that records overflow) | `contract/buf.rs` (80) | `no_std`, no alloc | none |
 | `RuntimeError` | `contract/error.rs` (56) | `no_std`, no alloc | none |
-| `jsonrpc@1` | `framing.rs` (351) | **`std`** (`serde_json` with `RawValue`) | none |
+| `jsonrpc@1` | `envelope.rs` (351) | **`std`** (`serde_json` with `RawValue`) | none |
 | Connection `State`: request ids, waiting stack, frame → `Event::{Request, Reply, Stale}` | `connection.rs`, lines 44–176 | `alloc` (`waiting: Vec<u64>`) | none |
-| `ComlineHandshake` (the exchange) | `handshake.rs` (144) | `alloc` | **`Transport`-bound** |
+| `Handshake1` (the exchange) | `handshake.rs` (144) | `alloc` | **`Transport`-bound** |
 | Blocking `Connection`, `Client`, `Server` | `connection.rs`, `client.rs`, `serve.rs` | `alloc` | **`Transport`-bound** |
 | `AsyncConnection` | `async_connection.rs` (918) | `std` + `futures` | **async** |
 | `InMemory`, `Tcp` (`u32` LE length prefix, `MAX_FRAME` 16 MiB) | `transport.rs` (226) | `std` | **I/O** |
@@ -224,7 +224,7 @@ What this shows:
   Everything host-bound (transports, the handshake exchange, both drivers,
   timers) sits on top and is not part of the proposal.
 - **Four things stop it from being bound as it is:**
-  - Framing `encode_request` is generic over `P: Serialize` and
+  - Envelope `encode_request` is generic over `P: Serialize` and
     `W: WireFormat`. A C caller has bytes, not a `Serialize` value.
   - `Call::name` is `&'static str`. A binding's names live in the host.
   - `jsonrpc@1` sits behind `std`, for module organisation and not a real
@@ -239,20 +239,20 @@ What this shows:
 - It pins `comline-runtime` at `rev = "6a208d78…"` with
   `default-features = false, features = ["alloc"]`. The comment says why:
   "`std` pulls `libloading` (dylib) which won't build for wasm32."
-- It uses `contract` (the handshake, envelopes and both datagram framings)
+- It uses `contract` (the handshake, outcomes and both comline.call envelopes)
   and `format::Packed`, and builds to `wasm32-unknown-unknown` with
   `wasm-bindgen` (`scripts/build-wasm.sh`).
 - It hits three of the four gaps above and works around each one:
   - **`Preencoded`** (`src/format.rs`) is a `WireFormat` whose `encode`
     ignores the value and writes bytes encoded earlier. The engine encodes a
     call's body from the schema first, then hands `&()` plus `Preencoded` to
-    the framing (`src/engine.rs`, around line 506). This is exactly the
+    the envelope (`src/engine.rs`, around line 506). This is exactly the
     pattern a C ABI needs, because codecs live in generated code.
-  - **It vendors JSON-RPC** (`src/framing.rs`): "the same code the runtime
+  - **It vendors JSON-RPC** (`src/envelope.rs`): "the same code the runtime
     ships, but the runtime keeps it behind `std` (module organisation, not a
     real `std` need)". That is a copy, which is the drift this proposal is
     against.
-  - **It carries names separately.** Its `WireFraming` takes
+  - **It carries names separately.** Its `WireEnvelope` takes
     `(call_id, name)` because the name "comes from a runtime-parsed
     `ProtocolShape` (not a `&'static str` the way `contract::Call` wants
     it)".
@@ -265,13 +265,13 @@ The rule: **the core owns everything that is bytes and integers, and nothing
 that is a host value.**
 
 1. **The handshake.**
-   - Encode, decode and check of the 31-byte `comline@1` frame.
+   - Encode, decode and check of the 31-byte `comline.handshake@1` frame.
    - `name_hash`.
    - A sans-IO form of the exchange: "write our frame", then "check the
      peer's frame". The binding moves the bytes.
-2. **Envelopes:** the tag byte, the `Err` ordinal, and `Fault`.
-3. **All connection framings:** `datagram@2`, `jsonrpc@1`, and later versions
-   as they are written. (`datagram@1` is lockstep and has no connection form;
+2. **Outcomes:** the tag byte, the `Err` ordinal, and `Fault`.
+3. **All connection envelopes:** `comline.call@2`, `jsonrpc@1`, and later versions
+   as they are written. (`comline.call@1` is lockstep and has no connection form;
    see [What changed](#what-changed-from-the-proposal).)
    - Request and reply encode go **around a body encoded elsewhere** (the
      `Preencoded` shape, made a first-class entry point).
@@ -280,7 +280,7 @@ that is a host value.**
    - request ids, in both directions;
    - the waiting stack, or the unordered set for an async host;
    - frame → `Request` / `Reply` / `Stale`, including the "a reply that skips
-     the innermost waiting call is a framing error" rule;
+     the innermost waiting call is an envelope error" rule;
    - `abandon` on timeout. The host's clock decides *when*; the core decides
      what a late reply means.
 5. **Byte-level limits.**
@@ -390,7 +390,7 @@ core:             buffer -> event + spans      (1 crossing)
 generated codec:  buffer[span] -> value        (native, stage 3)
 ```
 
-In Rust, `comline-runtime` keeps calling `State` and the framings directly.
+In Rust, `comline-runtime` keeps calling `State` and the envelopes directly.
 The FFI layer is for every other language, and Rust never pays for it.
 
 ### Rules
@@ -455,7 +455,7 @@ The FFI layer is for every other language, and Rust never pays for it.
 
 **ABI versioning.**
 - **The ABI has its own version,** separate from the crate version
-  (`comline-runtime` is `0.1.0`) and from encoding versions (`datagram@2`).
+  (`comline-runtime` is `0.1.0`) and from encoding versions (`comline.call@2`).
   - The major changes when any existing signature, struct layout or code
     meaning changes.
   - The minor changes when functions, codes or flag bits are added.
@@ -478,14 +478,14 @@ The FFI layer is for every other language, and Rust never pays for it.
   status to a generic error carrying the number. `RuntimeError` is already
   `#[non_exhaustive]`, for the same reason.
 - `comline_supports(name, len)` answers whether this library build carries a
-  framing or handshake name (`"datagram@2"`, `"jsonrpc@1"`, `"comline@1"`,
+  envelope or handshake name (`"comline.call@2"`, `"jsonrpc@1"`, `"comline.handshake@1"`,
   `"none"`). Wire formats are the host's codecs, so none is listed. A binding
-  can then refuse a schema's `@framing` at setup, not at the first frame.
+  can then refuse a schema's `@envelope` at setup, not at the first frame.
 
 **Zero-copy where the host allows.**
 - **Input is borrowed.** Events point into it by `comline_span` offsets, so
   the core never copies a body out.
-  - The datagram framings already return params and envelopes as subslices
+  - The comline.call envelopes already return params and outcomes as subslices
     of the frame.
   - `jsonrpc@1` already borrows `params`, `result`, `error.data` and
     `method` through `RawValue` and `&str`.
@@ -500,7 +500,7 @@ The FFI layer is for every other language, and Rust never pays for it.
   - Absent `params` or `result` decode as the literal `null` (a static
     slice, not part of the input). The event sets `BODY_ABSENT` with an empty
     span, and the JSON codec reads `null`. A `null` the frame spelled out sets
-    it too, since the framing can't tell the two apart.
+    it too, since the envelope can't tell the two apart.
   - `serde_json` will not borrow a string that contains escapes, so a
     `method` with an escape failed to decode. **As built
     ([runtime#45](https://github.com/ComlineProject/runtime/pull/45)):** the
@@ -518,12 +518,12 @@ All of these are small. Each one also helps Rust callers.
 
 | Change | Why | Status |
 |---|---|---|
-| Body-bytes entry points on `Framing` / `ConnectionFraming` (`encode_request_body(…, body: &[u8], …)`), the generic `Serialize` form becoming a wrapper | The `Preencoded` shim, made first-class. The simulator can drop its copy. | Done ([runtime#50](https://github.com/ComlineProject/runtime/pull/50)). The generic form is kept as it was; the simulator dropped `Preencoded` (simulator#29). |
-| `Call::name` borrowed (`&'a str`) rather than `&'static str` | Host-owned names; the simulator's `WireFraming` workaround goes away. | **Not done, not needed.** `encode_request_body` takes `name: &str`, so `Call` is unchanged. |
+| Body-bytes entry points on `Envelope` / `ConnectionEnvelope` (`encode_request_body(…, body: &[u8], …)`), the generic `Serialize` form becoming a wrapper | The `Preencoded` shim, made first-class. The simulator can drop its copy. | Done ([runtime#50](https://github.com/ComlineProject/runtime/pull/50)). The generic form is kept as it was; the simulator dropped `Preencoded` (simulator#29). |
+| `Call::name` borrowed (`&'a str`) rather than `&'static str` | Host-owned names; the simulator's `WireEnvelope` workaround goes away. | **Not done, not needed.** `encode_request_body` takes `name: &str`, so `Call` is unchanged. |
 | `jsonrpc@1` behind `alloc` or its own `jsonrpc` feature, not `std`; ids written without `to_string` | The simulator vendors it today. Whether `serde_json`'s `raw_value` builds without `std` has to be checked first. | Done ([runtime#49](https://github.com/ComlineProject/runtime/pull/49)): a `jsonrpc` feature. `raw_value` builds without `std`. |
 | `State.waiting` with a capacity fixed at construction | No allocation on the happy path; an overflow becomes an error code, not a reallocation. | Done ([runtime#52](https://github.com/ComlineProject/runtime/pull/52)): `State::with_capacity`; overflow is `RuntimeError::Busy`. |
 | A sans-IO stream deframer: the `u32` LE prefix plus one `MAX_FRAME` constant | Replaces the two declarations in `transport.rs` and the tokio `Tcp`. | Done ([runtime#51](https://github.com/ComlineProject/runtime/pull/51)): `contract::stream`. Both transports read it ([runtime#55](https://github.com/ComlineProject/runtime/pull/55)). |
-| A sans-IO handshake step (`ours.encode`, `check(peer_bytes)`) beside `ComlineHandshake` | `ComlineHandshake::exchange` is `Transport`-bound. | Done (runtime#51): `HandshakeFrame::from_facts` and `check_bytes`. |
+| A sans-IO handshake step (`ours.encode`, `check(peer_bytes)`) beside `Handshake1` | `Handshake1::exchange` is `Transport`-bound. | Done (runtime#51): `HandshakeFrame::from_facts` and `check_bytes`. |
 | A counting `BufMut` | So `BUFFER_TOO_SMALL` can report the exact size needed without mutating state. | Done (runtime#51, #52): `CountBuf`, and `BufMut::overflowed`. |
 
 ## WASM
@@ -555,8 +555,8 @@ All of these are small. Each one also helps Rust callers.
 - **Views on `memory.buffer` are invalidated when memory grows.** As built,
   the glue takes fresh views after every reserve and returns copies, so a
   generated codec holds none across calls.
-- **For small frames this can lose** to hand-written TypeScript framing,
-  which works on the socket's `Uint8Array` with no copy. A `datagram@2`
+- **For small frames this can lose** to hand-written TypeScript envelope,
+  which works on the socket's `Uint8Array` with no copy. A `comline.call@2`
   request header is 12 bytes for a protocol number below 128; the copy and
   the call are fixed costs around very little work.
 - That is why [stage 4](index.md#stages) moves TypeScript piece by piece,
@@ -729,7 +729,7 @@ stays a separate idea.
 
 **Still open:**
 
-- **Whether `comline@2`'s negotiation** (protocol numbers handed out at the
+- **Whether `comline.handshake@2`'s negotiation** (protocol numbers handed out at the
   handshake) changes the event struct. If so, it should land before 1.0,
   when the ABI freezes.
 - **`pyo3` vs `cffi` for Python,** and whether a second binding surface is
@@ -743,7 +743,7 @@ stays a separate idea.
 Steps 1–3 are done ([What's built](#whats-built)).
 
 1. **The core changes** in `comline-runtime`, each with vectors: **done.**
-   Body-bytes framing entry points, `jsonrpc@1` out of `std`, fixed-capacity
+   Body-bytes envelope entry points, `jsonrpc@1` out of `std`, fixed-capacity
    `waiting`, the stream deframer with one default limit, and the sans-IO
    handshake step. Borrowed `Call::name` was not needed. The simulator moved
    onto them and deleted its vendored JSON-RPC and `Preencoded`.

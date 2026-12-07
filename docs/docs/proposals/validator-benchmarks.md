@@ -22,7 +22,7 @@ Where things stand:
   - TypeScript doesn't generate validators yet
     ([core#96](https://github.com/ComlineProject/core/issues/96), step 4d).
 - **No benchmark covers validators.** The runtime's benchmarks measure
-  encoding, decoding, framings, the handshake and a connection step.
+  encoding, decoding, envelopes, the handshake and a connection step.
 - **The runtime's Rust benchmarks measure hand-written copies** of generated
   types (`runtime/core/benches/definitions`). A test proves each copy encodes
   to the same bytes as its shape. Validators can't be measured that way: the
@@ -47,7 +47,7 @@ off, so the result is the cost validation adds.
 | **Params through the dispatcher** | the path function arguments take: decode, then `validate_first` |
 | **A prototype in-decoder check** | the same minimum checked inside the decoder: the cost a [lowered validator or a bound](type-bounds/max-only.md#what-a-validator-minimum-costs) would have. Hand-written, benchmark only, never shipped |
 
-**Shapes,** each in `packed@1` and `json@1`:
+**Shapes,** each in `comline.packed@1` and `json@1`:
 
 | Shape | What it stresses |
 |---|---|
@@ -127,7 +127,7 @@ The same as the runtime's, so nothing new is learned twice:
 - **Measure first, gate later,** as proposed, or gate from the start.
 - **The prototype in-decoder check:** worth building for the comparison, or
   wait until a lowered validator or a bound exists to measure for real.
-- **Formats:** `packed@1` and `json@1`, or `msgpack@1` too.
+- **Formats:** `comline.packed@1` and `json@1`, or `msgpack@1` too.
 - **Which validators beyond `StringBounds`:** the std `NonEmpty` and
   `IntRange` that [Proposal D](type-bounds/max-only.md) would need don't exist
   yet. Their shapes join when they do.

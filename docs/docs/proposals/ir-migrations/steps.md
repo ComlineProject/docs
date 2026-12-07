@@ -50,7 +50,7 @@ is absent or unnumbered.
 ## Unknown
 
 Where N+1 needs something N never recorded, `up` writes an **unknown**. It never writes a default that looks
-complete: a framing the author never chose, a length `T[]` for an array whose length was lost, an empty set of
+complete: an envelope the author never chose, a length `T[]` for an array whose length was lost, an empty set of
 causes for a guarantee whose causes weren't stored. This is the rule
 [core#251](https://github.com/ComlineProject/core/issues/251) set for dependency configs ("read as unknown, never as
 defaults that look complete") and the [vocabulary's](../shared-vocabulary/granular-unverified.md#fail-closed) for a
@@ -84,7 +84,7 @@ no default, so an unknown can't be forgotten. Every use then has a rule, and it 
 | A consumer needs | The field is unknown | Result |
 |---|---|---|
 | a protocol's given-up guarantees | the set or a cause | counts as given up; the build that depends on it refuses |
-| a protocol's framing or format | the declaration | the strictest facts, as `Encodings` does when `complete` is false (core#262) |
+| a protocol's envelope or format | the declaration | the strictest facts, as `WireEntries` does when `complete` is false (core#262) |
 | a bound | the maximum | unbounded |
 | a type, compared | its width or length | breaking, or "can't tell" if the rule has that |
 | a span | where it was written | no span; diagnostics name the version instead |

@@ -4,7 +4,7 @@ An **annotation** is a `@key = value` line placed directly above what it
 applies to: a declaration, a field or a function.
 
 ```ids linenums="1"
-@framing = "jsonrpc"
+@envelope = "jsonrpc@1"
 protocol Mail {
     @timeout_ms = 1000
     function send(message: Message) -> bool;
@@ -23,7 +23,7 @@ A value takes one of four forms:
 | none: a bare marker | `@idempotent` |
 | a single value: an integer, a string, `true` / `false`, or a name | `@timeout_ms = 1000`, `@provider = Client` |
 | a list of calls, for validators | `@validators = [StringBounds(min_chars = 3)]` |
-| a dictionary of `key = value` entries | `@framing = { name = "jsonrpc", method_names = qualified }` |
+| a dictionary of `key = value` entries | `@envelope = { name = "jsonrpc@1", method_names = qualified }` |
 
 ## The annotations Comline knows
 
@@ -37,15 +37,15 @@ build.
 | `@max_depth` | a struct | how deeply a struct that can contain itself nests | [`@max_depth`](#max_depth) |
 | `@deprecated` | a struct, a `type` alias | warns wherever it's used; the value is `true` or a message | [Types](types.md#type-aliases) |
 | `@settings` | any declaration | applies a named settings preset | [Settings](settings.md#named-presets-settings) |
-| `@framing` | a protocol | how calls are framed on the wire | [Protocols](protocol.md#annotations) |
-| `@handshake` | a protocol | what runs before the first call, with [its parameters](../../reference/wire/handshakes/comline@2.md#parameters) if it takes any | [Protocols](protocol.md#annotations) |
+| `@envelope` | a protocol | how calls are framed on the wire | [Protocols](protocol.md#annotations) |
+| `@handshake` | a protocol | what runs before the first call, with [its parameters](../../reference/wire/handshakes/comline.handshake@2.md#parameters) if it takes any | [Protocols](protocol.md#annotations) |
 | `@provider` | a protocol | which side implements it: `Server`, `Client` or `Multiple` | [Calls in both directions](protocol.md#calls-in-both-directions) |
 | `@consumer` | a protocol | the other side; follows from `@provider` | [Protocols](protocol.md#annotations) |
 | `@unverified` | a protocol | gives up a guarantee, with the reason | [Giving up a guarantee](protocol.md#giving-up-a-guarantee) |
 | `@timeout_ms` | a function | how long a client waits for the reply; used by generated Rust | [Protocols](protocol.md#functions) |
 | `@idempotent` | a function | marks a call as safe to repeat; advisory, nothing reads it yet | |
 
-`@framing` and `@unverified` are off until a package allows them in its
+`@envelope` and `@unverified` are off until a package allows them in its
 [settings](settings.md#the-built-in-default), since each changes what peers
 can rely on.
 

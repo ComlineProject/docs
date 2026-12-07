@@ -72,7 +72,7 @@ reference. One proposal in stages, read in order:
   language's CI. ***accepted***, stage 1 in progress: the reference process,
   fuzz targets and benchmark gates are built for Rust.
 - [Stage 2 — core interface](shared-runtime-core/core-interface.md): the
-  handshake, framings and connection state machine behind a stable C ABI and
+  handshake, envelopes and connection state machine behind a stable C ABI and
   WASM, built from one crate. ***accepted***, steps 1–3 built: the core
   changes, the C ABI at 0.1 ([reference](../reference/languages/c-abi.md)), and its
   vectors, fuzzing and benchmarks. The ABI stays `0.x` until the
@@ -88,9 +88,9 @@ reference. One proposal in stages, read in order:
 
 - [Schema compatibility](schema-compatibility.md): which schema changes are
   breaking, measured by the wire and by the names consumers use, with formats
-  and framings versioned and declared by the package so the rules can depend
-  on them. ***rules implemented*** (from the encodings' profile facts, with
-  dependencies by reach); facts per version and `comline@2` to come.
+  and envelopes versioned and declared by the package so the rules can depend
+  on them. ***rules implemented*** (from the wire entries' profile facts, with
+  dependencies by reach); facts per version and `comline.handshake@2` to come.
 - [Language target versions](target-versions.md): what the version in
   `rust#1.70.0` means, how it picks a generator, and how feature support and
   output depend on it, proven by conformance at each version where they
@@ -105,7 +105,7 @@ reference. One proposal in stages, read in order:
 ### Extensibility
 
 - [Extending the call system](extensibility.md): how developers bring their own
-  wire formats, framings, transports and dispatchers, with official encodings
+  wire formats, envelopes, transports and dispatchers, with official wire entries
   defined through the same public mechanism as third-party ones, and generators
   outside the CLI over one stdio protocol. ***implemented***; registry names
   wait for the registry.
@@ -129,7 +129,7 @@ to the same shape:
 
 #### [A shared vocabulary](shared-vocabulary/index.md)
 
-One catalog of the names several programs agree on (encodings, guarantees,
+One catalog of the names several programs agree on (wire entries, guarantees,
 facts and their values, conformance features, annotations, diagnostic codes,
 CI targets), with sets as queries over it, read by core, the runtimes, the
 generators, the language server, the Observatory and the docs. Two parts,
@@ -188,13 +188,13 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   per-connection state and interceptors, several protocols per connection.
   *accepted; calls both ways, several protocols, async codegen and JSON-RPC on a connection built; interceptors and the `duplex` check are not.*
 - [Package wire defaults](package-wire-defaults.md): a `wire` key in
-  `config.idp` for the package's framing and format, `datagram@2` as the
-  built-in framing, a new packed C-struct-like format `packed@1` as the
+  `config.idp` for the package's envelope and format, `comline.call@2` as the
+  built-in envelope, a new packed C-struct-like format `comline.packed@1` as the
   built-in format, and a generated `Services` struct with a package-level
   `serve`. ***implemented.***
 
 - [Return forms](return-forms.md): one-way, acknowledged (`-> ()`) and value
-  returns, and quiet calls (errors only) as a future form; which each framing
+  returns, and quiet calls (errors only) as a future form; which each envelope
   and transport supports, checked at build, and `()` only as a return.
   ***accepted***, not implemented.
 - [Transports](transports.md): optional transport declarations, by a schema's
@@ -205,7 +205,7 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   "framing" means stream delimiting everywhere else, and the `datagram@N`
   family to `comline.call@N`, since it isn't tied to UDP. The handshakes become
   `comline.handshake@N` and the format `comline.packed@N`, so Comline's own
-  encodings share the `comline.` prefix, and a reply's envelope becomes its outcome. A full rename, with no
+  wire entries share the `comline.` prefix, and a reply's envelope becomes its outcome. A full rename, with no
   deprecation. ***accepted*** 2026-12-07, not implemented.
 - [Named connections](named-connections/index.md): letting one package declare
   several named sets of protocols, each generating its own `Services`, `serve`
@@ -217,7 +217,7 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   unbuilt. *smaller step accepted (2026-11-15) and built (2026-11-27), sets taken up
   2026-11-27 and being built (epic core#300): a Hello built from what is provided,
   and `Services` that take a subset; an `@connection` annotation, package-owned, a
-  constraint, with per-set encodings in a `connections` table in `config.idp`.*
+  constraint, with per-set wire entries in a `connections` table in `config.idp`.*
 
 #### [A dependency's protocols on a connection](dependency-protocols/index.md)
 
@@ -226,15 +226,15 @@ version the handshake checks it against. ***Decided*** 2026-11-14: A and C,
 with Part 1, and step 0 (a protocol the package doesn't reach isn't
 addressed):
 
-- [Part 1 — what framings and handshakes state](dependency-protocols/capabilities.md):
+- [Part 1 — what envelopes and handshakes state](dependency-protocols/capabilities.md):
   new profile facts for how a frame names its protocol, whether it marks
   one-way calls, and how many packages a handshake covers; `limits` for the
   caps an encoding's bytes impose; the capabilities they derive, and what
   changing an encoding implies. ***accepted.***
 - [Proposal A — several packages on one connection](dependency-protocols/multi-package-connection.md):
-  `comline@3` lists each package with its own id, version and numbers, and
+  `comline.handshake@3` lists each package with its own id, version and numbers, and
   binds a connection number per protocol, which
-  [`datagram@4`](dependency-protocols/datagram@4.md) addresses calls by in a
+  [`comline.call@4`](dependency-protocols/comline.call@4.md) addresses calls by in a
   fixed-width header. Dependency protocols join by `use`. ***accepted***, the
   defaults from the next edition.
 - [Proposal B — the consumer's numbers](dependency-protocols/consumer-numbers.md):
@@ -242,7 +242,7 @@ addressed):
   *rejected as a default: a second identity per protocol.*
 - [Proposal C — a connection per package](dependency-protocols/connection-per-package.md):
   each package on its own connection. ***accepted***, complementary to A: for
-  differing encodings and isolation.
+  differing wire entries and isolation.
 
 ### Systems
 
@@ -259,7 +259,7 @@ addressed):
 - [Packet dispatch](packet-dispatch/index.md): message-oriented packet protocols
   (families, explicit ids, phases, `@provider` for direction), with addressing
   in the schema, generated dispatch tables, and an official configurable
-  framing. *under discussion, partly decided.*
+  envelope. *under discussion, partly decided.*
 
 #### [Function ids](function-ids/index.md)
 

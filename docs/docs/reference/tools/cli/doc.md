@@ -136,7 +136,7 @@ own use or re-export and what those use in turn, the same reach
 nothing of isn't listed.
 
 The wire summary has the rows [`comline inspect`](inspect.md) prints: the
-format, framing and handshake with where each came from, then each guarantee,
+format, envelope and handshake with where each came from, then each guarantee,
 held or given up, with its cause and acceptance.
 
 `html`, rendered by the official HTML renderer, also built into `comline`,

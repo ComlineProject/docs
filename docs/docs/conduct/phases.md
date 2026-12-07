@@ -24,7 +24,7 @@ Until the 1.0 announcement.
   - APIs and generated code;
   - the C ABI, where a minor bump counts as breaking;
   - the IR and config formats.
-- Wire formats (`packed@1`, `datagram@2`, `jsonrpc@1`, `comline@1`) may change
+- Wire formats (`comline.packed@1`, `comline.call@2`, `jsonrpc@1`, `comline.handshake@1`) may change
   their bytes in place, but only in one cascade:
   - the vectors change;
   - every runtime (Rust, TypeScript, the simulator) passes them;

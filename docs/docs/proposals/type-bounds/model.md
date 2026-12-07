@@ -62,13 +62,13 @@ Writing a bound on a type that doesn't take one is an error at build time:
 
 A struct, error, enum or union **declaration** has no measure of its own, so
 it takes no bound.
-- **Its size depends on the format:** a `packed@1` struct and the same struct
+- **Its size depends on the format:** a `comline.packed@1` struct and the same struct
   in `json@1` differ by an order of magnitude, so "at most 200 bytes" would
   mean different things on different wires.
 - **It is already bounded through its fields.** A struct whose fields are all
   bounded is bounded as a whole, and a decoder refuses it field by field.
-- **A limit on a whole message's encoded size is a framing concern:** a
-  frame or packet limit, which every message under that framing gets.
+- **A limit on a whole message's encoded size is an envelope concern:** a
+  frame or packet limit, which every message under that envelope gets.
 
 Collections *of* user types are bounded as usual. `User[..100]` is at most 100
 users. An alias to a user type (`type Admin = User`) takes no bound either,
@@ -168,7 +168,7 @@ change.
 ### Defaults
 
 **There's no hidden default.** `string` with nothing written stays unbounded,
-as it is today, and the framing's frame or packet limit is the only backstop.
+as it is today, and the envelope's frame or packet limit is the only backstop.
 
 A package-wide default ("every string at most 4096 characters unless stated")
 could later come from settings blocks supplying defaults
@@ -231,7 +231,7 @@ The bytes don't change. Only what a decoder accepts does.
 
 | Format | Array of at most N items | String of at most N characters |
 |---|---|---|
-| `packed@1`, `msgpack@1` | refuse a count prefix above N before allocating | refuse a byte-length prefix above 4 × N before allocating, then count characters exactly during the UTF-8 check decoders already run |
+| `comline.packed@1`, `msgpack@1` | refuse a count prefix above N before allocating | refuse a byte-length prefix above 4 × N before allocating, then count characters exactly during the UTF-8 check decoders already run |
 | `json@1` | stop at item N + 1 while parsing | count after unescaping; the frame limit caps the allocation |
 
 Minimums are checked once the value is read.
@@ -251,9 +251,9 @@ already within its bounds.
 - **Sizes:** with every value bounded
   ([issue 6](max-only.md#issues-and-resolutions)), hover shows each type's
   smallest and worst-case encoded size **per format**, and checks the
-  worst case against each framing's default frame limit and every limit the
+  worst case against each envelope's default frame limit and every limit the
   consumer configures, resolved from the schemas, `config.idp` and the
-  consumer's configuration. For `char[max 64]`: 1–258 bytes in `packed@1`
+  consumer's configuration. For `char[max 64]`: 1–258 bytes in `comline.packed@1`
   (a 1–2 byte length prefix, then up to 256 bytes of UTF-8), 2–770 bytes in
   `json@1` (quotes, then up to 12 bytes per character when escaped). The
   per-format rules come from the codegen kernel's layout plan, not repeated in

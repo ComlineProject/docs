@@ -137,7 +137,7 @@ today.
 1. **The title**, version and `//!` header, as today.
 2. **Package:** its id and edition (`specification_version`).
 3. **Settings:** the `config.idp` `settings`, then the package's wire
-   defaults (format, framing, handshake), each with where it comes from
+   defaults (format, envelope, handshake), each with where it comes from
    (`config.idp` or core's default), as a protocol's wire summary shows them.
 4. **Dependencies:** each with its pinned version, its source, a link to its
    docs (by the order above), and the modules the package uses.
@@ -161,7 +161,7 @@ what it declares.
 | `id` | the package id |
 | `edition` | the specification version |
 | `settings` | the settings tree: key paths and values |
-| `wire` | format, framing and handshake, each a value, its parameters and its source |
+| `wire` | format, envelope and handshake, each a value, its parameters and its source |
 | `code_generation` | each language and its version |
 | `registries` | each registry's name, and its URL unless it's private |
 
@@ -219,9 +219,9 @@ anchor per built-in**, the name itself:
   rest of the site (CLI, generators, runtimes) versions by anyway.
 - **The base is overridable** with `[doc] builtins = "…"`. That's its own key,
   because `links` is keyed by package and `builtins` could be one's name.
-- **Encodings and guarantees too.** A protocol's wire summary prints
-  `datagram@3`, `packed@1` and `comline@2`. Each links to its
-  [reference page](../../reference/wire/official-encodings.md), and each
+- **Wire entries and guarantees too.** A protocol's wire summary prints
+  `comline.call@3`, `comline.packed@1` and `comline.handshake@2`. Each links to its
+  [reference page](../../reference/wire/official-wire-profiles.md), and each
   guarantee row to where the guarantee is explained.
 - **Quiet links.** A link inside highlighted code keeps the token's colour,
   with no underline until hovered. Otherwise every table of types turns into a
@@ -250,7 +250,7 @@ Then each place that shows code, through the same tokenizer:
 | Enum variants | plain | names |
 | A settings unit's keys and values | plain | a key path, and a literal or name |
 | Unit headings and the module table's Item, `struct Greeting` | the kind is plain text | the kind as a keyword |
-| The wire summary's encodings | plain | linked ([above](#3-built-ins-link-to-the-reference)) |
+| The wire summary's wire entries | plain | linked ([above](#3-built-ins-link-to-the-reference)) |
 
 **The tokenizer** drops `i8` to `i64` and `bytes` from its built-ins. It
 also gains a token for operators and one for an interpolation in a message.

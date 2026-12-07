@@ -50,7 +50,7 @@ a protocol in Comline's sense.
 - **The generators produce the wrong clients.** This is decisive. Smithy's
   generators emit clients for Smithy *protocols* — AWS JSON, REST-JSON,
   RPC v2 CBOR. Comline's wire contract is its own: `IR_HASH` handshake
-  agreement, error ordinals on the wire, `@framing` selecting datagram or
+  agreement, error ordinals on the wire, `@envelope` selecting comline.call or
   JSON-RPC, and `@comline/runtime` / `comline-runtime` on each end. You would
   inherit excellent *type* generation and then still have to write every
   client, dispatcher and `serve` helper — which is the larger and more

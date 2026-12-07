@@ -6,7 +6,7 @@ form (below) · Relates to [packet dispatch](packet-dispatch/index.md#replies-bo
 
 **The question:** a function can return a value, return `()`, or return
 nothing. What does each mean, which combinations with errors make sense, and
-does every framing and transport support them all?
+does every envelope and transport support them all?
 
 Where things stand, checked against core:
 
@@ -17,11 +17,11 @@ Where things stand, checked against core:
   (`validation::array-of-dataless-type`).
 - **A one-way function that declares errors builds** (`function f() ! E;`),
   though with no reply, its errors can never reach the caller.
-- **Framing profiles** state how calls and errors travel (`calls`, `errors`),
+- **Envelope profiles** state how calls and errors travel (`calls`, `errors`),
   not whether replies exist.
-- **There's a precedent for checking a protocol against its framing:**
-  `validation::reverse-calls-need-framing` refuses calls in both directions
-  on a framing that can't tell requests from replies.
+- **There's a precedent for checking a protocol against its envelope:**
+  `validation::reverse-calls-need-envelope` refuses calls in both directions
+  on an envelope that can't tell requests from replies.
 
 ## Four forms
 
@@ -39,14 +39,14 @@ Where things stand, checked against core:
 - **Quiet calls** reply only on failure, as memcached's quiet commands do. They
   save the reply on success but can't confirm it.
 
-## What each framing carries
+## What each envelope carries
 
-| Framing | One-way | Quiet | `-> ()` | `-> T` | `! E` |
+| Envelope | One-way | Quiet | `-> ()` | `-> T` | `! E` |
 |---|---|---|---|---|---|
-| `datagram@1` (one call at a time) | yes | **no:** the caller can't tell whether to wait for a reply | yes | yes | yes |
-| `datagram@2` | yes; the frame can't mark it, the schema does | possible, since request ids match a late error to its call; no runtime implements it | yes | yes | yes |
+| `comline.call@1` (one call at a time) | yes | **no:** the caller can't tell whether to wait for a reply | yes | yes | yes |
+| `comline.call@2` | yes; the frame can't mark it, the schema does | possible, since request ids match a late error to its call; no runtime implements it | yes | yes | yes |
 | `jsonrpc@1` | yes, as a notification | **no:** JSON-RPC forbids any response to a notification, even an error | yes, `"result": null` | yes | yes |
-| Packet framings | yes | per framing | only with an acknowledgement (`@acknowledges`, or `comline.packet@1`'s control frame) | only with correlation, or a named reply packet | per framing |
+| Packet envelopes | yes | per envelope | only with an acknowledgement (`@acknowledges`, or `comline.packet@1`'s control frame) | only with correlation, or a named reply packet | per envelope |
 
 ## What each transport changes
 
@@ -58,25 +58,25 @@ Where things stand, checked against core:
 
 ## The rules
 
-1. **Framing profiles state what they carry:** a `replies` fact (none, one
+1. **Envelope profiles state what they carry:** a `replies` fact (none, one
    call at a time, or correlated), and whether quiet replies are supported,
    next to the existing `calls` and `errors`.
-2. **The build checks each function's form against its protocol's framing,**
-   as `reverse-calls-need-framing` does: `-> ()` and `-> T` need replies;
-   `! E` needs a framing that carries errors.
-3. **`function f() ! E;` is a build error for now:** no framing and runtime
+2. **The build checks each function's form against its protocol's envelope,**
+   as `reverse-calls-need-envelope` does: `-> ()` and `-> T` need replies;
+   `! E` needs an envelope that carries errors.
+3. **`function f() ! E;` is a build error for now:** no envelope and runtime
    support quiet calls yet, so the message suggests `-> ()`. It becomes the
-   quiet form on framings that declare support, once one does.
+   quiet form on envelopes that declare support, once one does.
 4. **[Transport fit](transports.md):** a quiet call needs reliable delivery,
-   from the transport or the framing. A one-way call over a transport that may
+   from the transport or the envelope. A one-way call over a transport that may
    lose messages is allowed; hover says it may be lost.
 5. **`()` only as a return type.** As a field, an argument or a union member
    it's a build error; for "maybe nothing", use `optional`.
-6. **The guide documents the forms** and what each framing carries.
+6. **The guide documents the forms** and what each envelope carries.
 
 Suggested diagnostic codes: `validation::one-way-cannot-raise`,
-`validation::unit-outside-return`, `validation::replies-need-framing`,
-`validation::errors-need-framing`.
+`validation::unit-outside-return`, `validation::replies-need-envelope`,
+`validation::errors-need-envelope`.
 
 ## Open
 
@@ -84,6 +84,6 @@ Suggested diagnostic codes: `validation::one-way-cannot-raise`,
   callback, a stream of errors, the next call's result), and how a caller
   learns earlier quiet calls succeeded (memcached sends a no-op and waits for
   its reply).
-- **Packet framings:** whether a named reply packet (`@reply`) is how `-> T`
+- **Packet envelopes:** whether a named reply packet (`@reply`) is how `-> T`
   is written there, designed with [packet dispatch](packet-dispatch/index.md).
-- **The facts' names and values** in the framing profiles.
+- **The facts' names and values** in the envelope profiles.

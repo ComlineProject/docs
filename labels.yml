@@ -52,7 +52,7 @@
 # Areas
 - name: wire
   color: bfdadc
-  description: "Formats, framings, handshakes"
+  description: "Formats, envelopes, handshakes"
 - name: compiler
   color: bfdadc
   description: "Parser, IR, CAS"
@@ -79,7 +79,7 @@
   description: "Versions and compatibility"
 - name: extensibility
   color: bfdadc
-  description: "Third-party encodings and generators"
+  description: "Third-party wire entries and generators"
 - name: testing
   color: bfdadc
   description: "Tests, fuzzing, conformance"

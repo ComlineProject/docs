@@ -5,18 +5,18 @@ solid and ready to build a `code` generator on; surface 4 (runtime API +
 generated protocol) has a worked design in §4 — `no_std`-first, borrowed
 generated types, memory configured once at setup, a zero-alloc call budget and a
 hardening baseline (§4.6), and every §4.4 decision (call addressing, error
-grouping, `synchronous` / one-way, transport / framing / format, per-call
+grouping, `synchronous` / one-way, transport / envelope / format, per-call
 settings) made. §4.3's trait-level types are built in `comline-runtime`'s
 `contract` module, with a MessagePack `WireFormat` (7b) and an end-to-end
 `Dispatch` round-trip test proving the surface fits (7c). The stubbed `setup/`
-layer is replaced by real `wire` (framing) + `transport` (`Transport` trait,
+layer is replaced by real `wire` (envelope) + `transport` (`Transport` trait,
 `InMemory` + `Tcp` impls) + `serve` (`Server<D, W>`) + `client` (`Client<T, W>`)
 modules (7d–7e), tested end to end over both transports. The §4.4 IR changes are
 landed in `comline-core` (drop `synchronous`, `Function.parameters`,
 `KindValue::Unit` — core#46; `throws: Vec<u16>` + error ordinals — core#47).
-Pluggable framing with a JSON-RPC impl (runtime#10 + comline-rust#8), the
-per-`protocol` `@framing` selector (comline-rust#9), and the `comline.toml`
-package-wide `default_framing` (generation#17 + comline-rust#10 + cli#27) are
+Pluggable envelope with a JSON-RPC impl (runtime#10 + comline-rust#8), the
+per-`protocol` `@envelope` selector (comline-rust#9), and the `comline.toml`
+package-wide `default_envelope` (generation#17 + comline-rust#10 + cli#27) are
 built; the default has since moved to `config.idp`'s `wire` key (see below). Open: the `Alloc` seam, the async layer (7f+) ·
 Affects
 `ComlineProject/core`, `ComlineProject/generation`, `ComlineProject/runtime`,
@@ -68,7 +68,7 @@ The variants a generator will actually match on:
   function annotations. (`synchronous` dropped — core#46; `throws`/ordinals —
   core#47.)
 - `Error { docstring, parameters, ordinal, imported_from, name, message, fields }`
-  — `ordinal` is this error's schema-global slot (the `u16` in the envelope's
+  — `ordinal` is this error's schema-global slot (the `u16` in the outcome's
   `err` id); `imported_from` is `Some(ns)` when the unit is a re-export slot
   for a `use`d foreign error a `throws` names (`<unresolved: Name>` if it
   couldn't be located), `None` for a local `error`
@@ -180,8 +180,8 @@ built and tested (no more `todo!()` on this path):
 
 - **Three layers, cleanly separated.** Transport (`transport::Transport` —
   frame-oriented `send` / `recv`, sync; `InMemory` mpsc + `Tcp` length-prefixed
-  stream impls) → framing (`wire` — `[call_id][request_id][params]` request,
-  `[request_id]` + `Envelope` response) → generated code (a `Dispatch` impl on
+  stream impls) → envelope (`wire` — `[call_id][request_id][params]` request,
+  `[request_id]` + `Outcome` response) → generated code (a `Dispatch` impl on
   the provider via `serve::Server`, a stub over `client::Client` on the
   consumer).
 - **Args are a serde value, not `dyn Any`.** `WireFormat::{encode, decode}` take
@@ -190,7 +190,7 @@ built and tested (no more `todo!()` on this path):
 - **The serialization axis is a trait.** `WireFormat`; `format::MsgPack` is the
   first impl. Nothing hard-codes `serde_json`.
 - **Request / response, not one type parameter.** `Client::call<P>(call_id, &P)`
-  returns `(Envelope<'_>, &W)` — the generated stub decodes `Ok` as `R` or maps
+  returns `(Outcome<'_>, &W)` — the generated stub decodes `Ok` as `R` or maps
   an `Err` ordinal to its schema-error enum, all under one `&mut self` borrow
   (one call outstanding; pipelining is additive).
 - **Sync core.** No `async_trait`, no tokio on the contract path — an async layer
@@ -198,17 +198,17 @@ built and tested (no more `todo!()` on this path):
 - **`Kind`** carries either an `Id(u16)` (index into the protocol's call list) or
   a `Named(&'static str)`; `Kind::resolve(&[&str])` maps either to an ordinal.
 
-**Framing is a pluggable axis** (built — [runtime#10](https://github.com/ComlineProject/runtime/pull/10) + [comline-rust#8](https://github.com/ComlineProject/comline-rust/pull/8)). `contract::Framing` is orthogonal to `WireFormat` — `Client<T, W, F>` / `Server<D, W, F>` are generic over one, default `DatagramFraming`. `framing::JsonRpcFraming` (std) is the name-oriented alternative: `{"jsonrpc":"2.0","method":…,"params":…,"id":N}`, a raised schema error → a JSON-RPC `error` object keyed by ordinal, pairs with `format::Json`. `Dispatch` writes into a `Reply` (framing-agnostic ok/err/fault/none) instead of an `Envelope` buffer, and exposes `calls()` so a method name resolves to an ordinal; the generated stub passes `Call::new(id, name)` (both addresses, the framing picks).
+**Envelope is a pluggable axis** (built — [runtime#10](https://github.com/ComlineProject/runtime/pull/10) + [comline-rust#8](https://github.com/ComlineProject/comline-rust/pull/8)). `contract::Envelope` is orthogonal to `WireFormat` — `Client<T, W, F>` / `Server<D, W, F>` are generic over one, default `Call1Envelope`. `envelope::JsonRpcEnvelope` (std) is the name-oriented alternative: `{"jsonrpc":"2.0","method":…,"params":…,"id":N}`, a raised schema error → a JSON-RPC `error` object keyed by ordinal, pairs with `format::Json`. `Dispatch` writes into a `Reply` (envelope-agnostic ok/err/fault/none) instead of an `Envelope` buffer, and exposes `calls()` so a method name resolves to an ordinal; the generated stub passes `Call::new(id, name)` (both addresses, the envelope picks).
 
-**A provider fault is a third response case, and every framing renders it itself.** `Envelope::Fault` sits beside `Ok` and `Err`, and `Framing::encode_response_fault` is a **required** trait method with no default. A default would have to pick some wire shape — a reserved ordinal, say — and every framing written afterwards would inherit it silently, including ones whose wire already has a native way to say "internal error". So each chooses: the datagram framing spends a tag byte (`[2]`), `JsonRpcFraming` uses JSON-RPC's own reserved `-32603 Internal error`. An ordinal is a `u16`, so the schema's error codes are all non-negative and can never collide with it. A reserved magic ordinal was rejected for exactly this reason: it would bake one framing's representation into the shared error space and leak it into all the others.
+**A provider fault is a third response case, and every envelope renders it itself.** `Outcome::Fault` sits beside `Ok` and `Err`, and `Envelope::encode_response_fault` is a **required** trait method with no default. A default would have to pick some wire shape — a reserved ordinal, say — and every envelope written afterwards would inherit it silently, including ones whose wire already has a native way to say "internal error". So each chooses: the comline.call envelope spends a tag byte (`[2]`), `JsonRpcEnvelope` uses JSON-RPC's own reserved `-32603 Internal error`. An ordinal is a `u16`, so the schema's error codes are all non-negative and can never collide with it. A reserved magic ordinal was rejected for exactly this reason: it would bake one envelope's representation into the shared error space and leak it into all the others.
 
-**A schema selects its framing** ([comline-rust#9](https://github.com/ComlineProject/comline-rust/pull/9)). `@framing = "jsonrpc"` on a `protocol` (frozen into `Protocol.parameters` as a `Property`, same path as `@timeout_ms` / `@provider` — no core change) makes the generator emit the JSON-RPC stack instead of the datagram one: `<Proto>Client` wraps `Client<T, W, JsonRpcFraming>`, `connect` / `serve` call `Client::connect_with_framing` / `Server::with_framing`, and the `Handshake` carries `framing.name()` rather than `FRAMING_DATAGRAM`. Absent / unrecognised keeps the datagram default byte-for-byte. Recognised: `jsonrpc`, `json-rpc`, `jsonrpc-2.0`, plus `datagram` to opt a single protocol back out.
+**A schema selects its envelope** ([comline-rust#9](https://github.com/ComlineProject/comline-rust/pull/9)). `@envelope = "jsonrpc@1"` on a `protocol` (frozen into `Protocol.parameters` as a `Property`, same path as `@timeout_ms` / `@provider` — no core change) makes the generator emit the JSON-RPC stack instead of the comline.call one: `<Proto>Client` wraps `Client<T, W, JsonRpcEnvelope>`, `connect` / `serve` call `Client::connect_with_envelope` / `Server::with_envelope`, and the `Handshake` carries `envelope.name()` rather than `ENVELOPE_CALL1`. Absent / unrecognised keeps the comline.call default byte-for-byte. Recognised: `jsonrpc`, `json-rpc`, `jsonrpc-2.0`, plus `comline.call@1` to opt a single protocol back out.
 
-**A package-wide default** ([generation#17](https://github.com/ComlineProject/generation/pull/17) + [comline-rust#10](https://github.com/ComlineProject/comline-rust/pull/10) + [cli#27](https://github.com/ComlineProject/cli/pull/27)). `comline.toml`'s `[generate] default_framing` (per-`[[generate.target]]` overridable) rides `GenRequest.default_framing` to the generator and applies to every protocol with no `@framing` of its own. Resolution is `@framing` → package default → datagram. The contract crate treats the value as an opaque name. The CLI validates it against `@framing`'s spellings and passes the canonical one, and each generator refuses a name it doesn't know rather than falling back to datagram ([cli#81](https://github.com/ComlineProject/cli/issues/81)).
+**A package-wide default** ([generation#17](https://github.com/ComlineProject/generation/pull/17) + [comline-rust#10](https://github.com/ComlineProject/comline-rust/pull/10) + [cli#27](https://github.com/ComlineProject/cli/pull/27)). `comline.toml`'s `[generate] default_envelope` (per-`[[generate.target]]` overridable) rides `GenRequest.default_envelope` to the generator and applies to every protocol with no `@envelope` of its own. Resolution is `@envelope` → package default → comline.call. The contract crate treats the value as an opaque name. The CLI validates it against `@envelope`'s spellings and passes the canonical one, and each generator refuses a name it doesn't know rather than falling back to comline.call ([cli#81](https://github.com/ComlineProject/cli/issues/81)).
 
-**Since moved into the package** ([package wire defaults](../proposals/package-wire-defaults.md): core#140, generation#83, cli#101). Both ends must agree on the framing, so it's the package's to declare, not a consumer's: `config.idp`'s `wire = { format = "...", framing = "..." }`. Core writes `wire.framing` into every protocol with no `@framing` of its own while building, so the frozen IR carries the resolved framing and `GenRequest.default_framing` is gone; a generator falls back to the built-in `datagram@2`. `GenRequest.wire_format` carries the package's format (`packed@1` by default) for the generated `Format`. `default_framing` in `comline.toml` is an error that hands back the `wire` line.
+**Since moved into the package** ([package wire defaults](../proposals/package-wire-defaults.md): core#140, generation#83, cli#101). Both ends must agree on the envelope, so it's the package's to declare, not a consumer's: `config.idp`'s `wire = { format = "...", envelope = "..." }`. Core writes `wire.envelope` into every protocol with no `@envelope` of its own while building, so the frozen IR carries the resolved envelope and `GenRequest.default_envelope` is gone; a generator falls back to the built-in `comline.call@2`. `GenRequest.wire_format` carries the package's format (`comline.packed@1` by default) for the generated `Format`. `default_envelope` in `comline.toml` is an error that hands back the `wire` line.
 
-**The wire is pinned by examples, not only by this prose.** The [wire corpus](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance) in the `runtime` repository holds byte-exact vectors for the name hash, the handshake, the envelope, both framings and both wire formats, including bytes that must be refused. They're the normative examples: where this page and a vector disagree, the vector is what peers speak. They're computed from `comline-runtime`, so a change to them is a wire change and shows in review. Every runtime proves its support against them; what each one passes is on its [language reference page](../reference/languages/index.md#runtimes-side-by-side).
+**The wire is pinned by examples, not only by this prose.** The [wire corpus](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance) in the `runtime` repository holds byte-exact vectors for the name hash, the handshake, the outcome, both envelopes and both wire formats, including bytes that must be refused. They're the normative examples: where this page and a vector disagree, the vector is what peers speak. They're computed from `comline-runtime`, so a change to them is a wire change and shows in review. Every runtime proves its support against them; what each one passes is on its [language reference page](../reference/languages/index.md#runtimes-side-by-side).
 
 Still open, to fix as part of this design:
 
@@ -255,7 +255,7 @@ struct ChatClient<C> { cs: C }
 impl<C: CallSystemConsumer> ChatClient<C> {
     fn send(&mut self, msg: Msg<'_>) -> Result<Ack, CallError<ChatSendError>> {
         self.cs.call(Kind::Id(0), &ChatSendParams { msg })   // encodes into a reused buffer,
-    }                                                        // decodes the ok/err envelope borrowed
+    }                                                        // decodes the ok/err outcome borrowed  
     // history → Kind::Id(1) …
 }
 
@@ -296,7 +296,7 @@ statically typed and the generator emits a named struct per function instead:
 | params | `struct <Proto><Fn>Params<'de> { … }` — one field per argument, in declaration order |
 | result | the return type directly (`Ack`, a primitive, …) |
 | error | `enum <Proto><Fn>Error { <Named>(<Named>), … }` — schema `!` errors only, or a `type` alias to `Infallible` when there are none; plus a per-protocol union `<Proto>Error`. The provider wraps in `Fault<E>` for a failure outside the schema, the client in `CallError<E>` for infra failure (§4.4) |
-| envelope | a small runtime type: `{ ok: R }` \| `{ err: { id: u16, body: &'de [u8] } }` (§4.4) |
+| outcome | a small runtime type: `{ ok: R }` \| `{ err: { id: u16, body: &'de [u8] } }` (§4.4) |
 
 The params struct **is** the message. It is a stack struct literal at the call
 site (zero cost), serialized in one pass straight into the call system's reused
@@ -311,7 +311,7 @@ Cases:
 
 - **Zero args** (`function poke();`) — no params struct; empty payload;
   `call(Kind::Id(n), &())`.
-- **Many args** — one struct, or a tuple where the framing wants positional
+- **Many args** — one struct, or a tuple where the envelope wants positional
   params (JSON-RPC arrays); field / element order is declaration order.
 - **`AbstractCall<M>`** — its only content was `{ settings, parameters }`. Per-call
   settings are deferred (§4.4), so `call` takes `&P` directly and `AbstractCall`
@@ -322,20 +322,20 @@ Cases:
 
 Shapes chosen for the §4.6 budget — sync core, write-into-buffer, borrowed
 decode. The trait-level ones landed in `comline-runtime`'s `contract` module
-(rollout step 7a); the MessagePack `WireFormat` in `format` (7b); the framing +
+(rollout step 7a); the MessagePack `WireFormat` in `format` (7b); the envelope +
 transport + `serve` path in `wire` / `transport` / `serve` (7d); the `client`
 side and a `Tcp` transport (7e). Rows below reflect what was built; only the
 `Alloc` seam is still open.
 
 | Add | Shape | For |
 |---|---|---|
-| `RuntimeError` | `enum { Transport, Serialization, Framing, Timeout, UnknownCall, Remote { id: u16 } }` — `core::error::Error`, **lifetime-free** (`'static`, storable) | replace `Result<T, ()>` everywhere |
+| `RuntimeError` | `enum { Transport, Serialization, Envelope, Timeout, UnknownCall, Remote { id: u16 } }` — `core::error::Error`, **lifetime-free** (`'static`, storable) | replace `Result<T, ()>` everywhere |
 | `trait Dispatch` | `fn dispatch<W: WireFormat>(&self, Kind, params: &[u8], &W, out: &mut dyn BufMut) -> Result<(), RuntimeError>` — sync; **generic over the format** (a `&dyn WireFormat` isn't object-safe — generic methods), the provider is generic over `D` anyway (no vtable) | provider call system holds `&D` and routes inbound frames to it |
-| `Client::call<P>` | `fn call<P: Serialize + ?Sized>(&mut self, call_id: u16, &P) -> Result<(Envelope<'_>, &W), RuntimeError>` — frames + sends, blocks for the reply, hands back the envelope (borrowing the recv buffer) **and** the format, both out of one `&mut self`. The generated stub decodes `Ok` → `R` or maps an `Err` ordinal → `CallError<E>`. Replaces `send_async_call<M>` (the one-type-param bug). *Built (7e); one call outstanding, pipelining additive.* |
+| `Client::call<P>` | `fn call<P: Serialize + ?Sized>(&mut self, call_id: u16, &P) -> Result<(Outcome<'_>, &W), RuntimeError>` — frames + sends, blocks for the reply, hands back the outcome (borrowing the recv buffer) **and** the format, both out of one `&mut self`. The generated stub decodes `Ok` → `R` or maps an `Err` ordinal → `CallError<E>`. Replaces `send_async_call<M>` (the one-type-param bug). *Built (7e); one call outstanding, pipelining additive.* |
 | `enum CallError<E>` | `{ App(E), Runtime(RuntimeError) }` + `From<RuntimeError>` | the one runtime type that adds infra failure to a schema-only error enum (§4.4) |
 | `enum Fault<E>` | `{ App(E), Internal }` + `From<E>` | its provider-side mirror: `Internal` is a failure the schema does not describe, which the caller sees as `RuntimeError::Provider` (§4.4) |
 | `trait WireFormat` | `encode<T: Serialize + ?Sized>(&self, &T, &mut dyn BufMut) -> Result<(), RuntimeError>` / `decode<'de, T: Deserialize<'de>>(&self, &'de [u8]) -> Result<T, RuntimeError>` — no `Vec` return, borrow on decode. `format::MsgPack` implements it over `rmp-serde` (7b, `std`-gated). | the serialization axis; the call system is generic over one |
-| `wire` framing | free fns — `encode_request` / `encode_request_header` (client frames the header then serializes params in after it) / `decode_request(&[u8]) -> Option<(u16, u64, &[u8])>` and the response pair (`request_id` + envelope). `no_std`, alloc-free, borrow on decode | one frame per message; datagram-oriented |
+| `wire` envelope | free fns — `encode_request` / `encode_request_header` (client frames the header then serializes params in after it) / `decode_request(&[u8]) -> Option<(u16, u64, &[u8])>` and the response pair (`request_id` + envelope). `no_std`, alloc-free, borrow on decode | one frame per message; datagram-oriented |
 | `trait Transport` + `Server` / `Client` | `Transport::{send(&[u8]), recv(&mut Vec<u8>)}` — sync, frame-oriented; `InMemory` (mpsc, `duplex()`) and `Tcp` (`u32`-length-prefixed stream, `MAX_FRAME`-bounded) impls under `std`. `Server<D, W>` holds `D` + `W` + 3 reused buffers; `Client<T, W>` owns the transport + format + request-id counter + 2 reused buffers | the provider loop and the consumer call side; `alloc`-gated (`Vec` buffers) |
 | wire envelope | `Envelope<'a>` — `Ok(&'a [u8])` \| `Err { id: u16, body: &'a [u8] }`, one tag byte (`0` / `1`) then `id` little-endian; `encode_ok` / `encode_err` / `decode` helpers | carry a raised error back to the client stub |
 | `trait BufMut` | `put_slice` (+ `put_u8` / `put_u16_le` / `put_u64_le` defaults); `Vec<u8>` impls it under `alloc`; **`SliceBuf<'a>`** wraps a fixed `&mut [u8]` with an `overflowed` flag for the no-`alloc` tier | the receive + encode buffers, **injected once at setup** (§4.6), reset not realloc'd per call |
@@ -354,7 +354,7 @@ deprecated in place, its slot never reused; a new function is appended. This is
 the protobuf field-number / Cap'n Proto ordinal discipline, and Comline's CAS +
 [automatic versioning](../reference/versioning.md) is what enforces it (a
 reorder or a slot reuse is a detectable breaking change). `Kind::Named` stays on
-the wire for debuggability and for framings that are name-oriented (JSON-RPC);
+the wire for debuggability and for envelopes that are name-oriented (JSON-RPC);
 `Kind::Id` is the compact form.
 
 #### Error grouping — **decided**
@@ -410,7 +410,7 @@ on a `rust#1.81.0` target — the trait is stable only from 1.81, while the Rust
 generator declares `rust#1.70.0` and writes it into every generated manifest.
 
 **On the wire — schema-global error ordinal.** *(Built — core#47.)* The
-envelope's `err` carries `{ id: u16, body: &'de [u8] }`. `id` is
+outcome's `err` carries `{ id: u16, body: &'de [u8] }`. `id` is
 `FrozenUnit::Error.ordinal` — **compiler-assigned at freeze** (`plan_error_space`
 in `incremental.rs`): local `error` decls take `0..N` in declaration order, and
 each foreign error a `throws` names is appended a re-export slot. `Function.throws`
@@ -468,14 +468,14 @@ belongs in the schema, and it is already carried by `_return`.
 **One-way means no *application* response.** TCP still gives byte-delivery;
 UDP / lossy transports are best-effort.
 
-#### Transport, framing & format — needs design
+#### Transport, envelope & format — needs design
 
 Three layers, mostly orthogonal, **none named in the schema**:
 
 | Layer | Examples |
 |---|---|
 | transport | TCP, UDP, QUIC, Unix socket, WebSocket, in-process |
-| framing / call system | JSON-RPC, a compact length-prefixed binary framing, gRPC-style |
+| envelope / call system | JSON-RPC, a compact length-prefixed binary envelope, gRPC-style |
 | serialization (`WireFormat`, §4.3) | JSON, MessagePack, bincode, CBOR |
 
 Per §4.6 the generated code is `serde`-only and codec-agnostic, so there is
@@ -498,17 +498,17 @@ config `FrozenUnit`, like `CodeGeneration`), or a schema `settings` block
 A one-way-only API can **waive** `reliable` / `ordered` — that is what makes it
 legal over UDP.
 
-**The runtime picks the concrete stack and checks it.** Transport + framing +
+**The runtime picks the concrete stack and checks it.** Transport + envelope +
 `WireFormat` are chosen at `.serving()` / `.connect()` (like §4.6's memory
 config). Setup **verifies the composed stack meets the declared requirements** —
 compile-time via generator options where it can, runtime assert otherwise
 (`reliable + ordered` → TCP / QUIC-stream / Unix / in-process qualify; raw UDP
 does not).
 
-**A connection handshake — built ([runtime#8](https://github.com/ComlineProject/runtime/pull/8) + [comline-rust#6](https://github.com/ComlineProject/comline-rust/pull/6)).** Each end sends `Handshake { ir_hash, wire_format, framing, capabilities }` as the first frame and `check`s the peer's — refuses (`RuntimeError::Handshake`) on an `ir_hash` / `wire_format` / `framing` mismatch (capability bits may differ). Catches "one end msgpack, the other JSON", which no-declaration otherwise leaves as garbage at runtime.
+**A connection handshake — built ([runtime#8](https://github.com/ComlineProject/runtime/pull/8) + [comline-rust#6](https://github.com/ComlineProject/comline-rust/pull/6)).** Each end sends `Handshake { ir_hash, wire_format, envelope, capabilities }` as the first frame and `check`s the peer's — refuses (`RuntimeError::Handshake`) on an `ir_hash` / `wire_format` / `envelope` mismatch (capability bits may differ). Catches "one end msgpack, the other JSON", which no-declaration otherwise leaves as garbage at runtime.
 
-- `wire_format` / `framing` are carried as an **FNV-1a `name_hash` of a name**, not a numeric id — `WireFormat::name()` (`"msgpack@1"`), a user add-on picks a namespaced name; no central id registry. Names are versioned `name@major`: `json@1`, `msgpack@1`, `datagram@1`, `jsonrpc@1` ([runtime#20](https://github.com/ComlineProject/runtime/pull/20)), so a later `msgpack@2` can never be mistaken for `msgpack@1`. `Handshake` stays fixed-size (31 bytes) and `Copy`.
-- **A declared axis** ([runtime#18](https://github.com/ComlineProject/runtime/issues/18)). `Handshake` is a trait; this frame is `comline@1` (`ComlineHandshake` over `HandshakeFrame`), and `none` (`NoHandshake`) sends nothing. A protocol picks one with `@handshake`, else the package's `handshake` in `config.idp`, else `comline@1`; giving up what the handshake checks needs `@unverified` and the consumer's acceptance. `Client::connect` / `Server::serve` take the `IR_HASH` and run `comline@1`; `connect_with` / `serve_with` take any handshake; `Client::new_unverified` / `Server::serve_unverified` skip it at the call site. The generator emits `<Proto>Client::connect` and `<Proto>Dispatcher::serve` with the declared one.
+- `wire_format` / `envelope` are carried as an **FNV-1a `name_hash` of a name**, not a numeric id — `WireFormat::name()` (`"msgpack@1"`), a user add-on picks a namespaced name; no central id registry. Names are versioned `name@major`: `json@1`, `msgpack@1`, `comline.call@1`, `jsonrpc@1` ([runtime#20](https://github.com/ComlineProject/runtime/pull/20)), so a later `msgpack@2` can never be mistaken for `msgpack@1`. `Handshake` stays fixed-size (31 bytes) and `Copy`.
+- **A declared axis** ([runtime#18](https://github.com/ComlineProject/runtime/issues/18)). `Handshake` is a trait; this frame is `comline.handshake@1` (`Handshake1` over `HandshakeFrame`), and `none` (`NoHandshake`) sends nothing. A protocol picks one with `@handshake`, else the package's `handshake` in `config.idp`, else `comline.handshake@1`; giving up what the handshake checks needs `@unverified` and the consumer's acceptance. `Client::connect` / `Server::serve` take the `IR_HASH` and run `comline.handshake@1`; `connect_with` / `serve_with` take any handshake; `Client::new_unverified` / `Server::serve_unverified` skip it at the call site. The generator emits `<Proto>Client::connect` and `<Proto>Dispatcher::serve` with the declared one.
 - **`ir_hash` is canonical** ([core#49](https://github.com/ComlineProject/core/pull/49) + generation#18 + comline-rust#11) — `comline_core::schema::ir::frozen::schema_ir_hash`: BLAKE3 over the schema's CBOR encoding (the CAS's own blob serialization), folded to `u64`. Every generator embeds the same value, so two ends generated from one schema agree regardless of target language. Replaced each generator's FNV-over-`Debug` fingerprint.
 - Still open: a `WarnOnly` middle mode (exchange, log, proceed) for migrations.
 
@@ -517,8 +517,8 @@ The schema's transport requirements still constrain *your* stack selection at se
 **Datagram vs stream is the one real structural fork.** Stream (TCP,
 QUIC-stream, Unix) → framing length-prefixes for message boundaries. Datagram
 (UDP, QUIC-datagram) → one message per datagram, size-bounded; request/response
-then needs the framing to own correlation + retransmit + dedup, or to restrict
-to one-way. A framing declares stream-vs-datagram, a transport declares what it
+then needs the envelope to own correlation + retransmit + dedup, or to restrict
+to one-way. An envelope declares stream-vs-datagram, a transport declares what it
 provides, setup checks compat. QUIC's stream *and* datagram multiplexing is a
 later opportunity, not now.
 
@@ -585,7 +585,7 @@ measures below. Open: the arena `Alloc` mode ships after the global-default one.
 // configure once — or skip it entirely under the `alloc` feature, where
 // `Server::new` just grows a `Vec<u8>` for each reused buffer.
 let mut server = Server::new(ChatDispatcher(MyChat), MsgPack);
-    // .with_buffers(recv, envelope, response)  // no-alloc: three &mut [u8; N]
+    // .with_buffers(recv, outcome, response)   // no-alloc: three &mut [u8; N]
     // .with_arena(&mut region)                 // opt-in: bump region, reset per call
 server.serve(&mut transport, IR_HASH)?;    // transport: any `Transport` impl
 
@@ -620,7 +620,7 @@ The error path may allocate.
 7e's `Client::call` and `Server::serve_one` already hold to this — request-id
 counter aside, they only `clear()` and refill buffers they own. Still to close:
 the dispatcher needs a reusable scratch for the reply body before it becomes an
-`Envelope` (the per-arm `Vec` in the hand-written test dispatchers) — either a
+`Outcome` (the per-arm `Vec` in the hand-written test dispatchers) — either a
 buffer `serve` hands down or one the generated dispatcher owns.
 
 #### Memory
@@ -672,12 +672,12 @@ The repo decision folds `core_no-std` into a `std` feature on one crate:
 
 | Tier | Has | Contents |
 |---|---|---|
-| **core** (`no_std`, no `alloc`) | — | `contract/` — `Dispatch`, `WireFormat`, `RuntimeError`, `Kind`, `BufMut` + `SliceBuf`, `Envelope`, `CallError` — plus `wire` framing. Pure `(&[u8], id) -> Result<(), _>` transforms over injected buffers. *(Built: 7a + 7d.)* |
+| **core** (`no_std`, no `alloc`) | — | `contract/` — `Dispatch`, `WireFormat`, `RuntimeError`, `Kind`, `BufMut` + `SliceBuf`, `Outcome`, `CallError` — plus `wire` envelope. Pure `(&[u8], id) -> Result<(), _>` transforms over injected buffers. *(Built: 7a + 7d.)* |
 | **`alloc`** feature | `alloc` | `serve::Server`, `client::Client`, the `transport::Transport` trait, owned generated types, the `Alloc` seam. *(Built: 7d–7e; `Alloc` open.)* |
 | **`std`** feature | `std` | `format::MsgPack`, `transport::{InMemory, Tcp}`, `package_abi`; later — `AsyncDispatch` + executor, blocking wrappers. *(Built: 7b MsgPack, 7d InMemory, 7e Tcp.)* |
 
 **Transport is not in the `no_std` core** — an embedded target hands the runtime
-bytes in and takes bytes out itself. The `no_std` runtime *is* framing + dispatch
+bytes in and takes bytes out itself. The `no_std` runtime *is* envelope + dispatch
 + (de)serialization over borrowed, injected buffers. Generated code
 (`comline-rust` output) targets the core traits and is `#![no_std]` +
 `extern crate alloc` by default; `std` conveniences are additive.
@@ -739,16 +739,16 @@ Surfaces 1–3 are ready to build a `code` generator on now (`comline-typescript
 rollout step 4). Surface 4's design decisions are **all made** (§4.4 + §4.6);
 what remains is below the decision line:
 
-- **§4.4** — the design is settled, the `WireFormat` / `Transport` / framing
+- **§4.4** — the design is settled, the `WireFormat` / `Transport` / envelope
   trait signatures are built (7b–7e), and the IR changes the decisions imply are
   landed (`Function.parameters`, `KindValue::Unit`, drop `synchronous` — core#46;
   `throws: Vec<u16>` + error ordinals — core#47). The connection handshake
   (runtime#8 + comline-rust#6) with a canonical `ir_hash` from `core`
-  (core#49 + generation#18 + comline-rust#11), pluggable framing incl. JSON-RPC
-  (runtime#10 + comline-rust#8), the per-`protocol` `@framing` selector on the
+  (core#49 + generation#18 + comline-rust#11), pluggable envelope incl. JSON-RPC
+  (runtime#10 + comline-rust#8), the per-`protocol` `@envelope` selector on the
   generated `connect` / `serve` helpers (comline-rust#9), and its package-wide
   default (generation#17 + comline-rust#10 + cli#27; now `config.idp`'s
-  `wire.framing`, core#140) are built. Multi-`throws` (`! A, B`) is
+  `wire.envelope`, core#140) are built. Multi-`throws` (`! A, B`) is
   built: the grammar carries `first` + `rest` (the shape `ArgumentList` and
   `DottedPath` already used for a non-empty comma list), so a bare `!` and a
   trailing comma stay parse errors, while `Function.throws` was already a

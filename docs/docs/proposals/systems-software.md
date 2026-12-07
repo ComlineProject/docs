@@ -21,9 +21,9 @@ exact-layout format and target constraints; 3 and 4 later.
 
 Where things stand:
 
-- **The Rust runtime's lowest tier** is `no_std` with no allocator: framing,
+- **The Rust runtime's lowest tier** is `no_std` with no allocator: envelope,
   dispatch and decoding over buffers the caller provides
-  ([runtime contract](../design/core-target-contract.md)). `packed@1` needs no
+  ([runtime contract](../design/core-target-contract.md)). `comline.packed@1` needs no
   allocator.
 - **Decoders are hardened:** a hostile length is refused before allocating,
   buffers are zeroed after each call, and generated code forbids `unsafe`.
@@ -40,7 +40,7 @@ Where things stand:
 For shared memory, ioctl structures and reading values in place, both sides
 need the same bytes at the same offsets. No current format gives that:
 
-| | `packed@1` | An exact-layout format |
+| | `comline.packed@1` | An exact-layout format |
 |---|---|---|
 | Layout | fields one after another, no padding | fixed offsets, with alignment and padding as the target's C ABI lays them out |
 | Lengths | varint prefixes | none: everything fixed-size |
@@ -188,7 +188,7 @@ the schema. It's needed for 4, and useful for 2.
 
 Bit fields, byte order per field and fixed offsets are a different kind of
 format from what Comline has. When 3 is taken up, it likely starts from
-[packet dispatch](packet-dispatch/index.md)'s legacy framings.
+[packet dispatch](packet-dispatch/index.md)'s legacy envelopes.
 
 ## Prior art
 

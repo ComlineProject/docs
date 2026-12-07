@@ -157,7 +157,7 @@ flowchart TD
 | `dep_<name>` | tree | A dependency vendored into the commit: its own `schema_<n>` trees and a `manifest` blob with its verified content hash. Written by builds that include dependency support. |
 | `config` | blob | The frozen `config.idp`, as a list of units. |
 | `docs` | blob | The `//!` headers: the package's, and each module's by path. Only written when there is at least one. |
-| `facts` | blob | The version's compatibility history, for `comline@2`. |
+| `facts` | blob | The version's compatibility history, for `comline.handshake@2`. |
 
 `dep_<name>` trees mean a version can be rebuilt from its commit alone, without
 resolving the dependencies again.
@@ -333,7 +333,7 @@ string such as `0.3.0-dev.2`, or a commit hash (the full 64 characters, or a
 prefix of 4 or more that matches one commit). They walk the chain from
 `refs/heads/main` through each commit's first parent.
 
-### The `comline@2` facts
+### The `comline.handshake@2` facts
 
 The `facts` blob stores a version's **history**: for each protocol (keyed by
 `namespace::Protocol`), the release at which it last had a breaking change
@@ -341,9 +341,9 @@ The `facts` blob stores a version's **history**: for each protocol (keyed by
 These need history, so a build records them. Both name releases; a build
 between releases carries the lines of the release it leads to.
 
-The rest of what `comline@2` exchanges is computed from the version itself when
+The rest of what `comline.handshake@2` exchanges is computed from the version itself when
 read, not stored: the package `id` from `config.idp`, each protocol's shape
-hash, and each encoding's name and parameter hash (both blake3, as hex).
+hash, and each wire entry's name and parameter hash (both blake3, as hex).
 
 See [Compatibility facts](../../reference/versioning.md#compatibility-facts) for
 what they mean and how they are compared. The `config.idp` keys are in the
@@ -375,7 +375,7 @@ The next build after such a merge joins the two heads back into one line:
   commits stay in `.comline/objects` and stay reachable through the second
   parent.
 
-Wire numbers for protocols and functions arrive with `comline@2`. They will be
+Wire numbers for protocols and functions arrive with `comline.handshake@2`. They will be
 assigned against the last release the same way, so the build that reconciles
 renumbers the ones added since that release too.
 

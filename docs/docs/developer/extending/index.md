@@ -14,7 +14,7 @@ listed under [What isn't built](#what-isnt-built).
 | You want to | What it is | Declared in the schema? | Guide |
 | --- | --- | --- | --- |
 | Encode values another way | a **format** | yes, by name, in `config.idp` | [Formats](formats.md) |
-| Frame calls another way | a **framing** | yes, by name, in `config.idp` | [Framings](framings.md) |
+| Frame calls another way | a **envelope** | yes, by name, in `config.idp` | [Envelopes](envelopes.md) |
 | Open a connection with your own hello | a **handshake** | yes, by name, in `config.idp` | [Handshakes](handshakes.md) |
 | Generate code for another language | a **generator** | no, it is a program | [Generators](generators.md) |
 | Carry frames over another medium | a **transport** | no, it is runtime code | [Transports](transports.md) |
@@ -22,38 +22,38 @@ listed under [What isn't built](#what-isnt-built).
 
 ## The rules behind it
 
-- **Official and third-party extensions use the same mechanism.** `packed@1`,
-  `datagram@2` and `comline@1` are declared the way `com.acme.lines@1` would
-  be: by an `encodings` entry in a `config.idp`. The official ones come from a
+- **Official and third-party extensions use the same mechanism.** `comline.packed@1`,
+  `comline.call@2` and `comline.handshake@1` are declared the way `com.acme.lines@1` would
+  be: by an entry under `wire.declares` in a `config.idp`. The official ones come from a
   package built into the toolchain, as `std` does. See the
   [design](../../proposals/extensibility.md).
-- **Only what changes the bytes on the wire is declared.** Formats, framings
+- **Only what changes the bytes on the wire is declared.** Formats, envelopes
   and handshakes are named, versioned and profiled, because two peers have to
   agree on them. Transports and dispatchers don't change the bytes, so they
   are plain code in your program.
-- **Names are namespaced.** A third-party encoding is named like
+- **Names are namespaced.** A third-party wire entry is named like
   `com.acme.lines@1`: lowercase segments joined by dots, at least two, then
   `@` and a whole number. A bare name such as `json@1` is reserved for the
   official package, and `comline build` rejects it anywhere else.
-- **Proof is optional but visible.** An encoding can ship test vectors that
+- **Proof is optional but visible.** A wire entry can ship test vectors that
   prove an implementation, run with [`comline conformance`](../../reference/tools/cli/index.md#commands).
-  Nothing forces you to write them, but a format or framing without them, and
+  Nothing forces you to write them, but a format or envelope without them, and
   a handshake whose profile doesn't state what it establishes, give up a
   guarantee that the schema must mark with `@unverified`. See
   [Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee).
 
 ## How the pieces connect
 
-For an encoding, the same name travels through four steps:
+For a wire entry, the same name travels through four steps:
 
-1. **A package declares it** under `encodings` in `config.idp`, with a kind
+1. **A package declares it** under `wire.declares` in `config.idp`, with a kind
    and a profile, and optionally a suggested type per language.
-2. **A schema uses it** by name: in `wire`, `handshake`, `@framing` or
-   `@handshake`.
+2. **A schema uses it** by name: in `wire.format`, `wire.envelope`,
+   `wire.handshake`, `@envelope` or `@handshake`.
 3. **A consumer maps it** to a type in each target language, in
    `comline.toml`, when the package didn't already suggest one.
-4. **Generated code uses that type** where it would use `Datagram2Framing` or
-   `ComlineHandshake`. An encoding that is used but has no mapping for a
+4. **Generated code uses that type** where it would use `Call2Envelope` or
+   `Handshake1`. A wire entry that is used but has no mapping for a
    target is a generation error. There is no fallback.
 
 ## Registry names
@@ -73,4 +73,4 @@ generator or a dependency is a local path or a git dependency you name.
 - **Playground UI for external generators.** The playground can run a WASI
   generator in a worker, with the CLI's limits, but nothing in its interface
   reaches that yet. See [Generators](generators.md#the-playground).
-- **A registry** for encodings and generators, as above.
+- **A registry** for wire entries and generators, as above.

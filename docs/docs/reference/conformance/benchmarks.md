@@ -33,9 +33,9 @@ buffer, I/O) is outside.
 | File | Measures | Ids |
 | --- | --- | --- |
 | `formats.json` | encode and decode per format, per shape (`small-scalar`, `string-heavy`, `nested`, `large-array`, `enum-heavy`) | `format/<encode\|decode>/<shape>/<format>` |
-| `framings.json` | framing encode and decode per framing, per payload size | `framing/<encode\|decode>/<framing>/<size>` |
+| `envelopes.json` | envelope encode and decode per envelope, per payload size | `envelope/<encode\|decode>/<envelope>/<size>` |
 | `handshake.json` | the handshake frame: encode, decode, check | `handshake/<encode\|decode\|check>` |
-| `comline2.json` | the `comline@2` hello: encode, decode, answer | `comline2/<encode\|decode\|answer>` |
+| `handshake2.json` | the `comline.handshake@2` hello: encode, decode, answer | `handshake2/<encode\|decode\|answer>` |
 | `connection.json` | one connection step: issue a call, receive its reply | `connection/step` |
 
 The files use the [conformance vectors'](wire.md) value encoding, plus a
@@ -104,7 +104,7 @@ writes its report as an artifact only.
   "commit": "<the measured commit>",
   "toolchain": "rustc 1.100.0-nightly (787af2b8c 2026-08-25)",
   "metric": "instructions",
-  "benches": { "format/encode/small-scalar/packed@1": { "ir": 123 } }
+  "benches": { "format/encode/small-scalar/comline.packed@1": { "ir": 123 } }
 }
 ```
 

@@ -20,13 +20,13 @@ flowchart TB
     TS --> TR
 ```
 
-The protocol logic that has to be byte-identical everywhere (framing, request
+The protocol logic that has to be byte-identical everywhere (envelope, request
 ids, the handshake's frames) is written once, in Rust: `comline-runtime` is
 the [shared runtime core](../../proposals/shared-runtime-core/index.md), and
 its [C ABI](../../reference/languages/c-abi.md) exposes it to other languages. The
-TypeScript runtime loads it as WebAssembly for its built-in framings, and falls
+TypeScript runtime loads it as WebAssembly for its built-in envelopes, and falls
 back to its own TypeScript implementation where the core can't load (a strict
-content security policy, say) or for a framing of your own; both paths behave
+content security policy, say) or for an envelope of your own; both paths behave
 the same and are tested the same. Codecs, generated types and transports stay
 in each language.
 
@@ -36,5 +36,5 @@ TypeScript peer generated from one schema speak the same bytes.
 
 See [Language Guides](../../languages/index.md) for the practical,
 per-language next step: spawning a client, serving a protocol, and the
-concrete framing and wire-format API. This page stays the conceptual
+concrete envelope and wire-format API. This page stays the conceptual
 overview.

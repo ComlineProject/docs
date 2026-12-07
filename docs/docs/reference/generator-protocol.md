@@ -63,31 +63,31 @@ Generate one target. A `GenerateRequest` holds:
 | `schemas` | list of (namespace, frozen units) | every schema in the package, as compiled IR |
 | `package` | `{ name, version }` | package identity, for the manifest a `Lib` build emits; unused by `Code` |
 | `target` | `{ language, version }` | the language and version the target declared; also what selected this generator |
-| `wire_format` | string | the package's wire format, canonical: `packed@1` (the default), `json@1` or `msgpack@1` |
+| `wire_format` | string | the package's wire format, canonical: `comline.packed@1` (the default), `json@1` or `msgpack@1` |
 | `external_std` | bool | reference `std` as its own crate instead of inlining it; only a generator that knows how acts on it |
 | `validate_on_decode` | `Off`, `Collect` or `First` | whether decoding runs `@validators` checks |
 | `async_api` | bool | async handlers and senders for protocols on a connection |
-| `encodings` | map name to mapping | the implementation of each encoding, in this target's language |
+| `wire` | map name to mapping | the implementation of each wire entry, in this target's language |
 | `facts` | `PackageFacts`, optional | the package version's facts: wire numbers, release lines and hashes; only for a package with a protocol that needs them, absent otherwise |
 | `dependencies` | list of strings | the names the package gives its dependencies, `std` always among them; empty for a package without any |
 | `provenance` | map namespace to `Own`, `Dependency(name)` or `Std` | which package each schema came from, keyed by namespace in the `::` form (`greeting::hello`) |
 
-- The framing isn't a field. Core writes the package's framing into each
-  protocol's IR as its `framing` property.
+- The envelope isn't a field. Core writes the package's envelope into each
+  protocol's IR as its `envelope` property.
 - A mapping is `{ type_path, package?, version? }`: the type implementing the
   encoding, and optionally the package it comes from and the version
-  requirement. The keys are canonical names (`jsonrpc`, `datagram`,
-  `datagram@2` for the official ones, the declared name for others). The CLI
+  requirement. The keys are canonical names (`jsonrpc@1`, `comline.call@1`,
+  `comline.call@2` for the official ones, the declared name for others). The CLI
   fills the map from the package's declarations and the consumer's overrides
-  ([Map it to a type](../developer/extending/encodings.md#5-map-it-to-a-type)).
+  ([Map it to a type](../developer/extending/wire.md#5-map-it-to-a-type)).
 - `mode` is `Code` or `Lib`. `dylib` isn't part of the protocol today.
 - **Dependencies' schemas** are in `schemas` with the package's own, under
   namespaces prefixed with the dependency's name, and are generated the same
   way. Their protocols aren't the package's, though: a generator doesn't put
   them on the package's connection. `provenance` says which schema is whose;
   for a schema it has no entry for, `dependencies` is the fallback.
-- **`facts`** is set when a protocol's framing calls by wire number
-  (`datagram@3`) or its handshake compares schemas per protocol (`comline@2`).
+- **`facts`** is set when a protocol's envelope calls by wire number
+  (`comline.call@3`) or its handshake compares schemas per protocol (`comline.handshake@2`).
   They come from the package's build history, never from the schemas alone, so
   the numbers match what peers of other versions use. For the working tree they
   are what its next build would record.
@@ -102,7 +102,7 @@ left out when empty, so a request from an older sender still decodes. A
 | `version` | the version these are the facts of: `0.3.0`, `0.4.0-dev.2` |
 | `protocols` | the package's own protocols, in schema and declaration order, each `{ path, namespace, name, line, number, shape_hash, functions }`: `line` is the release it last broke at, `number` its wire number, unique in the package, and `shape_hash` the blake3 hex of its wire shape |
 | `functions` (per protocol) | each `{ name, since, number }`: the release it first appeared in, and its wire number, unique in its protocol |
-| `encodings` | every encoding the protocols use, by kind then name, each `{ kind, name, params, param_hash }`: `kind` is `format`, `framing` or `handshake`, `name` is canonical, and `param_hash` is the blake3 hex of the kind, name and parameters |
+| `wire_entries` | every wire entry the protocols use, by kind then name, each `{ kind, name, params, param_hash }`: `kind` is `format`, `envelope` or `handshake`, `name` is canonical, and `param_hash` is the blake3 hex of the kind, name and parameters |
 
 ### `Render`
 

@@ -1,6 +1,6 @@
-# `comline@2`
+# `comline.handshake@2`
 
-`comline@2` compares what each version's history records
+`comline.handshake@2` compares what each version's history records
 ([core#119](https://github.com/ComlineProject/core/issues/119)), not the
 whole IR:
 
@@ -9,7 +9,7 @@ whole IR:
 - for each protocol: its **wire number**, its **line** (the release at
   which it last broke) and its **wire-shape hash**;
 - for each function: its **wire number**;
-- for each encoding (format, framing, the handshake itself): its
+- for each wire entry (format, envelope, the handshake itself): its
   **parameter hash**, which covers its name and parameters.
 
 The namespace isn't compared, so renaming one doesn't stop peers from
@@ -18,7 +18,7 @@ connecting.
 ## What decides
 
 1. Different package ids: refused.
-2. Different encodings (format, framing or handshake, by parameter hash):
+2. Different wire entries (format, envelope or handshake, by parameter hash):
    refused.
 3. Per protocol both ends have:
    - **Lines differ:** the protocol broke between the two versions, so it's
@@ -43,7 +43,7 @@ generated code builds it when a connection opens, from the protocols given to
 the other side's protocols, which it calls (all of them, so the peer refuses
 those it doesn't have). A protocol both ends provide
 (`@provider = Multiple`) is listed once, and the entries stay ascending by
-number. The rest of the Hello, the package, the version and the encodings, is
+number. The rest of the Hello, the package, the version and the wire entries, is
 the same whichever protocols it lists. A package that provides all of them
 sends the Hello the whole connection always did, byte for byte.
 
@@ -63,13 +63,13 @@ A connection carries exactly what its Hello lists:
   list: the peer's refusal is almost certainly a mistake in the application.
   An entry carries no direction, so the runtime can't tell a protocol listed to be
   called from one listed to be provided; the generated code, which knows
-  `@provider`, provides only what its side declares. Without a `comline@2`
-  Hello (`comline@1`, `none`, a connection opened by hand) there is no result to
+  `@provider`, provides only what its side declares. Without a `comline.handshake@2`
+  Hello (`comline.handshake@1`, `none`, a connection opened by hand) there is no result to
   check against.
 
 ## Parameters
 
-Written in `@handshake` or `handshake`'s dictionary form
+Written in `@handshake` or `wire.handshake`'s dictionary form
 ([usage resolution](index.md#usage-resolution)), each value a string or a bare word in `@handshake`,
 and a string in `config.idp`. Defaults first:
 
@@ -85,7 +85,7 @@ Each end applies its own policies, and either end's refusal counts. With
 refused.
 
 An unknown parameter or value is a build error, and so is any parameter on a
-handshake that takes none: `comline@1`, `none`, and for now a handshake a
+handshake that takes none: `comline.handshake@1`, `none`, and for now a handshake a
 package declares, whose profile can't state parameters.
 
 ### Hashing and changing them
@@ -117,7 +117,7 @@ and peers on it keep connecting.
     sequenceDiagram
         participant C as Initiator (consumer)
         participant S as Responder (provider)
-        C->>S: Hello: package, encodings, protocols
+        C->>S: Hello: package, wire, protocols
         S->>C: Answer: per protocol, accepted (+ missing functions) or refused
         C->>S: Verdict: accept (+ protocols it refuses) or refuse
     ```
@@ -151,7 +151,7 @@ major, minor, patch. Bytes after a message's last field make it malformed.
 | `exchange` | 1: `00` offer, `01` symmetric |
 | package id | 16 |
 | package version | a release, then the pre-release (`dev.2`): length varint + UTF-8, `00` for none |
-| encodings | count, then each: kind (1: `00` format, `01` framing, `02` handshake) + parameter hash (16), ascending |
+| wire | count, then each: kind (1: `00` format, `01` envelope, `02` handshake) + parameter hash (16), ascending |
 | protocols | count, then each: number, line (a release), shape hash (16), function numbers (count + numbers, ascending), ascending by number |
 
 **Answer** (type `02`, from the responder under `offer`):
@@ -188,10 +188,10 @@ Stable: a code is never renumbered or reused.
 | Code | Reason | About | When |
 | --- | --- | --- | --- |
 | 1 | `malformed` | connection | The peer's message didn't parse. |
-| 2 | `handshake_version` | connection | The peer speaks another handshake version, such as a `comline@1` frame. |
+| 2 | `handshake_version` | connection | The peer speaks another handshake version, such as a `comline.handshake@1` frame. |
 | 3 | `exchange_mismatch` | connection | The two ends declare different `exchange` values. |
 | 4 | `package_mismatch` | connection | The package ids differ. |
-| 5 | `encoding_mismatch` | connection | The encodings' parameter hashes differ. |
+| 5 | `wire_mismatch` | connection | The wire entries' parameter hashes differ. |
 | 6 | `line_mismatch` | a protocol | The protocol's lines differ. |
 | 7 | `same_version_differs` | a protocol | The versions are equal but the shape hash differs, under `same_version_differs = refuse`. |
 | 8 | `newer_consumer` | a protocol | The consumer has functions the provider lacks, under `newer_consumer = refuse`. |
@@ -209,7 +209,7 @@ these are `Negotiated.accepts` and `checkProvide`, `buildHello` and `accepts`.
 
 ## Proven by
 
-The `handshake-comline2` vectors in the runtime's corpus
+The `handshake-2` vectors in the runtime's corpus
 ([vectors](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance/spec/vectors)):
 
 - every message type, with byte-exact encodings and malformed variants;
@@ -220,6 +220,6 @@ The `handshake-comline2` vectors in the runtime's corpus
   an answer that goes beyond its offer, and a verdict refusing a protocol
   never listed.
 
-`comline@2`'s profile states `schema_agreement` and `encoding_agreement`,
+`comline.handshake@2`'s profile states `schema_agreement` and `wire_agreement`,
 proven by an accepted peer and by peers refused for a moved line, another
-package, other encodings or another exchange.
+package, other wire entries or another exchange.

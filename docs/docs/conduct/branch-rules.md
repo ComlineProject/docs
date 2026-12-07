@@ -22,7 +22,7 @@ repositories follow as they gain gates.
   - The conformance vectors pass through it from Rust, from C (static,
     dynamic, sanitized) and from Node (`wasm32`).
 - `ffi miri`: the C ABI's tests under Miri.
-- `fuzz (decode_no_panic)`, `fuzz (framing_decode)`,
+- `fuzz (decode_no_panic)`, `fuzz (envelope_decode)`,
   `fuzz (packed_canonical)`, `fuzz (seed_vs_derive)`, `fuzz (stream_split)`,
   `fuzz (ffi_feed)`, `fuzz (ffi_vs_core)`: 60 seconds per target.
 - `instruction counts`: no benchmark, the core's or the C ABI's, grows more
