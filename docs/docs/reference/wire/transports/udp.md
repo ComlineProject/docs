@@ -41,14 +41,14 @@ that against a transport's limit at build is tracked in
 - **One-way calls** are lost unnoticed. That suits telemetry, not commands.
 - **Errors and faults** travel in replies, so a lost one is a timeout too.
 - **The handshake waits without a limit**, so one lost handshake frame hangs
-  `connect` and `accept` ([runtime#TBD-handshake]). Until that's fixed, bound
+  `connect` and `accept` ([runtime#132](https://github.com/ComlineProject/runtime/issues/132)). Until that's fixed, bound
   the handshake yourself, for example with a timeout around the async
   `connect`.
 
 ## Duplicates and reordering
 
 - **A duplicated request runs twice**, since requests aren't deduplicated by
-  request id ([runtime#TBD-dup]).
+  request id ([runtime#131](https://github.com/ComlineProject/runtime/issues/131)).
 - **A duplicated or late reply is dropped** as stale.
 - **Reordering** can't overtake a reply with what it depends on, but two
   independent requests, such as one-way calls, may be handled in the opposite

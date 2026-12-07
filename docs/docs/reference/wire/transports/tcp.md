@@ -40,14 +40,14 @@ Each frame is `[len: u32 LE][len bytes]`
 - **Latency.** The runtime doesn't set `TCP_NODELAY`, so Nagle's algorithm can
   hold back a small frame while an earlier one is unacknowledged. For
   request and reply traffic, set it yourself on the socket
-  ([runtime#TBD-nodelay]).
+  ([runtime#134](https://github.com/ComlineProject/runtime/issues/134)).
 
 ## Timeouts
 
 - **Blocking (`Tcp`):** `@timeout_ms` sets a read timeout on the socket. If it
   expires part-way through a frame, the stream is out of step, and the runtime
   doesn't close it for you: treat a timed-out call as the end of the
-  connection, and drop the `Tcp` ([runtime#TBD-desync]).
+  connection, and drop the `Tcp` ([runtime#133](https://github.com/ComlineProject/runtime/issues/133)).
 - **Async (tokio's `Tcp`):** the connection's timer gives the call up, and the
   transport keeps reading whole frames, so a late reply is dropped as stale and
   the connection stays usable.

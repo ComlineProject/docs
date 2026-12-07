@@ -75,7 +75,7 @@ each envelope's specification:
 | Envelope | Needs |
 |---|---|
 | `comline.call@1` (lockstep) | reliable delivery; one call at a time, so order follows |
-| `comline.call@2` | reliable delivery; **ordered delivery for a host that waits in order:** such a host treats "a reply that skips the innermost waiting call" as an envelope error, so a reordering transport breaks it. An async host, matching replies by id, doesn't need order |
+| `comline.call@2` | reliable delivery. Not ordered delivery: a host that waits in order needs a reply to answer its innermost waiting call, but a reply is only sent after the frames it depends on, so reordering can't break that. Reordering only changes the order independent requests, such as one-way calls, are handled in |
 | `jsonrpc@1` | message boundaries, or a length prefix; reliable delivery |
 | Packet envelopes ([packet dispatch](packet-dispatch/index.md)) | stated per envelope; a packet envelope may provide its own reliability |
 

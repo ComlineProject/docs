@@ -23,7 +23,7 @@ assumes about a connection.
 - **No handshake.** A Comline handshake runs once per connection, and HTTP
   requests share none that the application can see: consecutive requests may
   reach different servers behind a load balancer. Only the `none` handshake
-  fits today ([docs#TBD-http]).
+  fits today ([docs#210](https://github.com/ComlineProject/docs/issues/210)).
 - **One-way calls** still get an HTTP response; the transport answers with an
   empty one and Comline sends no reply frame.
 - **A failed request** leaves the call's outcome unknown, as a timeout does: it

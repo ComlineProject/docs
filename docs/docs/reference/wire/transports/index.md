@@ -32,14 +32,15 @@ what follows from them for Comline's features. To write your own, see
 - **Replies are matched by request id.** A reply nobody waits on any more,
   because its call timed out or the reply came twice, is dropped as stale.
 - **Requests are not deduplicated.** A request that arrives twice runs twice
-  ([runtime#TBD-dup]).
+  ([runtime#131](https://github.com/ComlineProject/runtime/issues/131)).
 - **Calls run at most once.** Comline never retries. A call that got no reply
   may or may not have run.
 - **Waiting is unbounded by default.** A call waits for its reply until the
   transport fails, unless the function has
   [`@timeout_ms`](../../../guides/idl/annotations.md). Rust honours it;
-  TypeScript doesn't yet. The handshake always waits without a limit
-  ([runtime#TBD-handshake]).
+  TypeScript doesn't yet
+  ([comline-typescript#193](https://github.com/ComlineProject/comline-typescript/issues/193)). The handshake always waits without a limit
+  ([runtime#132](https://github.com/ComlineProject/runtime/issues/132)).
 - **The blocking driver nests calls**, and a reply has to answer the
   innermost call this side waits on. A reply is only sent after the frames it
   depends on, so a transport that reorders can't break that rule; what it can
