@@ -322,7 +322,7 @@ module provides:
 ## Running it
 
 ```
-comline conformance --impl "<command line>" [--encoding <name>]... [--corpus <dir>] [--timeout <secs>]
+comline conformance --impl "<command line>" [--wire <name>]... [--corpus <dir>] [--timeout <secs>]
 ```
 
 The flags are described in the

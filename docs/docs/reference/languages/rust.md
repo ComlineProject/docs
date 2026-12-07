@@ -34,7 +34,7 @@ Generator `rust#1.85.0`.
 | `lib` mode <br><sub>`lib-mode`</sub> | `--mode lib`: a buildable package, not bare source files | ✅ supported | `nested_namespace`, `external_std` |
 | `external_std` <br><sub>`external-std`</sub> | `[generate] external_std`: `std` referenced as its own package | ✅ supported | `external_std` |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | `[generate] validate_on_decode`: decoding runs the checks | ✅ supported | `validators_on_decode` |
-| JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | `@envelope = "jsonrpc@1"` (or as the package default) | ✅ supported | `envelope_jsonrpc`, `connections_jsonrpc` |
+| JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | `@envelope = "jsonrpc"` (or as the package default) | ✅ supported | `envelope_jsonrpc`, `connections_jsonrpc` |
 | no handshake <br><sub>`handshake-none`</sub> | `@handshake = "none"` (or as the package default) | ✅ supported | `handshake_none` |
 | `comline.call@3` envelope <br><sub>`envelope-call3`</sub> | `@envelope = "comline.call@3"` (or as the package default): calls addressed by wire numbers | ✅ supported | `envelope_call3`, `handshake_2`, `connections_default`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `connections_subset` |
 | `comline.handshake@2` handshake <br><sub>`handshake-2`</sub> | `@handshake = "comline.handshake@2"` (or as the package default): compatibility checked by each version's facts, calls the peer lacks failing locally | ✅ supported | `handshake_2`, `connections_default`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `connections_subset` |
