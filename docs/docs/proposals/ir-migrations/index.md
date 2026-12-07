@@ -1,6 +1,8 @@
 # Migrating stored IR across format versions
 
-Status: **accepted** · decided 2026-11-13 · tracked in [core#268](https://github.com/ComlineProject/core/issues/268) · feeds
+Status: **accepted** · decided 2026-11-13 · the migration system and its proof are built
+([core#268](https://github.com/ComlineProject/core/issues/268)); format 4, its first client, is not
+([core#319](https://github.com/ComlineProject/core/issues/319)) · feeds
 [core#146](https://github.com/ComlineProject/core/issues/146) (reading older IR after 1.0) and the
 [granular `@unverified`](../shared-vocabulary/granular-unverified.md) work, which is IR format 4 · seven parts,
 read in this order: [the formats](formats.md), [steps](steps.md), [running a migration](running.md),

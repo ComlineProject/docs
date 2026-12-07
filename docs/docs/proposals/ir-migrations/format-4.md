@@ -1,6 +1,6 @@
 # Format 4 as the first client
 
-Status: **accepted** · decided 2026-11-13 · tracked in [core#268](https://github.com/ComlineProject/core/issues/268) · part of [Migrating stored IR across format versions](index.md)
+Status: **accepted** · decided 2026-11-13 · not built: tracked in [core#319](https://github.com/ComlineProject/core/issues/319), after the migration system shipped in [core#268](https://github.com/ComlineProject/core/issues/268) · part of [Migrating stored IR across format versions](index.md)
 
 **The question.** [Granular `@unverified`](../shared-vocabulary/granular-unverified.md), item 3 of
 [core#222](https://github.com/ComlineProject/core/issues/222), changes what a version freezes. What does the 3→4 step
