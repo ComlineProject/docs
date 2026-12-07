@@ -117,6 +117,15 @@ nav:
         - msgpack@1: 'reference/wire/formats/msgpack@1.md'
         - json@1: 'reference/wire/formats/json@1.md'
 
+      - Transports:
+        - 'reference/wire/transports/index.md'
+        - In-memory: 'reference/wire/transports/memory.md'
+        - TCP: 'reference/wire/transports/tcp.md'
+        - Pipes, Unix sockets, stdio: 'reference/wire/transports/local-streams.md'
+        - UDP: 'reference/wire/transports/udp.md'
+        - WebSocket: 'reference/wire/transports/websocket.md'
+        - HTTP: 'reference/wire/transports/http.md'
+
       - Official wire profiles: 'reference/wire/official-wire-profiles.md'
 
     - Tools:
