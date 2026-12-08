@@ -254,6 +254,13 @@ nav:
       - 'Proposal D': 'proposals/type-bounds/max-only.md'
       - 'Strings as char[]': 'proposals/type-bounds/char-strings.md'
     - Validator benchmarks: 'proposals/validator-benchmarks.md'
+    - 'What a validator can say':
+      - 'proposals/validator-language/index.md'
+      - 'What a validator is for': 'proposals/validator-language/purpose.md'
+      - 'Proposal A': 'proposals/validator-language/closed-set.md'
+      - 'Proposal B': 'proposals/validator-language/cel.md'
+      - 'Proposal C': 'proposals/validator-language/own-language.md'
+      - 'Native validators': 'proposals/validator-language/native.md'
     - 'Marking a given-up guarantee':
       - 'proposals/guarantee-marker/index.md'
       - 'Proposal A': 'proposals/guarantee-marker/waives.md'

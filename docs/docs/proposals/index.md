@@ -312,6 +312,26 @@ the language side is shipped and documented in the
   strings are [arrays of `char`](type-bounds/char-strings.md), so
   `char[max 64]`; minimums stay with validators. ***accepted.***
 
+### Validation
+
+#### [What a validator can say](validator-language/index.md)
+
+Whether the `validate` body language keeps growing, is replaced by CEL, or is
+replaced by a fixed set of checks whose meaning the spec defines. Decided
+first: [what a validator is for](validator-language/purpose.md), a contract
+between peers or a local convenience. Three competing proposals and an escape
+hatch, *draft*:
+
+- [Proposal A — a fixed set of checks](validator-language/closed-set.md):
+  lengths, ranges, `OneOf`, `Pattern` (I-Regexp) and well-known formats; a
+  `validator` becomes a named bundle. *leaning*, with native validators.
+- [Proposal B — CEL](validator-language/cel.md): bodies written in the
+  Common Expression Language.
+- [Proposal C — our own language, specified](validator-language/own-language.md):
+  keep `assert`, write its spec, grow it carefully.
+- [Native validators](validator-language/native.md): a check declared in the
+  schema whose code each language supplies; combines with any of the three.
+
 ### Performance
 
 - [Validator benchmarks](validator-benchmarks.md): what running a validator
