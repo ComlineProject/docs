@@ -20,6 +20,7 @@ Defaults for every target.
 | `mode` | `"code"` \| `"lib"` \| `"dylib"` | `"code"` | Emit form. `code` and `lib` are implemented for `rust` and `typescript`; `dylib` is planned — see [Library generation](../../guides/codegen/library-generation.md). |
 | `package_versions` | `"latest"` \| `"all"` \| list | `"latest"` | Which package versions to emit — see [below](#package_versions). |
 | `external_std` | bool | on in `lib`, off in `code` | Reference `std` as its own package instead of inlining it — see [below](#external_std). |
+| `dependencies` | `"inline"` \| `"link"` | `"inline"` | Generate the package's dependencies into its own output, or link each as a package of its own — see [below](#dependencies). |
 | `validate_on_decode` | `"collect"` \| `"first"` \| `{ off = "why" }` | `"collect"` | Whether decoding a value runs its [`@validators`](../../guides/idl/validator.md); off is a give-up with its reason — see [below](#validate_on_decode). |
 | `async` | bool | `false` | Generate protocols on a connection for an async driver — see [below](#async). |
 | `wire` | table | — | Which type implements each wire entry (format, envelope, handshake) in the generated code — see [below](#wire). |
@@ -41,11 +42,12 @@ declare is an error. To generate *fewer* than the package declares, use
 | --- | --- | --- |
 | `language` | string | **Required.** Must be one the manifest declares under `code_generation.languages`. |
 | `lang_version` | string | Optional; the toolchain version to generate for. Defaults to what `config.idp` declared, and may raise it but never lower it ([Language versions](../../guides/codegen/generating-code.md#language-versions)). |
-| `out`, `layout`, `mode`, `package_versions`, `external_std`, `validate_on_decode`, `async` | — | Per-target override of the `[generate]` value. |
+| `out`, `layout`, `mode`, `package_versions`, `external_std`, `dependencies`, `validate_on_decode`, `async` | — | Per-target override of the `[generate]` value. |
 | `generator` | string (path) | A generator outside the CLI, a `.wasm` or a native executable, relative to `comline.toml`'s directory. Unset, the built-in generator for `language` is used. See [below](#generator). |
 | `timeout` | integer (seconds) | With `generator` only: how long each call to it may take. At least 1; default 60. |
 | `wire` | table | Per-target mapping, over `[generate]`'s, name by name. |
 | `flatten` | bool | `lib`/`dylib` only, target-only (no `[generate]` default): write the crate straight into `out` instead of `out/<language>/`. See [below](#flatten). |
+| `dependency.<name>` | table | Target-only: an existing package to link the dependency `<name>` to, instead of generating one. See [below](#dependencies). |
 
 ```toml
 [generate]
@@ -138,6 +140,61 @@ what to install in a comment at the top.
 Neither package is published yet, so a `lib` target that references one needs
 it linked locally (`npm link`, a path override) until that changes — which is
 already true of `@comline/runtime` for any package with a protocol.
+
+### `dependencies`
+
+A package's dependencies are part of its generation request: each one's
+schemas, under the name `config.idp` gives it. This decides what becomes of
+them.
+
+- **`inline`** (the default): they're generated into the package's own
+  output, as modules under the dependency's name (`crate::shared::geo::Point`).
+  Every package that uses a dependency gets its own copy of its types.
+- **`link`**: each is a package of its own, which the output depends on and
+  names its types from (`::shared::geo::Point`). Two packages that link the
+  same dependency share its types.
+
+Linking is Rust only for now; the TypeScript generator refuses it
+([generation#175](https://github.com/ComlineProject/generation/issues/175)).
+
+Linked, `comline generation` generates each dependency's crate itself, as a
+`lib` crate of the dependency's working tree, under `deps/` beside the
+package's own: `out/rust/deps/<package>/` for a `lib` target. A dependency's
+own dependencies are linked the same way, in the same `deps/`, each package
+once. The package's `Cargo.toml` depends on each by path:
+
+```toml
+[dependencies]
+shared = { path = "deps/shared" }
+```
+
+To link a dependency to a crate you already have instead, point at it from the
+target, by the dependency's name, with `path` (relative to `comline.toml`) or
+`git` and `rev`, and `package` when the crate's name isn't the dependency's:
+
+```toml
+[[generate.target]]
+language     = "rust"
+mode         = "lib"
+dependencies = "link"
+
+[generate.target.dependency.shared]
+package = "shared-rs"
+path    = "../shared-rs"
+```
+
+Every file that names a linked dependency's types checks, as it compiles, that
+the dependency's crate was generated from the same schemas the package was
+built against. A crate of another version fails the build naming the schema:
+
+```text
+error[E0080]: evaluation panicked: `shared` was generated from another version of its schema `geo`: generate it again
+```
+
+In `code` mode there's no manifest to add the dependency to: the generated
+file names it in a comment at the top, as it does for `comline_std`.
+
+`--dependencies link` (or `inline`) overrides it for one run.
 
 ### `validate_on_decode`
 
@@ -290,10 +347,11 @@ Lowest to highest, applied field by field:
 built-in defaults → [generate] → [[generate.target]] → COMLINE_GENERATE_* env → CLI flags
 ```
 
-- `COMLINE_GENERATE_OUT` / `COMLINE_GENERATE_LAYOUT` / `COMLINE_GENERATE_MODE` —
-  apply to **every** target (a CI global). Empty values are ignored.
-- `--out` / `--layout` / `--mode` — apply to **one** target and need `--target`
-  when more than one is configured.
+- `COMLINE_GENERATE_OUT` / `COMLINE_GENERATE_LAYOUT` / `COMLINE_GENERATE_MODE` /
+  `COMLINE_GENERATE_DEPENDENCIES` — apply to **every** target (a CI global).
+  Empty values are ignored.
+- `--out` / `--layout` / `--mode` / `--dependencies` — apply to **one** target
+  and need `--target` when more than one is configured.
 
 ## Editor support
 
