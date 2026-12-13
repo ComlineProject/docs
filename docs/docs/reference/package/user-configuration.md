@@ -196,6 +196,13 @@ file names it in a comment at the top, as it does for `comline_std`.
 
 `--dependencies link` (or `inline`) overrides it for one run.
 
+With `link`, a target generates one package version: when
+[`package_versions`](#package_versions) selects several and there's a
+dependency to link, `comline generation` refuses. Every version would link to
+the one crate generated from the dependency's working tree, which an older
+version's code doesn't build against. Use `inline` to generate several
+versions.
+
 ### `validate_on_decode`
 
 Generated code always carries a schema's [`@validators`](../../guides/idl/validator.md)
@@ -316,7 +323,9 @@ links = { std = "https://example.com/std" }
 Anything but `"latest"` reads the content-addressable store, so the project must
 have been built at least once. Selecting more than one version **requires**
 `{{package_version}}` in `layout` — otherwise every version writes to the same
-paths. Old schemas are emitted with the *current* generator.
+paths — and, for a package with dependencies, `dependencies = "inline"` (see
+[`dependencies`](#dependencies)). Old schemas are emitted with the *current*
+generator.
 
 ```toml
 [generate]
