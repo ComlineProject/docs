@@ -128,6 +128,26 @@ proposal removes ("why is async on?") and makes a consumer's output depend
 on a file it doesn't own. Explicit sharing is part of
 [workspaces](#explicit-sharing).
 
+### A dependency's own file
+
+Linking reads a dependency's `comline.toml` in three places: to link a path
+dependency to the crate its own target generates (cli#189), to regenerate
+that crate when it's out of date, and to generate a linked crate under
+`deps/` with the dependency's settings. All three read
+`<dependency>/comline.toml`.
+
+That file counts only when it configures the dependency itself: it names no
+`package`, or one that is the dependency's own directory. A file there that
+names another package belongs to a consumer that happens to live in that
+directory, and is treated as absent. Reading it would generate the
+dependency with another package's settings, or link it to another package's
+crate.
+
+A dependency's crate that a consumer file elsewhere generates isn't found
+on its own, since nothing points from the dependency to that file. Point at
+it with [`dependency.<name>`](../reference/package/user-configuration.md#dependencies)
+(`path = "..."`), as today.
+
 ### `[doc]` too
 
 `[doc]` follows the same rule as `[generate]`: it documents the named
@@ -162,6 +182,9 @@ way it reads a path package.
   `Cargo.toml`, and follows its `package`. From `client/src/` it finds
   `client/comline.toml`. It stops at the first file found, so in a
   workspace member's directory it runs that member, not the workspace.
+- The walk also stops at a directory with a `config.idp` and no
+  `comline.toml`: that's a package generated with the defaults, as today.
+  So from `api/src/` it runs `api`, not a workspace root above it.
 - **`--config <file>`** reads a given file instead, so one directory can hold
   several (`comline.client.toml`, `comline.server.toml`), as CI sometimes
   needs. It conflicts with `--path`.
@@ -175,6 +198,22 @@ way it reads a path package.
 
 ```text
 error: `client/` is not a package: its comline.toml generates `../api`; run `comline build` in `../api`
+```
+
+- With neither file found, the commands that read `comline.toml` say both
+  ways forward, instead of only offering to scaffold a package:
+
+```text
+error: no comline.toml or config.idp in `client/` or above
+help: run this in a package's directory or pass `--path <dir>`, or write a
+      comline.toml that names the package: package = "<path to it>"
+```
+
+- A `package` that names a directory with no `config.idp` is an error on
+  the file:
+
+```text
+error: `client/comline.toml` names `../api` as its package, which has no config.idp
 ```
 
 ### `--watch`
@@ -248,7 +287,9 @@ and its paths resolve relative to the root file, where they're written.
 
 > **Provisional.** The options and their trade-offs are open in
 > [docs#218](https://github.com/ComlineProject/docs/issues/218). The
-> shape below is one of them.
+> shape below is one of them. The same question for packages outside a
+> workspace was raised in
+> [generation#193](https://github.com/ComlineProject/generation/issues/193).
 
 With `dependencies = "link"`, each `lib` target generates its dependencies'
 crates under its own `out`, in `deps/`. Two members linking `shared` would
@@ -327,7 +368,8 @@ added or removed without editing any member.
 | Where | Change |
 | --- | --- |
 | `comline_codegen::config` | `package`, `[workspace]` (with `dependencies_out`), `[[workspace.member]]`; the JSON Schema with them |
-| `cli` | split `work_dir` into the config's directory and the package's, in `generation`, `doc`, `clean`, `inspect` and `watch`; walking up to find `comline.toml`; `--config`, `--member`; generating each linked dependency once per workspace run; the "not a package" error in the commands that write history |
+| `comline-codegen-pipeline` | split `work_dir` into the config's directory and the package's: `generate_package` and `generate_into` load the file from one and compile, read history and check targets from the other; [a dependency's own file](#a-dependencys-own-file) in `own_target`, linked crates and regeneration; generating each linked dependency once per workspace run |
+| `cli` | finding the file (walking up, `--config`, the errors above) and handing both directories to the pipeline; the same split in `doc`, `clean`, `inspect` and `watch`; `--member`; the "not a package" error in the commands that write history |
 | `language-server` | resolve `package`; workspace members |
 | Docs | [User configuration](../reference/package/user-configuration.md), [Generating code](../guides/codegen/generating-code.md), the design record's open question |
 
@@ -338,10 +380,13 @@ Part 1 doesn't depend on Part 2 and can land first.
 - **The key is `package`.** It names what it points at. `source` would read
   better next to `{ git, rev }`, but every other "source" in the docs is a
   dependency's.
-- **Discovery walks up to the nearest `comline.toml`** and stops there. It
-  doesn't keep going to look for a workspace root: a Comline workspace
-  shares nothing on disk, so there's nothing a member run would gain from
-  it.
+- **Discovery walks up to the nearest `comline.toml`** and stops there, or
+  at a package with no `comline.toml`. It doesn't keep going to look for a
+  workspace root: a Comline workspace shares nothing on disk, so there's
+  nothing a member run would gain from it.
+- **A dependency's own file counts only when it configures the
+  dependency**, so linking never uses a consumer's settings or crate by
+  accident.
 - **Mismatched settings are an error, not a fallback**, if linked
   dependencies are shared. Whether and how they're shared is open:
   [docs#218](https://github.com/ComlineProject/docs/issues/218).
