@@ -179,8 +179,8 @@ layout = "{{language}}/{{namespace}}.{{ext}}"                  # default: rust/f
 layout = "{{language}}/{{package_version}}/{{namespace}}.{{ext}}"  # versioned
 ```
 
-A placeholder is one of the six names above, with optional spaces inside the
-braces (`{{ namespace }}`). `layout` isn't a template language: anything else
+A placeholder is one of the six names above, with optional spaces between the
+name and the braces around it. `layout` isn't a template language: anything else
 between `{{` and `}}` (`{{#if}}`, `{{> partial}}`, `{{{raw}}}`), an unknown
 name, or a `{{` that's never closed is an error before anything is generated.
 Values are written as they are, without escaping.
