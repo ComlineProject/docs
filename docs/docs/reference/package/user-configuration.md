@@ -157,16 +157,50 @@ them.
 Linking is Rust only for now; the TypeScript generator refuses it
 ([generation#175](https://github.com/ComlineProject/generation/issues/175)).
 
-Linked, `comline generation` generates each dependency's crate itself, as a
-`lib` crate of the dependency's working tree, under `deps/` beside the
-package's own: `out/rust/deps/<package>/` for a `lib` target. A dependency's
-own dependencies are linked the same way, in the same `deps/`, each package
-once. The package's `Cargo.toml` depends on each by path:
+Linked, each dependency is one of three crates, in this order:
 
-```toml
-[dependencies]
-shared = { path = "deps/shared" }
-```
+1. **The crate you give it**, from the target's `dependency.<name>` (below).
+2. **A path dependency's own crate**, when its own `comline.toml` has a target
+   for the language that a package can link: `mode = "lib"`,
+   `dependencies = "link"`, and the latest version only. The package links the
+   crate where that target generates it, so every package that depends on it
+   shares one crate:
+
+   ```toml
+   [dependencies]
+   shared = { path = "../../../shared/generated/rust" }
+   ```
+
+   That crate isn't generated again; it's checked against the
+   `.comline-generated.toml` its own generation wrote beside it. A crate that
+   hasn't been generated, has a file edited since, or was generated from
+   schemas that have changed since stops the run, naming the dependency and
+   what to do: run `comline generation` in the dependency's directory, or
+   pass `--generate-deps` to generate it again, in place, in the same run.
+3. **Otherwise, a crate generated for it**, as a `lib` crate of the
+   dependency's working tree, under `deps/` beside the package's own:
+   `out/rust/deps/<package>/` for a `lib` target. A path dependency without a
+   target of its own gets a warning: its copy's types won't match another
+   package's copy. A dependency's own dependencies are linked the same way, in
+   the same `deps/`, each package once. The package's `Cargo.toml` depends on
+   each by path:
+
+   ```toml
+   [dependencies]
+   shared = { path = "deps/shared" }
+   ```
+
+A copy under `deps/` that an earlier run left and this one doesn't generate
+(say, of a dependency that now links its own crate) is removed when its
+`.comline-generated.toml` says nothing in it changed since; an edited one is
+left, with a warning. `--dry-run` lists what would be removed.
+
+The same package reached from two directories (one dependency's `shared` by
+path, another's from a vendored copy) is generated once when both generate
+the same files byte for byte, and refused when they don't: one crate name
+can't be two crates. A crate two of the package's own dependency names reach
+is called by the first of them, as a manifest can't depend on one package
+under two names.
 
 To link a dependency to a crate you already have instead, point at it from the
 target, by the dependency's name, with `path` (relative to `comline.toml`) or
@@ -196,12 +230,24 @@ file names it in a comment at the top, as it does for `comline_std`.
 
 `--dependencies link` (or `inline`) overrides it for one run.
 
-With `link`, a target generates one package version: when
-[`package_versions`](#package_versions) selects several and there's a
-dependency to link, `comline generation` refuses. Every version would link to
-the one crate generated from the dependency's working tree, which an older
-version's code doesn't build against. Use `inline` to generate several
-versions.
+With [`package_versions`](#package_versions) selecting built versions, each
+version links the dependency it was built against. A version whose copy of a
+dependency has the working tree's schemas links the crate above. An older one
+links a copy of the dependency as its build with those schemas had it (its
+version and wire numbers too), generated under `deps/<package>-<hash>/`, where
+`<hash>` is 8 hex digits of a hash of what it generates. Its code calls it by a
+name of its own, which a `code` mode file's comment gives:
+
+```toml
+shared_4b18f385 = { package = "shared-4b18f385", path = "generated/rust/deps/shared-4b18f385" }
+```
+
+Versions built against the same build of a dependency share one copy. When no
+build in the dependency's history has the schemas an older version was built
+against (it was never built, or it's a git checkout without its
+`.comline/`), that version is refused; generate it with `inline`. So is an
+older version with another copy of a dependency linked to a crate you give it,
+which can only be one of them.
 
 ### `validate_on_decode`
 
@@ -323,7 +369,7 @@ links = { std = "https://example.com/std" }
 Anything but `"latest"` reads the content-addressable store, so the project must
 have been built at least once. Selecting more than one version **requires**
 `{{package_version}}` in `layout` — otherwise every version writes to the same
-paths — and, for a package with dependencies, `dependencies = "inline"` (see
+paths. Linked, each version links the dependency it was built against (see
 [`dependencies`](#dependencies)). Old schemas are emitted with the *current*
 generator.
 
