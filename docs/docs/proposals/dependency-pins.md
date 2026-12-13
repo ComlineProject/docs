@@ -208,7 +208,7 @@ Parts 2 and 3, and part 4's other checks, come with publishing.
 
 ## When accepted
 
-- [Rust → From crates.io](../languages/rust/index.md#from-cratesio) stops
+- [Rust → Add the runtime](../languages/rust/index.md#add-the-runtime) stops
   telling users to pin the runtime by git rev, and shows depending through the
   generated crate.
 - [User configuration → `external_std`](../reference/package/user-configuration.md#external_std)

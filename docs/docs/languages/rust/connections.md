@@ -61,7 +61,7 @@ schema files in `code` mode, so the path depends on where you mounted the
 generated files. Mounted as the crate's own modules it's `crate::connection`;
 under `mod generated;` it's `generated::connection`.
 
-??? note "Using the generated code"
+???+ note "Using the generated code"
 
     ```rust
     // `lib` mode
