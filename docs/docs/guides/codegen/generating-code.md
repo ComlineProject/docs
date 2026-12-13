@@ -212,10 +212,10 @@ generated/rust/0.4.0/…
 generated/rust/0.5.0/…
 ```
 
-A package with dependencies also needs them inlined (`dependencies = "inline"`,
-the default) to generate several versions: linked, every version would link to
-the one crate generated from the dependency as it is now, which the older
-versions don't build against.
+With linked dependencies (`dependencies = "link"`), each version links the
+dependency as it was built against it: an older version gets a copy of the
+dependency as its build then had it, under a name of its own
+([`dependencies`](../../reference/package/user-configuration.md#dependencies)).
 
 Old schemas are generated with the *current* generator — you get today's
 idiomatic output for a past schema shape.
