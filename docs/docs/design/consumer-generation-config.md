@@ -422,6 +422,9 @@ its own change. If renamed, `comline.idp` is the target.
   `<pkg>/src/**/*.ids`). Where a package's schemas live defines what the package
   *is* — package-author territory, belongs in the `.idp` manifest if made
   configurable at all. No reason found to make it a consumer setting.
-- **Monorepo form** (still open — needs investigation). A repo-root `comline.toml`
-  with `[[package]]` entries covering several schema packages / dependencies at
-  once: how it composes with per-package files, path resolution, target merging.
+- **Monorepo form** (proposed in
+  [Consumer configs outside the package](../proposals/consumer-configs.md)).
+  Each `comline.toml` names the one package it configures, and a repo-root
+  file is a workspace: it lists members' own files or writes them inline, with
+  no implicit merging. This replaces the `[[package]]` entries first sketched
+  here.

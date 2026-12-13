@@ -210,6 +210,7 @@ nav:
     - Schema compatibility: 'proposals/schema-compatibility.md'
     - Language target versions: 'proposals/target-versions.md'
     - Dependency pins in generated code: 'proposals/dependency-pins.md'
+    - Consumer configs outside the package: 'proposals/consumer-configs.md'
     - Extending the call system: 'proposals/extensibility.md'
     - Connections: 'proposals/connections.md'
     - Dependency protocols:
