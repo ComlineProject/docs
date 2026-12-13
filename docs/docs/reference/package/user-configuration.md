@@ -19,7 +19,7 @@ Defaults for every target.
 | `layout` | string (template) | `"{{language}}/{{namespace}}.{{ext}}"` | Path of each generated file under `out`, with `{{variable}}` placeholders; an unknown variable or any other `{{...}}` is an error — see [Layout templates](../../guides/codegen/generating-code.md#layout-templates). |
 | `mode` | `"code"` \| `"lib"` \| `"dylib"` | `"code"` | Emit form. `code` and `lib` are implemented for `rust` and `typescript`; `dylib` is planned — see [Library generation](../../guides/codegen/library-generation.md). |
 | `package_versions` | `"latest"` \| `"all"` \| list | `"latest"` | Which package versions to emit — see [below](#package_versions). |
-| `external_std` | bool | on in `lib`, off in `code` | Reference `std` as its own package instead of inlining it — see [below](#external_std). |
+| `external_std` | bool | on in `lib`, and in `code` with `dependencies = "link"`; off otherwise | Reference `std` as its own package instead of inlining it — see [below](#external_std). |
 | `dependencies` | `"inline"` \| `"link"` | `"inline"` | Generate the package's dependencies into its own output, or link each as a package of its own — see [below](#dependencies). |
 | `validate_on_decode` | `"collect"` \| `"first"` \| `{ off = "why" }` | `"collect"` | Whether decoding a value runs its [`@validators`](../../guides/idl/validator.md); off is a give-up with its reason — see [below](#validate_on_decode). |
 | `async` | bool | `false` | Generate protocols on a connection for an async driver — see [below](#async). |
@@ -134,6 +134,13 @@ It defaults to on in `lib` mode — a buildable package should depend on std
 rather than vendor it — and off in `code` mode, which has no manifest to
 declare a dependency in. In `code` mode with it on, the generated file names
 what to install in a comment at the top.
+
+With [`dependencies = "link"`](#dependencies) it defaults to on in `code` mode
+too: the linked crates are `lib` crates referencing `comline_std`, and the
+package shares their types, `std`'s among them. Its files already name each
+linked crate to add in a comment; `comline_std` is one more. Set it off and the
+run is refused, naming the difference, as a package and a crate it links
+can't hold two copies of `std`.
 
 `--external-std` and `--no-external-std` override it for one run.
 
