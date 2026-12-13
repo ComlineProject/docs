@@ -329,6 +329,10 @@ the language side is shipped and documented in the
   [supplying dependencies and tooling](offline/supply.md) (several sources per
   dependency, a shared cache, vendoring, mirrors, bundles, release artifacts).
   *draft.*
+- [Consumer configs outside the package](consumer-configs.md): a
+  `comline.toml` names the package it configures (`.` when it names none), so
+  each consumer keeps its own settings in its own tree; and workspaces, a root
+  file listing its members' files or writing them inline. *under discussion.*
 - [Project dashboard](project-dashboard.md): a separate static site where the
   benchmark, fuzzing, conformance, size, coverage and CI results of every
   repository can be watched over time, and any published versions compared;
