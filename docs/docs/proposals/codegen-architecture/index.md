@@ -72,8 +72,8 @@ AST toolchains in [C](syntax-tree-emission.md) and kills
 [E](adopt-existing-model.md), whose toolchains are JVM-based.
 
 Two facts make the remaining options cheaper than they look: **Handlebars is
-already a dependency of `comline-core`** (`utils/templating.rs`, used for
-`layout`) and therefore already proven under wasm; and `syn` + `prettyplease`
+already a dependency of `comline-core`** (`utils/templating.rs`, which
+`layout` used until cli#194) and therefore already proven under wasm; and `syn` + `prettyplease`
 are pure Rust, so Rust output could be parsed and re-printed for free
 formatting *and* a syntax-validity check.
 

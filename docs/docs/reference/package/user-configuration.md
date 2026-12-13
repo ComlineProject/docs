@@ -16,7 +16,7 @@ Defaults for every target.
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `out` | string (path) | `"generated"` | Output root, relative to `comline.toml`. |
-| `layout` | string (template) | `"{{language}}/{{namespace}}.{{ext}}"` | Path of each generated file under `out`. Handlebars, strict. |
+| `layout` | string (template) | `"{{language}}/{{namespace}}.{{ext}}"` | Path of each generated file under `out`, with `{{variable}}` placeholders; an unknown variable or any other `{{...}}` is an error — see [Layout templates](../../guides/codegen/generating-code.md#layout-templates). |
 | `mode` | `"code"` \| `"lib"` \| `"dylib"` | `"code"` | Emit form. `code` and `lib` are implemented for `rust` and `typescript`; `dylib` is planned — see [Library generation](../../guides/codegen/library-generation.md). |
 | `package_versions` | `"latest"` \| `"all"` \| list | `"latest"` | Which package versions to emit — see [below](#package_versions). |
 | `external_std` | bool | on in `lib`, off in `code` | Reference `std` as its own package instead of inlining it — see [below](#external_std). |
