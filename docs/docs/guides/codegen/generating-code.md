@@ -161,8 +161,8 @@ version and up.
 
 ## Layout templates
 
-`layout` is a [Handlebars](https://handlebarsjs.com/) path rendered once per
-schema. Variables:
+`layout` is a path with `{{variable}}` placeholders, rendered once per schema.
+Variables:
 
 | Variable | Value |
 |---|---|
@@ -178,6 +178,12 @@ layout = "{{namespace}}.{{ext}}"                              # flat: foo/bar.rs
 layout = "{{language}}/{{namespace}}.{{ext}}"                  # default: rust/foo/bar.rs
 layout = "{{language}}/{{package_version}}/{{namespace}}.{{ext}}"  # versioned
 ```
+
+A placeholder is one of the six names above, with optional spaces inside the
+braces (`{{ namespace }}`). `layout` isn't a template language: anything else
+between `{{` and `}}` (`{{#if}}`, `{{> partial}}`, `{{{raw}}}`), an unknown
+name, or a `{{` that's never closed is an error before anything is generated.
+Values are written as they are, without escaping.
 
 ## Generating multiple versions
 

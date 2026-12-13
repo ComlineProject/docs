@@ -72,7 +72,8 @@ a developer's personal output override.
 # Default output root for every target below. Relative to this file.
 out = "generated"
 
-# Layout of files under a target's root. Handlebars, strict mode.
+# Layout of files under a target's root. `{{variable}}` placeholders only;
+# an unknown name or any other `{{...}}` is an error.
 # Vars: {{language}} {{namespace}} {{ext}} {{lang_version}} {{package_version}}
 #       {{spec_version}}   (no bare {{version}} — three unrelated ones exist)
 layout = "{{language}}/{{namespace}}.{{ext}}"
