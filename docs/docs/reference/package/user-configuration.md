@@ -47,6 +47,7 @@ declare is an error. To generate *fewer* than the package declares, use
 | `timeout` | integer (seconds) | With `generator` only: how long each call to it may take. At least 1; default 60. |
 | `wire` | table | Per-target mapping, over `[generate]`'s, name by name. |
 | `flatten` | bool | `lib`/`dylib` only, target-only (no `[generate]` default): write the crate straight into `out` instead of `out/<language>/`. See [below](#flatten). |
+| `package_name` | string | `lib`/`dylib` only, target-only: the generated package's name, instead of the package's own. See [below](#package_name). |
 | `dependency.<name>` | table | Target-only: an existing package to link the dependency `<name>` to, instead of generating one. See [below](#dependencies). |
 
 ```toml
@@ -117,6 +118,38 @@ flatten  = true   # crate lands at out/, not out/rust/
 Only set this when the target's `out` is exclusively its own — flattening a
 shared `out` across more than one `lib` target reintroduces the collision
 the default layout avoids.
+
+### `package_name`
+
+A `lib` target's package (a crate's `name`, a `package.json`'s `name`) is
+named after the package: its `config.idp` name, with `::` as `-`.
+`package_name` names it something else:
+
+```toml
+[[generate.target]]
+language     = "rust"
+mode         = "lib"
+async        = true
+package_name = "shared-types-async"
+```
+
+Set it when two `comline.toml` files generate one package with different
+settings and both copies are built together. Cargo holds one package per name
+and version in a workspace or a lockfile, so two `shared-types 0.1.0` crates
+refuse to resolve side by side, even when a consumer renames one with
+`package = "…"`. Copies that are never built together don't need it.
+
+The name is lowercase letters, digits, `-` and `_`, starting with a letter,
+so that every generator can use it. It's target-only, with no `[generate]`
+default, because one name across several languages is rarely what's meant.
+In `code` mode there's no package to name, so `comline generation` warns that
+the setting is ignored.
+
+A package that [links](#dependencies) a path dependency's own crate reads the
+name from the dependency's `comline.toml`. A crate you point at with
+`dependency.<name>` names its package with `package`, as any crate whose name
+isn't the dependency's does. A crate generated for a dependency under `deps/`
+keeps the dependency's own name, whatever its `package_name`.
 
 ### `external_std`
 

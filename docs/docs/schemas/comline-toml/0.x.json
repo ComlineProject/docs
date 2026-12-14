@@ -237,6 +237,32 @@
       },
       "type": "object"
     },
+    "PackageRef": {
+      "anyOf": [
+        {
+          "description": "Its directory, relative to `comline.toml`.",
+          "type": "string"
+        },
+        {
+          "$ref": "#/definitions/PackageTable"
+        }
+      ],
+      "description": "Where the package a `comline.toml` configures is: `package = \"../api\"`,\nor `package = { path = \"../api\" }`, the form a git or registry source\nwill be added to."
+    },
+    "PackageTable": {
+      "additionalProperties": false,
+      "description": "`package = { ... }`.",
+      "properties": {
+        "path": {
+          "description": "Its directory, relative to `comline.toml`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
     "Target": {
       "additionalProperties": false,
       "description": "One `[[generate.target]]` block: the settings for one language the\npackage declares. It does not decide which languages are generated, and\nnaming one `config.idp` doesn't declare is an error.",
@@ -295,6 +321,10 @@
         },
         "out": {
           "description": "This target's output root, relative to `comline.toml`. Overrides\n`[generate] out`.",
+          "type": "string"
+        },
+        "package_name": {
+          "description": "`lib` mode only: the generated package's name (a crate's `name`, a\n`package.json`'s `name`), instead of the package's own with `::` as\n`-`. Target-only, as one name across several languages is rarely\nwhat's meant. Two configurations of one package that are built\ntogether need different names: a Cargo workspace or lockfile holds\none package per name and version.",
           "type": "string"
         },
         "package_versions": {
@@ -423,6 +453,14 @@
         }
       ],
       "description": "Code-generation settings: defaults shared by every target, and\n`[[generate.target]]` blocks configuring one language each."
+    },
+    "package": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/PackageRef"
+        }
+      ],
+      "description": "The package this file configures: its directory, relative to this\nfile. Unset, it's the directory this file is in. A file that names\nanother package belongs to a consumer of it, and keeps its own\nsettings in its own tree (docs#217)."
     }
   },
   "title": "comline.toml",
