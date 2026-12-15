@@ -208,6 +208,11 @@ already-connected `Transport` until it closes. Accepting multiple
 connections concurrently is ordinary `Promise`-based concurrency on your
 side: call `serveMail` once per connection and let them run.
 
+Handlers don't get the peer, and there are no extensions. To keep what you
+know about a client, such as its address, make its provider when you accept
+it and keep the values in its fields
+([Extensions](extensions.md#lockstep-servers)).
+
 For manual control over the handshake, the `Server` class underneath
 exposes `serveOne` (one call), `serveUnverified` (loop, no handshake),
 and `serve(transport, irHash, handshake?)` (the handshake, `comline.handshake@1`
