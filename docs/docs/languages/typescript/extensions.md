@@ -102,5 +102,23 @@ params, reply, peer)`.
 ## Lockstep servers
 
 A lockstep server (`comline.call@1`) has no extensions, and its handlers
-don't get a peer. It serves one transport, so make the provider per
-transport and close over what it needs.
+don't get a peer. Its provider
+[does that job](../../guides/runtime/extensions.md#lockstep-servers): make
+one per transport, and keep the peer's values in its fields.
+
+```ts
+class MyMail implements Mail {
+  private sent = 0;
+  constructor(private readonly addr: string) {}
+
+  async send_message(params: MailSendMessageParams): Promise<string> {
+    this.sent++;
+    return `${this.sent} sent from ${this.addr}`;
+  }
+  async fetch_inbox(): Promise<Message[]> { return []; }
+}
+
+createServer((socket) => {
+  void serveMail(new MyMail(socket.remoteAddress!), new SocketTransport(socket));
+}).listen(7000);
+```

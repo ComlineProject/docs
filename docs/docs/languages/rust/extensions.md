@@ -143,12 +143,31 @@ own gets the peer in `Dispatch::dispatch_with` (blocking) or
 ## Lockstep servers
 
 A lockstep `Server` (`comline.call@1`) has no extensions, and its handlers
-don't get a peer. It serves one transport, so make a provider per transport
-and give it what it needs as fields:
+don't get a peer. Its provider
+[does that job](../../guides/runtime/extensions.md#lockstep-servers): make
+one per transport, and keep the peer's values in its fields. Handlers take
+`&self`, so a field that changes during calls needs interior mutability (an
+atomic, a `Cell`, a `Mutex`):
 
 ```rust
-struct MailImpl { addr: SocketAddr }
+struct MailImpl {
+    addr: SocketAddr,
+    sent: AtomicU32,
+}
+
+impl Mail for MailImpl {
+    fn send_message(&self, message: Message) -> Result<String, Fault<MailSendMessageError>> {
+        let sent = self.sent.fetch_add(1, Ordering::Relaxed) + 1;
+        Ok(format!("{sent} sent from {}", self.addr))
+    }
+    // …
+}
 
 let (stream, addr) = listener.accept()?;
-MailDispatcher(MailImpl { addr }).serve(&mut Tcp::new(stream))?;
+MailDispatcher(MailImpl { addr, sent: AtomicU32::new(0) }).serve(&mut Tcp::new(stream))?;
 ```
+
+`MailDispatcher::serve` takes the dispatcher by value, so each transport gets
+its own. A `Server` you drive by hand with `serve_one` can serve several
+transports in turn, and then they share its provider: give each transport its
+own `Server` to keep their values apart.

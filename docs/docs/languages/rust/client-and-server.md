@@ -197,6 +197,11 @@ runtime enforces — nothing stops you from `serve_one` in a loop you drive
 yourself (an event loop, a single thread multiplexing several
 transports) instead.
 
+Handlers don't get the peer, and there are no extensions. To keep what you
+know about a client, such as its address, make its provider when you accept
+it and keep the values in its fields
+([Extensions](extensions.md#lockstep-servers)).
+
 ## Error handling, two layers
 
 The two ends see different shapes, because they can fail in different

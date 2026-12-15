@@ -63,9 +63,21 @@ language guides say when that is, as it differs by runtime.
 ## Lockstep servers
 
 A lockstep client and server (`comline.call@1`) has no
-[connection](call-system.md#connections), so it has no extensions, and its handlers don't get a peer. A
-lockstep server serves one transport, so the provider made for that transport
-can hold per-peer values as its own fields.
+[connection](call-system.md#connections), so it has no extensions, and its
+handlers don't get a peer. It doesn't need them. Extensions exist because a
+connection's handlers serve whichever peer called. A lockstep server serves
+one transport, so it has one peer, and the provider made for that transport
+does the job of extensions:
+
+- **Make a provider per transport,** and give it what you know about the
+  peer (its address, say) when you make it.
+- **Keep per-peer state in its fields.** Values that change during calls
+  live there too.
+
+A handler written for a connection reads the peer's extensions, so moving it
+to lockstep means reading the provider's fields instead. If handlers need
+per-peer context and should work the same on both, use a connection. It is
+the default, and `comline.call@1` is the opt-out for plain request and reply.
 
 ## Per language
 
