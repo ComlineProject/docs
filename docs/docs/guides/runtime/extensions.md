@@ -26,6 +26,9 @@ wire never carries them, and the peer can't see them.
   itself reaches the same extensions.
 - **Local only.** Nothing in extensions is sent. To tell the peer
   something, put it in the protocol.
+- **Allocated when stored.** Storing a value allocates; reading one doesn't.
+  The [Rust](../../languages/rust/extensions.md#what-it-allocates) page lists
+  each allocation, for targets that count them.
 
 ## Who writes them
 

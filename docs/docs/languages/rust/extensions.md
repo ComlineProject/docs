@@ -23,6 +23,33 @@ Values have to be `Send`, so an async connection's handlers can reach them
 from any thread. Wrap each piece of data in a type of your own
 (`struct PeerAddr(SocketAddr)`), so the type says what it is.
 
+## What it allocates
+
+`Extensions` needs the `alloc` feature, as connections do, and allocates from
+the global allocator. Each value is boxed, in a `BTreeMap` keyed by its type:
+
+| | Allocates |
+|---|---|
+| A new connection | Nothing. The map starts empty. On an `AsyncConnection` it sits in the connection's shared state, allocated with the connection. |
+| `insert`, type not stored yet | A box the size of the value (none for a zero-sized type). The first value also allocates the map's node, a few hundred bytes (368 on x86-64), which holds 11 values. The 12th allocates more nodes. |
+| `insert`, type already stored | A new box. The old one is freed and its value returned. |
+| `get`, `get_mut` | Nothing. |
+| `remove` | Nothing. It frees the value's box; the map's last node stays until the connection drops. |
+| The connection dropping | Nothing. It frees everything. |
+
+To allocate nothing per call, store every type when the connection opens, and
+have handlers change values in place with `get_mut`, as the `Sent` counter
+below does, rather than `insert` again.
+
+The [generated code's value](#what-the-generated-code-keeps-there) is
+allocated once per connection, on `comline.handshake@2` only: its box, the
+map's first node, and the agreed protocol list, plus the lists inside it that
+aren't empty (functions the peer lacks, warnings, a pre-release version). The
+check each sender makes before a call reads it and allocates nothing.
+`negotiated(peer)` returns a clone and `warnings(peer)` a new `Vec`, so call
+them at setup, not per call. On `comline.handshake@1` or `none`, the generated
+code stores nothing.
+
 ## In a handler
 
 A handler's first argument is the peer, and `peer.extensions()` returns the
