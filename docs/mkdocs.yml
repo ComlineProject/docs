@@ -230,6 +230,7 @@ nav:
       - 'Prior art': 'proposals/named-connections/prior-art.md'
     - IPC: 'proposals/ipc.md'
     - Systems software: 'proposals/systems-software.md'
+    - Target tiers: 'proposals/target-tiers.md'
     - 'Packet dispatch':
       - 'proposals/packet-dispatch/index.md'
       - 'comline.packet@1': 'proposals/packet-dispatch/comline.packet@1.md'
