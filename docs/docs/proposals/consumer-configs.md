@@ -166,8 +166,9 @@ uses:
 package = "../api"                                   # shorthand for:
 package = { path = "../api" }
 
-# Later, with dependency resolution:
-package = { git = "https://github.com/acme/api", rev = "4f2a…" }
+# A commit of a git repository holding the package at its root (cli#205 §5):
+package = { git = "https://github.com/acme/api", commit = "4f2a…" }
+# Later, with a registry:
 package = { name = "acme/api", version = "0.4" }
 ```
 
@@ -378,8 +379,11 @@ Part 1 doesn't depend on Part 2 and can land first.
 ## Decided
 
 - **The key is `package`.** It names what it points at. `source` would read
-  better next to `{ git, rev }`, but every other "source" in the docs is a
+  better next to `{ git, commit }`, but every other "source" in the docs is a
   dependency's.
+- **A git package is `{ git, commit }`** (decided on cli#205, 2026-12-16), as
+  the CLI's `--git`/`--commit` flags and `config.idp`'s `commit` spell it, not
+  the `{ git, rev }` first sketched here.
 - **Discovery walks up to the nearest `comline.toml`** and stops there, or
   at a package with no `comline.toml`. It doesn't keep going to look for a
   workspace root: a Comline workspace shares nothing on disk, so there's
