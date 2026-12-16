@@ -113,13 +113,13 @@ decides where the package comes from:
 | Source | Written as | Resolved |
 | --- | --- | --- |
 | Path | `path` (optional `hash`) | relative to this package's directory |
-| Git | `version`, `uri`, `commit` (optional `hash`) | cloned once per pin into `.comline/deps-cache/`, using the `git` binary |
+| Git | `version`, `uri`, `commit` (optional `hash`) | fetched once per pin into the [shared cache](#the-shared-cache), using the `git` binary |
 | Registry | `version`, `uri` (optional `hash`, `signature`) | **not supported yet** — there's no registry server, so `comline check` / `build` reject it |
 
 ```mermaid
 flowchart LR
     E["config.idp<br/>dependencies"] -->|path| L["../shared-types"]
-    E -->|"git commit"| G[".comline/deps-cache/"]
+    E -->|"git commit"| G["shared cache"]
     L --> C["compiled under<br/>its own settings"]
     G --> C
     C -->|"hash checked"| U["your schemas<br/>use shared_types::…"]
@@ -139,8 +139,20 @@ reports git's own error.
   import that matches nothing fails the build
   ([Imports](../idl/use.md#when-nothing-matches)).
 
-- **Direct dependencies only.** A dependency's own dependencies aren't
-  importable from your package.
+- **Their dependencies.** A dependency's own dependencies come with it, so its
+  types that use theirs work in your package and in code generated for it.
+  Each package is one module however many dependencies reach it: under the
+  name you declare it by, or else the first name it's declared by in the
+  graph, with the paths that name it renamed to match. You can't import one
+  you don't declare yourself; declare it to use it. A schema of yours named
+  like one of them is refused.
+
+- **One name, one package.** Schemas refer to each other's types by package
+  name, so a name stands for one package across the whole graph. Two
+  dependencies that use the same name for different packages (different
+  content: another commit, an edited copy) fail the build, naming the chain to
+  each. The same package reached twice, under two names, or as a copy with the
+  same content elsewhere is fine.
 
 - **Pinning.** `hash` is a blake3 hash over the dependency's compiled schemas.
   If it doesn't match, the build fails. Without one, the build warns and prints
@@ -174,6 +186,25 @@ comline deps add net --git https://github.com/acme/net --commit 4f2c9e1 --versio
 The rest of `config.idp` is left as written. `--no-hash` skips the pin, say for
 a path dependency you're still working on.
 
+### The shared cache
+
+Git dependencies, and packages a consumer's `comline.toml` names by a git
+commit, are fetched into one cache shared by every package and consumer on the
+machine: `COMLINE_CACHE` when it's set, else `comline` in the platform's cache
+directory (`$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on
+macOS, `%LOCALAPPDATA%` on Windows).
+
+- Each repository is kept once, as a bare repository, so a new pin of one is an
+  incremental fetch.
+- Each pinned commit is checked out once, whoever asks for it, with no `.git`
+  of its own. A checkout that was changed by hand is checked out again, and the
+  log says so.
+- A git dependency's own git dependencies go to the same cache.
+- Path dependencies never go in: they're read where they are.
+
+`comline cache dir` prints where it is, and `comline cache clean` empties it;
+everything in it is fetched again when it's next needed.
+
 ## CAS (`.comline/`)
 
 After the first `comline build`, a `.comline/` directory holds the
@@ -182,8 +213,8 @@ After the first `comline build`, a `.comline/` directory holds the
 package's versions, and the only copy of it — nothing pushes it anywhere yet.
 
 Commit it. Nothing publishes it yet, so a clone without it starts over with no
-recorded versions. The `comline new` scaffold's `.gitignore` ignores only
-`.comline/deps-cache/`, where [git dependencies](#dependencies) are fetched.
+recorded versions. [Git dependencies](#dependencies) aren't fetched into it,
+but into the [shared cache](#the-shared-cache).
 
 !!! warning
     `comline reset` deletes `.comline/` (behind a confirmation). `comline generation clean`
