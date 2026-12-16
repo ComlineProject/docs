@@ -337,15 +337,49 @@ digits, `-` and `_`, starting with a letter, and not `default`. A variant's
 file configures the package `comline.toml` is in, and declares no variants
 of its own.
 
+Every configuration of the package that a package could link (a target with
+`mode = "lib"`, `dependencies = "link"` and the latest version only) has to be
+declared. A package linking it refuses to generate when another file in the
+package's directory configures it with such a target and isn't under
+`[variants]`, as it couldn't choose that one:
+
+```text
+dependency `shared`'s `comline.async.toml` configures it too, with a `rust` target a package can link, and its comline.toml doesn't declare it under `[variants]` ...
+```
+
+Files that aren't a `comline.toml` (a `Cargo.toml`), configure another package,
+or have nothing a package could link don't count, and neither does a file the
+generation names (below). A file configuring the package in another directory
+can't be found from the package, so it's linked only when named.
+
 A package linking it chooses one under `[generate.variants]`, by the name its
 `config.idp` gives the dependency, or with `--variant shared=async` for one
-run. Unchosen, it links `default`:
+run. A dependency that declares variants always needs one chosen, `default`
+included, by name: the package's code is generated against one of them, and
+which is never left to a default. A dependency without `[variants]` needs
+none.
 
 ```toml
 # app/comline.toml
 [generate.variants]
 shared = "async"
 ```
+
+A configuration doesn't have to be declared by the dependency, or be in its
+directory: one written anywhere, say in your own tree with `package =
+"../shared"`, is chosen by naming its file. A value ending in `.toml` is a file,
+relative to the `comline.toml` it's written in (or, with `--variant`, to the
+current directory); a variant's name can't end in `.toml`, so the two don't
+clash:
+
+```toml
+# app/comline.toml
+[generate.variants]
+shared = "generation/comline.shared-async.toml"
+```
+
+The file has to configure that package and declare no variants of its own.
+Naming a declared variant's file is the same as choosing that variant.
 
 The dependency is then linked as that variant everywhere: its own crate
 (`generated/async/rust`, named `shared-async`), a crate generated for it under
@@ -364,8 +398,8 @@ dependency `shared` (variant `default`) links `base` as its variant `async`, and
 
 Choose the same in both, here `base = "async"`. A variant a package doesn't
 declare, and a dependency that isn't in the graph, are refused too. A crate
-given with `dependency.<name>` is linked as it is, whatever variant is chosen
-of that dependency.
+given with `dependency.<name>` is linked as it is: no variant is needed of
+that dependency, and it and the packages under it aren't checked.
 
 ### `validate_on_decode`
 
