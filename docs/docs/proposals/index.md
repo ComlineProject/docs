@@ -207,6 +207,12 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   resolver that also authorizes, and requiring a secure channel, end to end by
   default. Compression and group sealing split out. *accepted (2026-12-17), not
   implemented; tracked in runtime#148.*
+- [Observing connections](observing-connections.md): a read-only `Observer`
+  on connections, compiled away when absent, with observations at every layer
+  and no clock in the runtime; counters, events and payloads as tiers, payloads
+  only on request; a `comline.trace@1` format, exporters (Perfetto,
+  OpenTelemetry, pcapng, `tracing`), and the playground, CLI and observatory
+  reading them. Takes over the passive uses of interceptors. *under discussion.*
 - [Envelopes](envelopes.md): renaming the framing layer to **envelope**, since
   "framing" means stream delimiting everywhere else, and the `datagram@N`
   family to `comline.call@N`, since it isn't tied to UDP. The handshakes become

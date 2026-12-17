@@ -225,6 +225,7 @@ nav:
     - Return forms: 'proposals/return-forms.md'
     - Transports: 'proposals/transports.md'
     - Secure channels: 'proposals/secure-channels.md'
+    - Observing connections: 'proposals/observing-connections.md'
     - Envelopes: 'proposals/envelopes.md'
     - 'Named connections':
       - 'proposals/named-connections/index.md'
