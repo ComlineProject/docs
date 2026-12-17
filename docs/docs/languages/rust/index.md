@@ -95,4 +95,7 @@ If you are generating a package into code, you can check in the generated
 - **[Sync, async & concurrency](concurrency.md)** — sharing a lockstep `Client`
   between threads, and calling it from async code.
 
+- **[Application state](application-state.md)** — state on providers, wiring
+  many protocols, and calling the peer from anywhere over a blocking connection.
+
 </div>

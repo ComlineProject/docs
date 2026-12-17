@@ -87,4 +87,6 @@ Covered from the server side in [Client &
 server](client-and-server.md#serving): one thread per accepted connection
 is the straightforward version, each with its own `Dispatcher` (or a
 shared, `Sync` implementation type if your provider logic itself needs
-shared state — ordinary Rust at that point, nothing runtime-specific).
+shared state — ordinary Rust at that point, nothing runtime-specific). For
+connections, [Application state](application-state.md) shows where that state
+goes as the application grows.
