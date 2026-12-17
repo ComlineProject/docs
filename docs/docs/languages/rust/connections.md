@@ -415,7 +415,10 @@ impl Chat for ChatImpl {
 A `Connection` is blocking and does one thing at a time. A request is
 handled to the end before the next frame is read, and a call made while
 serving finishes before the request that made it. To call the peer from
-another task while the connection serves, generate for the async driver.
+another task while the connection serves, generate for the async driver. To
+call it from several threads, give the connection to one thread and send it
+requests ([Calling the peer from
+anywhere](application-state.md#calling-the-peer-from-anywhere)).
 
 ## Async
 

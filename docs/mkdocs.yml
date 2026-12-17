@@ -51,6 +51,7 @@ nav:
       - Lockstep client & server: 'languages/rust/client-and-server.md'
       - Envelope & format: 'languages/rust/envelope-and-format.md'
       - Sync, async & concurrency: 'languages/rust/concurrency.md'
+      - Application state: 'languages/rust/application-state.md'
     
     - TypeScript:
       - 'languages/typescript/index.md'
