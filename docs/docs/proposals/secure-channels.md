@@ -116,7 +116,7 @@ frames that the relay forwards without reading them. After that it seals each
 outgoing frame and opens each incoming one. The Comline handshake runs on top,
 already encrypted:
 
-```
+```text
 Noise handshake (end to end, relayed as opaque frames)
   → comline.handshake@2, sealed
     → calls, sealed
