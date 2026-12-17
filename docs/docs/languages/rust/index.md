@@ -81,21 +81,21 @@ If you are generating a package into code, you can check in the generated
 
 <div class="grid cards" markdown>
 
-- **[Connections](connections.md)** — the default: every protocol on one
+- **[Connections](connections.md)**: the default. Every protocol on one
   connection, calls in both directions, sync or async.
 
-- **[Lockstep `comline.call@1`: client & server](client-and-server.md)** — the lockstep
+- **[Lockstep `comline.call@1`: client & server](client-and-server.md)**: the lockstep
   envelope's `<Protocol>Client` and `<Protocol>Dispatcher`, and the shape
   codegen emits for them.
 
-- **[Envelope & format](envelope-and-format.md)** — `Packed`, `Json`
+- **[Envelope & format](envelope-and-format.md)**: `Packed`, `Json`
   and `MsgPack`; `Call3Envelope`, `Call2Envelope`, `Call1Envelope` and
   `JsonRpcEnvelope`; and how the package's `wire` key picks both.
 
-- **[Sync, async & concurrency](concurrency.md)** — sharing a lockstep `Client`
+- **[Sync, async & concurrency](concurrency.md)**: sharing a lockstep `Client`
   between threads, and calling it from async code.
 
-- **[Application state](application-state.md)** — state on providers, wiring
+- **[Application state](application-state.md)**: state on providers, wiring
   many protocols, and calling the peer from anywhere over a blocking connection.
 
 </div>
