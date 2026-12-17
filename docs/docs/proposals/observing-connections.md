@@ -1,6 +1,8 @@
 # Observing connections
 
-Status: **under discussion** (2026-12-17) · nothing built yet · Builds on
+Status: **under discussion** (2026-12-17) · tracked in
+[runtime#156](https://github.com/ComlineProject/runtime/issues/156) · nothing
+built yet · Builds on
 [Connections](connections.md#per-connection-state-and-interceptors),
 [Secure channels](secure-channels.md) and
 [Playground simulation](../design/playground-simulation.md)
