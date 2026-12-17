@@ -296,7 +296,9 @@ Unlike anything the peer sends, the peer can't forge it.
 
 - **Reported, not claimed:** the transport puts the identity in the
   connection's state ([Connections](connections.md#per-connection-state-and-interceptors)),
-  and handlers and interceptors read it there.
+  and handlers and interceptors read it there. In
+  [Secure channels](secure-channels.md#security-layers) it's one credential
+  kind, `OsPeer`, in the connection's stack of security layers.
 - **A guarantee, when declared:** a protocol can require that a peer's identity
   is checked before any call is served. The check itself is an interceptor;
   what core guarantees is that the identity comes from the OS.

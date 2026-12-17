@@ -201,6 +201,12 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   author and its consumer, with profiles stating each transport's largest
   message and whether it loses, reorders or duplicates; a "transport fit"
   guarantee checked only where declared. *draft.*
+- [Secure channels](secure-channels.md): TLS under the transport, with framing
+  generic over the byte stream; `comline.sealed@1`, Noise end to end through
+  relays; a stack of security layers reporting verified credentials, an identity
+  resolver that also authorizes, and requiring a secure channel, end to end by
+  default. Compression and group sealing split out. *accepted (2026-12-17), not
+  implemented; tracked in runtime#148.*
 - [Envelopes](envelopes.md): renaming the framing layer to **envelope**, since
   "framing" means stream delimiting everywhere else, and the `datagram@N`
   family to `comline.call@N`, since it isn't tied to UDP. The handshakes become
