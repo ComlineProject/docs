@@ -1,7 +1,8 @@
 # Secure channels
 
-Status: **under discussion** · the direction was agreed with the user in
-discussion (2026-12-17); this page writes it down for review · Builds on
+Status: **accepted** (2026-12-17) · tracked in
+[runtime#148](https://github.com/ComlineProject/runtime/issues/148) · nothing
+built yet · Builds on
 [Connections](connections.md), [Transports](transports.md),
 [IPC](ipc.md#who-the-peer-is) and
 [Extending the call system](extensibility.md#transports-and-dispatchers)
