@@ -210,9 +210,10 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
 - [Observing connections](observing-connections.md): a read-only `Observer`
   on connections, compiled away when absent, with observations at every layer
   and no clock in the runtime; counters, events and payloads as tiers, payloads
-  only on request; a `comline.trace@1` format, exporters (Perfetto,
-  OpenTelemetry, pcapng, `tracing`), and the playground, CLI and observatory
-  reading them. Takes over the passive uses of interceptors. *under discussion.*
+  only on request; the shared core produces them for every language, which
+  drain them through the ABI; a `comline.trace@1` format the CLI converts
+  (Perfetto, pcapng), live OpenTelemetry and `tracing` export, and the
+  playground, CLI and observatory reading them. Takes over the passive uses of interceptors. *under discussion.*
 - [Envelopes](envelopes.md): renaming the framing layer to **envelope**, since
   "framing" means stream delimiting everywhere else, and the `datagram@N`
   family to `comline.call@N`, since it isn't tied to UDP. The handshakes become

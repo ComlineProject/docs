@@ -192,18 +192,25 @@ is that form, specified in docs, like Comline's other `comline.*` entries:
   taken before an [IR migration](ir-migrations/index.md) can still be read
   against the IR it was taken with.
 
-A `Recorder` observer writes it.
+- **Binary.** The core writes the records, and hosts pass them on untouched
+  ([below](#across-the-abi-a-buffer-the-host-drains)), so the format is the
+  compact form the core can write without allocating. A readable form is a view
+  the CLI prints, not a second format.
+
+A `Recorder` observer in the core writes it.
 
 ### Exporters
 
-From a trace, or live from an observer:
+Runtimes only write traces, or hand observations to a live exporter. Turning a
+trace into something else is the CLI's job, so no language needs a file
+exporter:
 
-| Exporter | Shows | Notes |
+| Exporter | Shows | Where |
 |---|---|---|
-| **Chrome trace / Perfetto JSON** | a timeline: a track per connection, a slice per call, nested slices per layer | the cheapest win; the Perfetto UI opens it in a browser |
-| **OpenTelemetry** | a span per call, child spans per layer, counters as metrics | for production; metadata only by default |
-| **pcapng** | frames, with observations as packet comments | for tools that read captures |
-| **`tracing`** | observations as `tracing` events and spans | an adapter, so `tracing` users get it without the runtime depending on it |
+| **Chrome trace / Perfetto JSON** | a timeline: a track per connection, a slice per call, nested slices per layer | the CLI, from a trace; the Perfetto UI opens it in a browser |
+| **pcapng** | frames, with observations as packet comments | the CLI, from a trace |
+| **OpenTelemetry** | a span per call, child spans per layer, counters as metrics | live, in each language's runtime, on its own SDK; metadata only by default |
+| **`tracing`** | observations as `tracing` events and spans | live, in Rust: an adapter, so `tracing` users get it without the runtime depending on it |
 
 ## Seeing it
 
@@ -214,8 +221,8 @@ From a trace, or live from an observer:
   - a **sequence diagram** of the calls between nodes;
   - a **waterfall** per call: encode, send, wait, decode, dispatch.
 - **The CLI** reads traces: `comline trace view` decodes one with the schema
-  for its IR hash, and `comline trace export` converts it for the exporters
-  above. Following a running process live comes later.
+  for its IR hash, and `comline trace export` converts it to Perfetto or
+  pcapng. Following a running process live comes later.
 - **The observatory** stays a site of results over time. Benchmarks can report
   where time went per layer (format, envelope, transport) instead of one total,
   from the same observations.
@@ -227,11 +234,59 @@ From a trace, or live from an observer:
 
 ## Other languages and the FFI
 
-- **TypeScript** gets the same observer: the same observations, the same tiers,
-  the same trace format. Its tiers are runtime checks, since there's no
-  compile-time removal, but an absent observer still costs only a branch.
-- **The FFI** is [open](#open). A callback per observation crosses the boundary
-  on every frame.
+Other languages run on the [shared core](shared-runtime-core/index.md) through
+its C ABI (TypeScript through wasm). The ABI is sans-IO: every incoming frame
+goes through `comline_connection_feed`, every outgoing one comes out of
+`encode_request` / `encode_reply`, and the handshake, request ids and waiting
+calls are the core's. **So the core produces the observations, once, for every
+language, and a host only adds what happens outside it.**
+
+| Where | What | Written |
+|---|---|---|
+| **The core** | handshake steps and refusals; calls started, replied, stale or abandoned; frames that don't decode; frame limits hit; frame bytes (payload tier); counters; the records, already as `comline.trace@1` | once |
+| **The host** | the clock; when frames really crossed the socket; handler run time; timeouts; value encoding and decoding while codecs are per language; what the core never sees (custom envelopes, TypeScript's no-core fallback) | per language, small |
+| **Tools** | converting traces (Perfetto, pcapng), naming payload values with the IR, the viewers | once, in the CLI and the simulator; never in a runtime |
+
+### Across the ABI: a buffer the host drains
+
+- **One source of observations.** The core's hook is the `Observer` trait. The
+  FFI crate implements it as a writer into a per-connection buffer, so a Rust
+  application and an ABI host get the same observations from the same code.
+- **Off unless asked for,** in `comline_config`, with the tier (events, or
+  events and payloads). Off, nothing is written and nothing is checked beyond
+  that, which the [stage 1 gates](shared-runtime-core/verification.md) measure.
+- **The host drains after a call.** A flag on `comline_event`, like
+  `COMLINE_EVENT_SEND`, says observations are waiting; a drain call copies them
+  out.
+- **The records are trace records.** To keep a trace, a host writes a timestamp
+  record and then the drained bytes, untouched. It parses nothing.
+- **Timestamps per batch.** An ABI call takes microseconds, so stamping a batch
+  when it's drained loses nothing worth having. The timings that matter, socket
+  I/O and handlers, are the host's own records. The core still never reads a
+  clock.
+- **For an observer in the host's language,** a call reads the next record into
+  a struct view, as `comline_event` does for frames, so no host parses the
+  format itself.
+- **Not a callback per observation.** From wasm that's a call into JavaScript
+  for every frame; draining once per ABI call costs one.
+
+### What each language writes
+
+- **Rust:** nothing extra. Its blocking and async drivers are the host and add
+  the host records themselves.
+- **TypeScript:** the binding (switch it on, drain, read records), the
+  timestamps, host records in `connection.ts`'s read loop and dispatch, and an
+  `Observer` type in TypeScript's idiom. Its tiers are runtime checks, so an
+  absent observer costs a branch.
+  - **The no-core fallback and custom envelopes** get only the host's
+    observations (frames, calls as TypeScript sees them, timings). This limit
+    is documented rather than closed by writing the core's logic again in
+    TypeScript.
+- **Later hosts** (napi, Go, C) write the same thin binding.
+- **Live OpenTelemetry export** is the one part per ecosystem: users want their
+  own SDK's pipeline, so each language maps records to spans. It's small, and
+  optional. The core could encode OTLP itself, leaving the host only to send
+  it; that stays a later option.
 
 ## Rollout
 
@@ -240,12 +295,13 @@ From a trace, or live from an observer:
 | Prototype: `Observer`, `Observed<T, O>`, hooks in the blocking `Connection`, `Server` and `Client`, a counting and a recording observer in tests; each tier's cost against the bench gate | runtime | no |
 | The same in the async driver (through `State`) and the handshake drivers | runtime | no |
 | `comline.trace@1` specified | docs | no |
-| `Recorder` and the Perfetto exporter | runtime | no |
+| The `Recorder`, in the core | runtime | no |
+| The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no |
 | The simulator on the runtime's observations; `classify` removed | simulator | no |
 | Layer tree, sequence diagram and waterfall | playground | no |
-| `comline trace view` / `export` | cli | no |
+| `comline trace view` / `export` (Perfetto, pcapng) | cli | no |
 | OpenTelemetry and `tracing` exporters | runtime | no |
-| The observer in the TypeScript runtime | comline-typescript | no |
+| The TypeScript binding and host records | comline-typescript | no |
 | Per-layer benchmark breakdowns | runtime, observatory | no |
 | Guide: observing a connection | docs | no |
 
@@ -264,15 +320,14 @@ Nothing here changes the wire.
 | Emitting OpenTelemetry from the runtime | ties every user to one ecosystem; an exporter is optional |
 | A Wireshark dissector generated per schema | another generator to keep up for what one IR-driven dissector does |
 | The schema inside every trace | the IR hash names it; tools fetch the IR, as everywhere else |
+| Observations produced per language | the core already sees every frame, the handshake and the call state; doing it again per language is the rewrite the shared core exists to avoid |
+| A callback per observation across the ABI | from wasm, a call into JavaScript for every frame; draining once per ABI call costs one |
+| File exporters in every runtime | runtimes write `comline.trace@1`; the CLI converts it, once |
+| A JSON Lines trace format | the core writes records without allocating and hosts copy them untouched; a readable form is a CLI view |
 
 ## Open
 
-- **The trace format's encoding.** JSON Lines reads anywhere (the browser, the
-  CLI, a text editor); a binary form is smaller and faster to write. Possibly
-  both, with one data model.
 - **Sampling** for production: all calls, one in N, or only failed ones.
-- **The FFI shape:** a callback per observation, a ring buffer the host drains,
-  or counters only.
 - **Which observers ship,** and in which crate: in `runtime` behind a feature,
   or in `runtime-std-extra`.
 - **Decoding payloads by name.** The runtime hands over params as bytes. Turning
