@@ -60,6 +60,15 @@ nav:
       - Envelope & format: 'languages/typescript/envelope-and-format.md'
 
     - C: 'languages/c/index.md'
+
+  - Recipes:
+    - Overview: 'recipes/index.md'
+    - Environments:
+      - 'recipes/environments/index.md'
+    - Integrations:
+      - 'recipes/integrations/index.md'
+    - Patterns:
+      - 'recipes/patterns/index.md'
   
   - Developer Guides:
     - 'developer/index.md'
