@@ -123,124 +123,150 @@ the connection depends on the driver.
 `&self`, so it needs no lock: [Sharing one connection across the
 app](connections.md#sharing-one-connection-across-the-app).
 
-**Blocking.** A sender needs `&mut` on the `Connection`, so many callers can't
-hold it at once. Wrapping it in a `Mutex` works for a few call sites that
-keep the lock to the call itself. Past that, each caller holds the lock while
-it runs, and a caller that does more under it (takes another lock, or calls
-back into the same connection) stalls or deadlocks everyone else.
+**Blocking.** A blocking `Connection` is `!Send`: it stays on the thread that
+dialled it ([runtime#165](https://github.com/ComlineProject/runtime/issues/165)).
+A `Mutex` around one works only within that thread; shared across threads, it
+doesn't compile.
 
-Instead, give the connection to one thread and send that thread requests over
-a channel. Callers then hold a client that is `Clone + Send`, needs no
-`&mut`, and never holds a lock:
+Instead, give the connection to one thread and send that thread closures to
+run on it. The thread knows nothing about the protocols, so a function added
+to one needs no code here:
 
 ```rust title="client.rs"
+use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
-/// One message per function: its arguments, and where to send the reply.
-enum Request {
-    Send(Article),
-    Count(Sender<Result<u64, CallError<ArticlesCountError>>>),
+/// Runs on the connection's thread, given the connection or the error dialling
+/// it failed with. Returns whether the connection is still up.
+type Job = Box<dyn FnOnce(Result<&mut Connection<Tcp>, RuntimeError>) -> bool + Send>;
+
+static JOBS: OnceLock<Sender<Job>> = OnceLock::new();
+
+/// Start the thread that owns the connection. It dials on the first call.
+pub fn init(addr: &str) {
+    let addr = addr.to_owned();
+    let (tx, rx) = mpsc::channel();
+    JOBS.set(tx).expect("init called twice");
+    thread::spawn(move || owner(addr, rx));
 }
 
-impl Request {
-    /// Answer a request that never reached the server.
-    fn fail(self, error: RuntimeError) {
-        match self {
-            Request::Send(_) => {}
-            Request::Count(reply) => {
-                let _ = reply.send(Err(error.into()));
+/// The only code that touches the connection. It dials on the first job,
+/// and again on the next one after the connection drops.
+fn owner(addr: String, jobs: Receiver<Job>) {
+    let mut conn = None;
+
+    for job in jobs {
+        let dialled = match conn.take() {
+            Some(c) => Ok(c),
+            None => Tcp::connect(&addr).and_then(connect),
+        };
+        match dialled {
+            Ok(mut c) => {
+                if job(Ok(&mut c)) {
+                    conn = Some(c);
+                }
+            }
+            Err(e) => {
+                job(Err(e));
             }
         }
-    }
-}
-
-/// Calls `Articles` from anywhere: clone it freely, no `&mut` and no lock.
-#[derive(Clone)]
-pub struct ArticlesClient {
-    tx: Sender<Request>,
-}
-
-impl ArticlesClient {
-    pub fn spawn(addr: String) -> Self {
-        let (tx, rx) = mpsc::channel();
-        thread::spawn(move || owner(addr, rx));
-        Self { tx }
-    }
-
-    pub fn send(&self, article: Article) -> Result<(), RuntimeError> {
-        self.tx.send(Request::Send(article)).map_err(|_| RuntimeError::Transport)
-    }
-
-    pub fn count(&self) -> Result<u64, CallError<ArticlesCountError>> {
-        let (reply, rx) = mpsc::channel();
-        self.tx.send(Request::Count(reply)).map_err(|_| RuntimeError::Transport)?;
-        rx.recv().map_err(|_| RuntimeError::Transport)?
     }
 }
 ```
 
-The thread at the other end is the only code that touches the connection. It
-dials on the first request, and again on the next request after the
-connection drops:
+Callers hand it a closure and wait for what the closure returns. Whether the
+connection is still up is read off the result, so redialling needs to know
+which errors mean it dropped:
 
 ```rust title="client.rs"
-fn owner(addr: String, rx: Receiver<Request>) {
-    let mut conn = None;
+/// An error that says whether the connection is gone.
+pub trait Dropped {
+    fn dropped(&self) -> bool;
+}
 
-    for request in rx {
-        let mut c = match conn.take() {
-            Some(c) => c,
-            None => match Tcp::connect(&addr).and_then(connect) {
-                Ok(c) => c,
-                Err(e) => {
-                    request.fail(e);
-                    continue;
-                }
-            },
-        };
-
-        let alive = match request {
-            Request::Send(article) => ArticlesSender::new(&mut c).send(article).is_ok(),
-            Request::Count(reply) => {
-                let result = ArticlesSender::new(&mut c).count();
-                let alive = !matches!(result, Err(CallError::Runtime(RuntimeError::Transport)));
-                let _ = reply.send(result);
-                alive
-            }
-        };
-        if alive {
-            conn = Some(c);
-        }
+impl Dropped for RuntimeError {
+    fn dropped(&self) -> bool {
+        *self == RuntimeError::Transport
     }
+}
+
+impl<E> Dropped for CallError<E> {
+    fn dropped(&self) -> bool {
+        matches!(self, CallError::Runtime(RuntimeError::Transport))
+    }
+}
+
+/// Run `f` on the connection's thread, and wait for what it returns.
+pub fn call<R, E>(f: impl FnOnce(&mut Connection<Tcp>) -> Result<R, E> + Send + 'static) -> Result<R, E>
+where
+    R: Send + 'static,
+    E: Dropped + From<RuntimeError> + Send + 'static,
+{
+    let (reply, rx) = mpsc::channel();
+    let job: Job = Box::new(move |conn| {
+        let result = conn.map_err(E::from).and_then(f);
+        let up = !matches!(&result, Err(e) if e.dropped());
+        let _ = reply.send(result);
+        up
+    });
+
+    // Either fails only when the connection's thread is gone.
+    let jobs = JOBS.get().expect("init wasn't called");
+    jobs.send(job).map_err(|_| E::from(RuntimeError::Transport))?;
+    rx.recv().map_err(|_| E::from(RuntimeError::Transport))?
+}
+```
+
+Each protocol then gets a wrapper that makes its sender, so callers don't:
+
+```rust title="client.rs"
+/// Call `Articles` from any thread: `articles(|a| a.count())`.
+pub fn articles<R, E>(
+    f: impl FnOnce(&mut ArticlesSender<'_, Connection<Tcp>>) -> Result<R, E> + Send + 'static,
+) -> Result<R, E>
+where
+    R: Send + 'static,
+    E: Dropped + From<RuntimeError> + Send + 'static,
+{
+    call(move |conn| f(&mut ArticlesSender::new(conn)))
 }
 ```
 
 Any thread can then call it:
 
 ```rust
-let articles = ArticlesClient::spawn("127.0.0.1:7878".into());
+init("127.0.0.1:7878");
 
-let a = articles.clone();
-thread::spawn(move || a.send(article));
+thread::spawn(move || articles(|a| a.send(article)));
 
-let count = articles.count()?;
+let count = articles(|a| a.count()); // Result<u64, CallError<ArticlesCountError>>
 ```
 
-The calls still go out one at a time, as they would through a `Mutex`: there is
-one connection, and a blocking `Connection` does one thing at a time
-([Threads](connections.md#threads)). What changes is that no caller holds
-anything while it waits, and reconnecting is in one place instead of at every
-call site. When every `ArticlesClient` is dropped, the channel closes, the
-thread's loop ends, and the connection closes with it.
+The calls go out one at a time: there is one connection, and a blocking
+`Connection` does one thing at a time ([Threads](connections.md#threads)).
+Several calls in one closure run together, with no other thread's calls
+between them. No caller holds anything while it waits, and reconnecting is in
+one place instead of at every call site.
 
 Some behaviour to know about:
 
 - **The call that finds the drop fails.** A `count` on a connection that just
   dropped returns `RuntimeError::Transport`. The thread dials again on the
-  next request, which then succeeds if the server is back.
-- **`send` doesn't report delivery.** It returns once the request is queued for
-  the thread. `send` is a notification, with no reply, so the server never
-  confirms it either. One sent just as the connection drops can be lost.
-- **One variant per function.** Each function the application calls adds a
-  `Request` variant, a method on the client, and an arm in `owner` and `fail`.
+  next call, which then succeeds if the server is back. A dial that fails
+  returns its error to the call that needed it.
+- **`send` returns once written.** The caller waits for the closure, so
+  `articles(|a| a.send(article))` returns after the article is written to the
+  connection, or with the error that stopped it. `send` is a notification,
+  though: the server never confirms it, and one written just as the connection
+  drops can still be lost.
+- **A closure owns what it uses.** It runs on another thread, so it's `move`
+  and `'static`: arguments move in, and it can't borrow the caller's locals.
+- **Don't call from inside a closure.** `articles` within a closure waits on
+  the thread that is running it, and never returns.
+- **A closure that panics ends the thread,** and every later call returns
+  `Transport`. Wrap `job(...)` in `std::panic::catch_unwind` to keep the
+  thread through it.
+- **The thread lives as long as the process.** `JOBS` is never dropped, so
+  the channel stays open. Calls run in order, so one that returns means the
+  ones queued before it have run.
