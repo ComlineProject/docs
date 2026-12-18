@@ -182,9 +182,9 @@ outright that a `Connection` is `!Send`, not only where to go instead.
 
 ## Open
 
-1. **`Send` always, or opt in?** A type parameter (`B: ?Sized = dyn Provider<…>
-   + Send`) would keep `!Send` providers working, at the cost of one more
-   parameter on `Connection`. The recommendation is always, matching the async
+1. **`Send` always, or opt in?** A type parameter
+   (`B: ?Sized = dyn Provider<…> + Send`) would keep `!Send` providers working,
+   at the cost of one more parameter on `Connection`. The recommendation is always, matching the async
    driver, unless someone relies on a `!Send` provider today.
 2. **How a sender takes a handle.** `ArticlesSender::new(&mut handle.clone())`
    works with no codegen change but reads badly. Senders that own their peer,
