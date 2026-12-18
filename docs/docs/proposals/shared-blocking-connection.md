@@ -45,6 +45,12 @@ Checked against `runtime` `main` @ `7fefd61`:
   from any task, and `<Proto>AsyncSender::new(&handle)`
   ([Sharing one connection](../languages/rust/connections.md#sharing-one-connection-across-the-app)).
   comline-rust#143 proposes generating the wrapper around it.
+- **The blocking `Tcp` stalls every call by about 80 ms**
+  ([runtime#134](https://github.com/ComlineProject/runtime/issues/134)). It
+  writes each frame as two `write_all` calls and never sets `TCP_NODELAY`, so
+  Nagle's algorithm waits on the peer's 40 ms delayed ACK, once each way. Every
+  option below runs at about 12 calls/s until that is fixed
+  ([Performance](#performance)).
 
 ## Three parts
 
@@ -168,10 +174,48 @@ notes on reconnecting and on `send` not reporting delivery.
 On [Connections → Threads](../languages/rust/connections.md#threads): say
 outright that a `Connection` is `!Send`, not only where to go instead.
 
+## Performance
+
+Measured on `3d0c1b3` over localhost TCP: `count()` in a loop, 40,000 calls,
+median of 3 runs, client and server sharing 4 cores. Calls per second, with the
+median latency in brackets:
+
+| Threads | Owner thread, `Request` enum | Owner thread, closures (part 3) | `thread_local!`, a connection each | Async, one connection |
+|---|---|---|---|---|
+| 1 | 14,800 (52 µs) | 15,400 (53 µs) | 24,000 (34 µs) | 26,300 (32 µs) |
+| 4 | 21,100 (166 µs) | 20,300 (176 µs) | 67,700 (45 µs) | 69,900 (44 µs) |
+| 16 | 19,600 (737 µs) | 19,600 (736 µs) | 72,700 (168 µs) | 99,600 (125 µs) |
+
+All blocking columns set `TCP_NODELAY` on both ends. With the defaults, every
+blocking variant runs at **12 calls/s (82 ms a call)**, against 26,000 for the
+async driver's tokio `Tcp` (runtime#134). Peak client memory was 3.5–4.8 MB
+blocking and 4.4–5.6 MB async.
+
+- **Closures cost nothing over the enum.** Part 3 is free.
+- **The handoff to an owner thread costs about 20 µs a call** (52 µs against
+  34 µs with one thread).
+- **One blocking connection caps at about 20,000 calls/s,** however many
+  threads call it, since calls run one at a time. At 16 threads the latency is
+  queueing: about 16 × 45 µs. On a real network the cap is about 1 / RTT.
+- **The async driver carries 3–5× more over one connection** by pipelining:
+  several requests on the socket at once, replies matched by request id.
+
+What this asks of part 2:
+
+- **A handle as specified lands on the owner-thread columns.** It is about
+  convenience, not speed, unless it pipelines ([Open](#open), question 5).
+- **Encode and decode on the caller's thread.** The handle serializes params
+  into bytes before handing them over and decodes the reply in its own buffer,
+  so the owner thread only does I/O and encoding runs in parallel. The closure
+  pattern can't do this: its closures run on the owner thread.
+- **Reuse buffers.** `handle.clone()` at every call allocates a fresh receive
+  buffer. A clone kept per thread, or a small pool in the handle, avoids it.
+
 ## Not covered
 
-- **Several calls in flight on one blocking connection.** That is the async
-  driver's job, and stays so.
+- **Concurrent handlers on a blocking connection.** Running several of the
+  peer's requests at once is the async driver's job (`concurrent(n)`), and
+  stays so. Pipelining this side's own calls is question 5.
 - **`?` on call results:** runtime#147 (`Display` and `Error` for `CallError`,
   and `From<CallError<Infallible>> for RuntimeError`).
 - **Requests lost at EOF on the async driver:** runtime#146.
@@ -184,8 +228,9 @@ outright that a `Connection` is `!Send`, not only where to go instead.
 
 1. **`Send` always, or opt in?** A type parameter
    (`B: ?Sized = dyn Provider<…> + Send`) would keep `!Send` providers working,
-   at the cost of one more parameter on `Connection`. The recommendation is always, matching the async
-   driver, unless someone relies on a `!Send` provider today.
+   at the cost of one more parameter on `Connection`. The recommendation is
+   always, matching the async driver, unless someone relies on a `!Send`
+   provider today.
 2. **How a sender takes a handle.** `ArticlesSender::new(&mut handle.clone())`
    works with no codegen change but reads badly. Senders that own their peer,
    as comline-rust#143 discusses for async, would give
@@ -197,6 +242,14 @@ outright that a `Connection` is `!Send`, not only where to go instead.
    version could be client-only.
 4. **The name.** `blocking.rs` already has a `Handle<'a, …>`, the peer a
    handler receives. `BlockingHandle`, or `SharedConnection`?
+5. **Pipelining on the owner thread.** `comline.call@2` matches replies by
+   request id, so the owner thread could write every queued request before
+   reading replies, and hand each reply to its caller by id. The handle would
+   keep its API and approach the async column ([Performance](#performance)).
+   It goes past "a blocking connection does one thing at a time": a request
+   from the peer arriving between replies has to be served or queued, which
+   ties it to question 3. It needs an envelope that correlates, so not
+   `comline.call@1`.
 
 ## When accepted
 
