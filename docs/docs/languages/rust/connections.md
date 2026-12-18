@@ -415,9 +415,13 @@ impl Chat for ChatImpl {
 A `Connection` is blocking and does one thing at a time. A request is
 handled to the end before the next frame is read, and a call made while
 serving finishes before the request that made it. To call the peer from
-another task while the connection serves, generate for the async driver. To
-call it from several threads, give the connection to one thread and send it
-requests ([Calling the peer from
+another task while the connection serves, generate for the async driver.
+
+A `Connection` is also `!Send`: it stays on the thread that dialled or accepted
+it, and can't sit behind an `Arc<Mutex<…>>` or in a `static`
+([runtime#165](https://github.com/ComlineProject/runtime/issues/165)). To
+call the peer from several threads, give the connection to one thread and send
+it closures to run ([Calling the peer from
 anywhere](application-state.md#calling-the-peer-from-anywhere)).
 
 ## Async
