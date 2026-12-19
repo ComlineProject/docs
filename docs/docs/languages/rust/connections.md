@@ -143,8 +143,10 @@ A connection carries exactly what its Hello lists
   still comes up, and `Chat` is served.
 - **A call outside the connection fails locally.** A sender's call to a protocol
   the handshake didn't accept returns `RuntimeError::Unavailable` and writes
-  nothing. `unavailable(&mut conn)` says which function, and why the peer refused
-  its protocol (`Reason::UnknownProtocol` for one it didn't list).
+  nothing. Its `cause` says why: `PeerLacks` (the peer lacks the function),
+  `NotListed` (this end's Hello didn't list the protocol) or `Refused(reason)`
+  (the protocol was refused, `Reason::UnknownProtocol` for one only this end
+  has).
 - **Wired by hand,** `provide_on` returns a `Result` and fails with `Unavailable`
   for a protocol the handshake didn't accept ([by hand](#by-hand)).
 
