@@ -119,7 +119,7 @@ encode/decode          calls, replies       steps, result   frames         below
 | **Handshake** | the handshake drivers, for any `Handshake` / `AsyncHandshake` | each step: hello sent or received, protocols offered and numbered, accepted or refused with the reason, deadline passed |
 | **Connection** | `connection::State`, which both the blocking and the async driver share | call started (connection id, request id, protocol number, call), reply received or sent with its outcome, call abandoned or timed out |
 | **Lockstep** | `Server` and `Client`, which don't use `State` | the same call observations |
-| **Format** | around `WireFormat` encode and decode in the drivers | started, finished, size; the params bytes with `PAYLOAD` |
+| **Format** | around `WireFormat` encode and decode in the drivers | started, finished, size, or the failure's code and offset; the params bytes with `PAYLOAD` |
 | **Silent failures** | where the runtime quietly recovers today | a reply over the frame limit sent as a fault, an unknown call answered with a fault, a frame that didn't decode |
 
 The transport wrapper needs nothing from the transport: frames are already
@@ -136,6 +136,32 @@ Every observation carries what's needed to line the layers up afterwards:
   [security layers](secure-channels.md#the-layer-stack), an `Observed` below TLS
   sees ciphertext and one above sees plaintext. The observation says which, from
   the layer stack, instead of the observer having to know where it was put.
+
+### Failures: codes and facts, not text
+
+A failure is observed as the codes and numbers the runtime already has, never
+as a message. Words are added by whoever reads the observation, from text that
+is fixed per code and the IR the trace's hash names:
+
+| The observation carries | A tool shows |
+|---|---|
+| the error's code, e.g. `Serialization { cause: Missing, op: Decode }` | a fixed sentence per code: "missing field" |
+| the protocol and function numbers, and the byte offset in the frame | the names, from the IR: "in `Player`, request of `join`" |
+| the frame bytes, only with `PAYLOAD` | the field itself, by decoding the frame against the IR again |
+| the OS error number, for a transport failure | the OS's message for it, looked up when it's shown |
+
+- **Nothing is formatted on the hot path.** An observation is a few integers
+  copied into a record, which is what keeps observers cheap enough to leave on,
+  and a trace small: the text is held once, by the tools, not repeated in every
+  record.
+- **The error value stays small too.** `RuntimeError` keeps codes in 4 bytes
+  ([runtime#169](https://github.com/ComlineProject/runtime/issues/169)): what a
+  program acts on. The detail a person needs to debug is an observation.
+- **Formats that only give a message.** A serde-backed format (`json@1`,
+  `msgpack@1`) reports its failure as text. Its observation records the code and
+  the offset; an observer that asks for text can opt in to the message, at the
+  cost of formatting it. `comline.packed@1` is the runtime's own and records
+  everything above.
 
 ## Three tiers
 
@@ -154,6 +180,19 @@ Every observation carries what's needed to line the layers up afterwards:
 - **What each tier really costs is measured, not guessed.** A
   [prototype](#rollout) runs each tier against the bench gate before the shape is
   fixed.
+
+### On by default where it's cheap
+
+- **Debug builds observe by default.** With `std` and `debug_assertions`, the
+  default observer keeps counters and events and prints one short line per
+  failure, rendered from its code. Release builds default to `()`, so the bench
+  gate, which runs release, measures what it measures today. Setting an
+  observer, `()` included, overrides the default either way.
+- **Production keeps a flight recorder.** The `Recorder` can keep only the last
+  N records, in a ring of fixed size it never grows. Leaving it on costs the
+  copy into the ring. When a call fails, or when asked, it writes what it holds
+  out as a `comline.trace@1` file, so a failure in production can be looked at
+  after the run without a log being written all along.
 
 ## Payloads and secure channels
 
@@ -295,7 +334,8 @@ language, and a host only adds what happens outside it.**
 | Prototype: `Observer`, `Observed<T, O>`, hooks in the blocking `Connection`, `Server` and `Client`, a counting and a recording observer in tests; each tier's cost against the bench gate | runtime | no |
 | The same in the async driver (through `State`) and the handshake drivers | runtime | no |
 | `comline.trace@1` specified | docs | no |
-| The `Recorder`, in the core | runtime | no |
+| The `Recorder`, in the core, with its flight-recorder ring | runtime | no |
+| The default observer in debug builds, and the fixed text per error code | runtime | no |
 | The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no |
 | The simulator on the runtime's observations; `classify` removed | simulator | no |
 | Layer tree, sequence diagram and waterfall | playground | no |
@@ -323,11 +363,17 @@ Nothing here changes the wire.
 | Observations produced per language | the core already sees every frame, the handshake and the call state; doing it again per language is the rewrite the shared core exists to avoid |
 | A callback per observation across the ABI | from wasm, a call into JavaScript for every frame; draining once per ABI call costs one |
 | File exporters in every runtime | runtimes write `comline.trace@1`; the CLI converts it, once |
+| Formatted messages in observations | a cost on every failure and text repeated in every record; codes and numbers are rendered once, by the tools |
+| Growing `RuntimeError` to carry the detail | the message, the part a person needs, still needs allocation; observations carry the detail at no cost to every call's `Result` ([runtime#169](https://github.com/ComlineProject/runtime/issues/169)) |
 | A JSON Lines trace format | the core writes records without allocating and hosts copy them untouched; a readable form is a CLI view |
 
 ## Open
 
-- **Sampling** for production: all calls, one in N, or only failed ones.
+- **Sampling** for production: all calls, one in N, or only failed ones. The
+  [flight recorder](#on-by-default-where-its-cheap) covers the last without
+  sampling: it keeps everything recent and writes it out only on a failure.
+- **The flight recorder's size and trigger:** a count of records or of bytes,
+  and whether a fault or a refusal writes it out, or only a failed call.
 - **Which observers ship,** and in which crate: in `runtime` behind a feature,
   or in `runtime-std-extra`.
 - **Decoding payloads by name.** The runtime hands over params as bytes. Turning
