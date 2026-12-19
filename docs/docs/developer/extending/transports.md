@@ -37,7 +37,7 @@ impl Transport for Pipe {
 
 | Method | Contract |
 |---|---|
-| `send(&mut self, frame)` | Send one frame. |
+| `send(&mut self, frame)` | Send one frame. The peer receives it at most once (below). |
 | `recv(&mut self, buf)` | Receive the next frame into `buf`, which the caller clears and reuses. Return `Err(RuntimeError::Transport)` once the peer is gone. |
 | `recv_timeout(&mut self, buf, timeout)` | Optional. `Ok(true)` if a frame was read, `Ok(false)` if the timeout passed first. The default blocks and ignores the timeout, so a transport with no clock still works but can't honour a per-call deadline. |
 | `max_frame(&self)` | Optional. The largest frame you send or receive. Defaults to 16 MiB (`DEFAULT_MAX_FRAME`), the same in every Comline runtime. |
@@ -49,6 +49,12 @@ impl Transport for Pipe {
 - Receiving one is `FrameTooLarge` too, refused before anything is allocated
   for it. On a byte stream you are out of step past it, so close the transport:
   later calls return `RuntimeError::Transport`.
+
+**Each frame at most once.** You may lose a frame, but never deliver one
+twice: the connection takes every request it receives as a new call, and
+doesn't check its request id against those it has seen. Over a medium that
+duplicates or retransmits, such as UDP, number the frames and drop a number
+you've already delivered. See [UDP](../../reference/wire/transports/udp.md).
 
 For async code, an `AsyncTransport` is any type that is a `Stream` of
 `Result<Vec<u8>, RuntimeError>`, a `Sink<Vec<u8>, Error = RuntimeError>`, and
@@ -76,8 +82,9 @@ interface Transport {
 - **`recv` resolves with the next frame**, which then belongs to its receiver;
   don't touch it again. Reject with `RuntimeError("transport")` once the peer
   is gone and the queue is drained.
-- Each `send` delivers exactly one frame to the peer's next `recv`. A stream
-  transport has to add its own boundaries.
+- Each `send` delivers exactly one frame to the peer's next `recv`, and at
+  most once: a request received twice runs twice. A stream transport has to
+  add its own boundaries.
 
 The built-in in-memory transport copies each frame (`frame.slice()`) for
 exactly this reason.
