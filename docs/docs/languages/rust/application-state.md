@@ -137,6 +137,8 @@ a channel. Callers then hold a client that is `Clone + Send`, needs no
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use comline_runtime::contract::TransportOp;
+
 /// One message per function: its arguments, and where to send the reply.
 enum Request {
     Send(Article),
@@ -169,13 +171,13 @@ impl ArticlesClient {
     }
 
     pub fn send(&self, article: Article) -> Result<(), RuntimeError> {
-        self.tx.send(Request::Send(article)).map_err(|_| RuntimeError::Transport)
+        self.tx.send(Request::Send(article)).map_err(|_| RuntimeError::closed(TransportOp::Send))
     }
 
     pub fn count(&self) -> Result<u64, CallError<ArticlesCountError>> {
         let (reply, rx) = mpsc::channel();
-        self.tx.send(Request::Count(reply)).map_err(|_| RuntimeError::Transport)?;
-        rx.recv().map_err(|_| RuntimeError::Transport)?
+        self.tx.send(Request::Count(reply)).map_err(|_| RuntimeError::closed(TransportOp::Send))?;
+        rx.recv().map_err(|_| RuntimeError::closed(TransportOp::Recv))?
     }
 }
 ```
@@ -204,7 +206,7 @@ fn owner(addr: String, rx: Receiver<Request>) {
             Request::Send(article) => ArticlesSender::new(&mut c).send(article).is_ok(),
             Request::Count(reply) => {
                 let result = ArticlesSender::new(&mut c).count();
-                let alive = !matches!(result, Err(CallError::Runtime(RuntimeError::Transport)));
+                let alive = !matches!(result, Err(CallError::Runtime(RuntimeError::Transport { .. })));
                 let _ = reply.send(result);
                 alive
             }
