@@ -119,7 +119,7 @@ encode/decode          calls, replies       steps, result   frames         below
 | **Handshake** | the handshake drivers, for any `Handshake` / `AsyncHandshake` | each step: hello sent or received, protocols offered and numbered, accepted or refused with the reason, deadline passed |
 | **Connection** | `connection::State`, which both the blocking and the async driver share | call started (connection id, request id, protocol number, call), reply received or sent with its outcome, call abandoned or timed out |
 | **Lockstep** | `Server` and `Client`, which don't use `State` | the same call observations |
-| **Format** | around `WireFormat` encode and decode in the drivers | started, finished, size, or the failure's code and offset; the params bytes with `PAYLOAD` |
+| **Format** | around `WireFormat` encode and decode in the drivers | started, finished, size, or the failure's code; the params bytes with `PAYLOAD` |
 | **Silent failures** | where the runtime quietly recovers today | a reply over the frame limit sent as a fault, an unknown call answered with a fault, a frame that didn't decode |
 
 The transport wrapper needs nothing from the transport: frames are already
@@ -145,9 +145,9 @@ is fixed per code and the IR the trace's hash names:
 
 | The observation carries | A tool shows |
 |---|---|
-| the error's code, e.g. `Serialization { cause: Missing, op: Decode }` | a fixed sentence per code: "missing field" |
-| the protocol and function numbers, and the byte offset in the frame | the names, from the IR: "in `Player`, request of `join`" |
-| the frame bytes, only with `PAYLOAD` | the field itself, by decoding the frame against the IR again |
+| the error's code, e.g. `Decode { cause: Missing }` | a fixed sentence per code: "missing field" |
+| the protocol and function numbers | the names, from the IR: "in `Player`, request of `join`" |
+| the frame bytes, only with `PAYLOAD` | where it failed and the field itself, by decoding the frame against the IR again |
 | the OS error number, for a transport failure | the OS's message for it, looked up when it's shown |
 
 - **Nothing is formatted on the hot path.** An observation is a few integers
@@ -157,11 +157,19 @@ is fixed per code and the IR the trace's hash names:
 - **The error value stays small too.** `RuntimeError` keeps codes in 4 bytes
   ([runtime#169](https://github.com/ComlineProject/runtime/issues/169)): what a
   program acts on. The detail a person needs to debug is an observation.
-- **Formats that only give a message.** A serde-backed format (`json@1`,
-  `msgpack@1`) reports its failure as text. Its observation records the code and
-  the offset; an observer that asks for text can opt in to the message, at the
-  cost of formatting it. `comline.packed@1` is the runtime's own and records
-  everything above.
+- **No offset, no format's message.** Where a decode failed is worth nothing
+  without the frame's bytes, and with them a tool finds it by decoding the
+  frame again. The same goes for a serde-backed format's (`json@1`,
+  `msgpack@1`) message: the tool's own decode produces it. So the format trait
+  stays as it is, and every format is observed the same way: its code.
+- **The OS error number comes from the transport.** The `Observed` wrapper
+  only sees `RuntimeError::Transport { cause, op }`; the `io::Error` stays in
+  the transport. `Transport` gains `fn os_error(&self) -> Option<i32>`,
+  `None` by default, which the wrapper reads right after a failure. It's a
+  channel for observers, not a way for an application to ask why a connection
+  closed (which
+  [runtime#168](https://github.com/ComlineProject/runtime/issues/168) turned
+  down).
 
 ## Three tiers
 
@@ -188,11 +196,17 @@ is fixed per code and the IR the trace's hash names:
   failure, rendered from its code. Release builds default to `()`, so the bench
   gate, which runs release, measures what it measures today. Setting an
   observer, `()` included, overrides the default either way.
+- **So the default observer type differs between debug and release.** A
+  connection built without naming one is a different type in each profile.
+  Code that needs the same type in both names its observer.
 - **Production keeps a flight recorder.** The `Recorder` can keep only the last
   N records, in a ring of fixed size it never grows. Leaving it on costs the
-  copy into the ring. When a call fails, or when asked, it writes what it holds
-  out as a `comline.trace@1` file, so a failure in production can be looked at
-  after the run without a log being written all along.
+  copy into the ring. When a call fails, or when asked, it hands what it holds,
+  as `comline.trace@1` bytes, to a sink, so a failure in production can be
+  looked at after the run without a log being written all along.
+- **The sink is the host's.** The `Recorder` is in the `no_std` core and
+  writes no files. With `std`, a sink can be a file; across the ABI it's the
+  [buffer the host drains](#across-the-abi-a-buffer-the-host-drains).
 
 ## Payloads and secure channels
 
@@ -364,6 +378,7 @@ Nothing here changes the wire.
 | A callback per observation across the ABI | from wasm, a call into JavaScript for every frame; draining once per ABI call costs one |
 | File exporters in every runtime | runtimes write `comline.trace@1`; the CLI converts it, once |
 | Formatted messages in observations | a cost on every failure and text repeated in every record; codes and numbers are rendered once, by the tools |
+| Byte offsets and format messages in observations | the format trait would have to report them; with the frame bytes a tool decodes again and finds both |
 | Growing `RuntimeError` to carry the detail | the message, the part a person needs, still needs allocation; observations carry the detail at no cost to every call's `Result` ([runtime#169](https://github.com/ComlineProject/runtime/issues/169)) |
 | A JSON Lines trace format | the core writes records without allocating and hosts copy them untouched; a readable form is a CLI view |
 
