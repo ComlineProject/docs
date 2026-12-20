@@ -207,6 +207,15 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   resolver that also authorizes, and requiring a secure channel, end to end by
   default. Compression and group sealing split out. *accepted (2026-12-17), not
   implemented; tracked in runtime#148.*
+- [Observing connections](observing-connections.md): a read-only `Observer`
+  on connections, compiled away when absent, with observations at every layer
+  and no clock in the runtime; counters, events and payloads as tiers, payloads
+  only on request; the shared core produces them for every language, which
+  drain them through the ABI; a `comline.trace@1` format the CLI converts
+  (Perfetto, pcapng), live OpenTelemetry and `tracing` export, and the
+  playground, CLI and observatory reading them. Takes over the passive uses of
+  interceptors. *accepted (2026-12-20), not implemented; tracked in
+  runtime#156.*
 - [Sharing a blocking connection](shared-blocking-connection.md): many threads
   calling the peer over one blocking connection. Providers on the blocking
   `Connection` become `Send`, as on the async driver; a blocking handle, the
