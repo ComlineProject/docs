@@ -1,6 +1,6 @@
 # Observing connections
 
-Status: **under discussion** (2026-12-17) · tracked in
+Status: **accepted** (2026-12-20) · tracked in
 [runtime#156](https://github.com/ComlineProject/runtime/issues/156) · nothing
 built yet · Builds on
 [Connections](connections.md#per-connection-state-and-interceptors),
@@ -382,17 +382,24 @@ Nothing here changes the wire.
 | Growing `RuntimeError` to carry the detail | the message, the part a person needs, still needs allocation; observations carry the detail at no cost to every call's `Result` ([runtime#169](https://github.com/ComlineProject/runtime/issues/169)) |
 | A JSON Lines trace format | the core writes records without allocating and hosts copy them untouched; a readable form is a CLI view |
 
+## Decided in review
+
+- **Sampling is deferred.** The
+  [flight recorder](#on-by-default-where-its-cheap) already keeps only what
+  matters for a failure, without sampling. Sampling comes after real use shows
+  what's needed.
+- **The flight recorder's ring is measured in bytes,** since records with
+  payloads vary in length. By default it's written out on a failed call or a
+  refusal, and whenever asked.
+- **Where the observers ship:**
+  - the `Observer` trait, a counting observer and the `Recorder` in `runtime`'s
+    core, `no_std`;
+  - the debug default's printer in `runtime`, behind `std`;
+  - the OpenTelemetry and `tracing` adapters in `runtime-std-extra`, since they
+    bring in other crates.
+- **One decoder names payload values:** a Rust decoder driven by the IR, which
+  the CLI and the simulator both use. Two decoders would drift apart.
+
 ## Open
 
-- **Sampling** for production: all calls, one in N, or only failed ones. The
-  [flight recorder](#on-by-default-where-its-cheap) covers the last without
-  sampling: it keeps everything recent and writes it out only on a failure.
-- **The flight recorder's size and trigger:** a count of records or of bytes,
-  and whether a fault or a refusal writes it out, or only a failed call.
-- **Which observers ship,** and in which crate: in `runtime` behind a feature,
-  or in `runtime-std-extra`.
-- **Decoding payloads by name.** The runtime hands over params as bytes. Turning
-  them into named values needs the IR, which the CLI and the simulator each
-  have in a different form (the IR itself, and the `Shape` projection). One
-  shared decoder, or one per tool.
 - **Live following** of a running process: a socket, a file, or an endpoint.

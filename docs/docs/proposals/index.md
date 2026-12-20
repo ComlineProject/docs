@@ -213,7 +213,9 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   only on request; the shared core produces them for every language, which
   drain them through the ABI; a `comline.trace@1` format the CLI converts
   (Perfetto, pcapng), live OpenTelemetry and `tracing` export, and the
-  playground, CLI and observatory reading them. Takes over the passive uses of interceptors. *under discussion.*
+  playground, CLI and observatory reading them. Takes over the passive uses of
+  interceptors. *accepted (2026-12-20), not implemented; tracked in
+  runtime#156.*
 - [Envelopes](envelopes.md): renaming the framing layer to **envelope**, since
   "framing" means stream delimiting everywhere else, and the `datagram@N`
   family to `comline.call@N`, since it isn't tied to UDP. The handshakes become
