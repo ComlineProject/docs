@@ -85,6 +85,7 @@ commit. A runtime's suite runs every example against it:
 | nested namespaces <br><sub>`nested-namespaces`</sub> | ✅ supported | ✅ supported |
 | `lib` mode <br><sub>`lib-mode`</sub> | ✅ supported | ✅ supported |
 | `external_std` <br><sub>`external-std`</sub> | ✅ supported | ✅ supported |
+| linked dependencies <br><sub>`linked-dependencies`</sub> | ✅ supported | ❌ unsupported: a dependency is inlined: no npm package of its own to depend on yet ([generation#175](https://github.com/ComlineProject/generation/issues/175)) |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | ✅ supported | ⚪ ignored: no checks are generated to run on decode yet ([core#96](https://github.com/ComlineProject/core/issues/96)) |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | ✅ supported | ✅ supported |
 | no handshake <br><sub>`handshake-none`</sub> | ✅ supported | ✅ supported |
