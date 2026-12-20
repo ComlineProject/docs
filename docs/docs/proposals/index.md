@@ -216,6 +216,12 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   playground, CLI and observatory reading them. Takes over the passive uses of
   interceptors. *accepted (2026-12-20), not implemented; tracked in
   runtime#156.*
+- [Sharing a blocking connection](shared-blocking-connection.md): many threads
+  calling the peer over one blocking connection. Providers on the blocking
+  `Connection` become `Send`, as on the async driver; a blocking handle, the
+  `AsyncHandle`'s twin, runs the connection on its own thread; and meanwhile the
+  guide's owner thread runs closures instead of a request enum. *under
+  discussion; parts 1 and 3 tracked in runtime#165 and docs#245.*
 - [Envelopes](envelopes.md): renaming the framing layer to **envelope**, since
   "framing" means stream delimiting everywhere else, and the `datagram@N`
   family to `comline.call@N`, since it isn't tied to UDP. The handshakes become

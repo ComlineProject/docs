@@ -226,6 +226,7 @@ nav:
     - Transports: 'proposals/transports.md'
     - Secure channels: 'proposals/secure-channels.md'
     - Observing connections: 'proposals/observing-connections.md'
+    - Sharing a blocking connection: 'proposals/shared-blocking-connection.md'
     - Envelopes: 'proposals/envelopes.md'
     - 'Named connections':
       - 'proposals/named-connections/index.md'
