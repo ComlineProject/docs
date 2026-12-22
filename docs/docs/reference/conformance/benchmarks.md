@@ -1,21 +1,22 @@
 # Benchmarks
 
 How performance is measured, gated and published. The source of truth for
-the shared definitions is the runtime's
-[`runtime/conformance/benches/README.md`](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/benches/README.md).
+the shared definitions is the specification's
+[`benches/README.md`](https://github.com/ComlineProject/specification/blob/main/benches/README.md).
 
-The gates count **instructions** (iai-callgrind or Callgrind, under
-Valgrind), not time. Instruction counts are deterministic, so a 1% limit
-holds on shared CI machines without flaking. A count compares only against
-the same runtime on another commit, never across languages or machines.
+The gates count **instructions** (Callgrind, under Valgrind, through
+[Gungraun](https://github.com/gungraun/gungraun)), not time. Instruction
+counts are deterministic, so a 1% limit holds on shared CI machines without
+flaking. A count compares only against the same runtime on another commit,
+never across languages or machines.
 
 ## Flow
 
 ```mermaid
 flowchart LR
-    defs["shared definitions<br/>benches/*.json"] --> rust["Rust benches"]
+    defs["shared definitions<br/>benches/*.json"] -->|vendored| rust["Rust benches"]
     defs -->|vendored| ts["TypeScript benches"]
-    rust -->|pull request| gate["base vs head<br/>1% gate + ledger"]
+    rust -->|pull request| gate["base vs head<br/>the ledger's limits"]
     rust -->|push to main| rep["&lt;lang&gt;.bench.json"]
     ts -->|push to main| rep
     core["core parser benches"] --> gate
@@ -25,7 +26,7 @@ flowchart LR
 
 ## Shared definitions
 
-`runtime/conformance/benches/*.json` defines the work every runtime measures,
+The specification's `benches/*.json` defines the work every runtime measures,
 so ids line up across languages. Each file says what is inside the measured
 region; anything it doesn't name (building inputs, allocating the output
 buffer, I/O) is outside.
@@ -39,10 +40,10 @@ buffer, I/O) is outside.
 | `connection.json` | one connection step: issue a call, receive its reply | `connection/step` |
 
 The files use the [conformance vectors'](wire.md) value encoding, plus a
-`generate` rule for large values. `specs/bench.cue` specifies them, and
-`tests/bench_definitions.rs` checks them against the Rust mirrors. The Rust
-benches are the reference: where the README and they disagree, one of them
-has a bug.
+`generate` rule for large values. `specs/bench.cue` specifies them, and the
+runtime's `runtime/conformance/tests/bench_definitions.rs` checks them against
+the Rust mirrors. The Rust benches are the reference: where the README and
+they disagree, one of them has a bug.
 
 ## Per repository
 
@@ -62,56 +63,66 @@ has a bug.
 ## The gate
 
 On a pull request, runtime and core bench the base and then the head in the
-same job, on the same machine:
+same job, on the same machine, with
+[langsframew's bench actions](https://kinflou.github.io/langsframew/setting-up/benchmarks.html):
 
-- A benchmark that grows **more than 1%** fails.
+- A benchmark that grows by **more than its limit** fails. The limits are the
+  ones in the base's ledger, `accepted-regressions.yaml`: a pull request that
+  changes a limit is still judged by the old one.
 - A benchmark the base had and the head doesn't run fails.
 - A new benchmark has nothing to compare against, and is recorded only.
 
 A cost that is the price of a fix is accepted in the diff, by appending to
-the repository's `accepted-regressions.toml`:
+the ledger's `accepted`:
 
-```toml
-[[accepted]]
-pr = 123                      # the pull request that pays it
-bench = "handshake/check"     # one benchmark id, exactly
-max_percent = 2.37            # the most it may grow, in %
-reason = "check the peer's ids in constant time (#120)"
+```yaml
+limits:
+  instructions: 1              # in %
+
+accepted:
+  - pr: 123                    # the pull request that pays it
+    bench: "handshake/check"   # one benchmark id, exactly
+    metric: "instructions"     # the metric that grew
+    max_percent: 2.37          # the most it may grow, in %
+    reason: "check the peer's ids in constant time (#120)"
 ```
 
 - An entry counts only in the pull request that adds it (`pr` must be its
-  number), covers one benchmark up to `max_percent`, and must be used.
-- `[[removed]]` (with an optional `renamed_to`) covers a dropped or renamed
-  benchmark. A renamed one is compared under its new id.
+  number), covers one benchmark's metric up to `max_percent`, and must be
+  used.
+- A `removed` entry (with an optional `renamed_to`) covers a dropped or
+  renamed benchmark. A renamed one is compared under its new id.
 - The ledger is append-only. Nothing is accepted by a label, a setting or a
   default.
 - The job summary prints the entry to paste, with the measured growth rounded
   up.
 
-The Observatory reads the ledger too: a step of more than 1% between two
+The Observatory reads the ledger too: a step beyond the limit between two
 published versions is marked **accepted** when a ledger entry explains it, and
 **unexplained** otherwise.
 
 ## Outputs
 
 Reports go to each repository's `reports` branch, one commit per publish:
-`rust.bench.json`, `core.bench.json`, `typescript.bench.json`. A pull request
-writes its report as an artifact only.
+`rust.bench.json`, `core.bench.json`, `typescript.bench.json`. A pull
+request's counts are in its job summary only.
 
 ```json
 {
-  "runtime": "rust",
+  "format": 2,
   "commit": "<the measured commit>",
-  "toolchain": "rustc 1.100.0-nightly (787af2b8c 2026-08-25)",
-  "metric": "instructions",
-  "benches": { "format/encode/small-scalar/comline.packed@1": { "ir": 123 } }
+  "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "benches": {
+    "format/encode/small-scalar/comline.packed@1": { "instructions": { "value": 123 } }
+  }
 }
 ```
 
-That is format 1. Format 2, used by core and comline-typescript, allows several
-metrics per benchmark: `{"<metric>": {"value", "runner"?, "spread"?}}`. A
-metric with a `runner` is charted per runner. See the Observatory's
-[`DATA.md`](https://github.com/ComlineProject/observatory/blob/main/DATA.md#bench).
+A benchmark can have several metrics, each
+`{"value", "runner"?, "spread"?}`. A metric with a `runner` is charted per
+runner. What the runtime published before it moved to Gungraun is in format 1,
+with one count per benchmark: `{"ir": 123}`. See langsframew's
+[data contract](https://kinflou.github.io/langsframew/reference/DATA.html#bench).
 
 The core parser also has local-only Criterion runs (`core/benches/run_bench.sh`)
 that write HTML reports.

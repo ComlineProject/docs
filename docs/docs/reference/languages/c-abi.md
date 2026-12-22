@@ -496,16 +496,17 @@ fuzz targets and the benchmark gate work, and [Branch rules](../../conduct/branc
 
 ## What crossing costs
 
-The ABI's benches count instructions (Callgrind, through `iai-callgrind`) for
+The ABI's benches count instructions (Callgrind, through Gungraun) for
 each call through its `extern "C"` function (`ffi/abi/...`) and for the same
 work on `State` and the envelopes directly (`ffi/core/...`). The difference is
 what crossing the boundary costs.
 
-These numbers are from the latest published `rust.bench.json` on the runtime's
-[`reports`](https://github.com/ComlineProject/runtime/tree/reports) branch, which
-has the `ffi/*` ids: main at `cb41d31`, the merge of
+These numbers are from the `rust.bench.json` published on the runtime's
+[`reports`](https://github.com/ComlineProject/runtime/tree/reports) branch for
+main at `cb41d31`, the merge of
 [runtime#60](https://github.com/ComlineProject/runtime/pull/60), built with
-rustc 1.98.0. Message mode, a 16-byte payload:
+rustc 1.98.0 and counted through iai-callgrind 0.16.1, Gungraun's predecessor.
+Message mode, a 16-byte payload:
 
 | Call | Core | ABI | Crossing |
 |---|---:|---:|---:|

@@ -3,11 +3,11 @@
 
 Two conformance suites feed the pages:
 
-- the code generators': generation holds the fixture corpus, a
-  generator-agnostic harness and the catalog of features (its root
-  `features.json`, see `CATALOG`), and each generator runs the harness against
-  its own goldens and writes its own `features.json` at its repository root
-  (see `GENERATORS`), a claims report with one subject; this joins them;
+- the code generators': the specification holds the catalog of features (its
+  `codegen.json`, see `CATALOG`), generation the fixture corpus and a
+  generator-agnostic harness, and each generator runs the harness against its
+  own goldens and writes its own `features.json` at its repository root (see
+  `GENERATORS`), a claims report with one subject; this joins them;
 - `ComlineProject/runtime`'s wire corpus (`runtime/conformance/`) checks every
   runtime's claims; each runtime writes a report (see `RUNTIMES`), a claims
   report with one subject.
@@ -46,7 +46,7 @@ of its own is an error that names the page to add.
     python3 scripts/sync-language-support.py \\
         --generator rust=../comline-rust/features.json \\
         --generator typescript=../comline-typescript/features.json \\
-        --generator-features ../generation/features.json \\
+        --generator-features ../specification/codegen.json \\
         --runtime-features ../runtime/runtime/conformance/spec/features.json \\
         --runtime-report rust=../runtime/runtime/conformance/reports/rust.json \\
         --divergences typescript=../comline-typescript/runtime/known-divergences.json
@@ -91,9 +91,9 @@ GENERATORS = {
     "rust": ("comline-rust", "features.json"),
     "typescript": ("comline-typescript", "features.json"),
 }
-# The features every generator's claims are against, on generation's default
-# branch: (repository, revision, path in it).
-CATALOG = ("generation", "HEAD", "features.json")
+# The features every generator's claims are against, on the specification's
+# default branch: (repository, revision, path in it).
+CATALOG = ("specification", "HEAD", "codegen.json")
 
 # The wire corpus, and where each language's runtime writes its report:
 # (repository, path in it).
@@ -124,14 +124,20 @@ FUZZ = {
     "typescript": ("comline-typescript", REPORTS_BRANCH, "typescript.fuzz.json"),
 }
 REPORT_URL = "https://github.com/ComlineProject/{repo}/blob/{rev}/{path}"
-# Column titles and notes for a bench report's metrics (format 2).
+# Column titles for a bench report's metrics (format 2), and what each counts,
+# by runtime.
 BENCH_METRICS = {
     "instructions": "Instructions",
     "instructions-opt": "Instructions, optimized",
 }
 BENCH_METRIC_NOTES = {
-    "instructions": "instructions executed with the JIT's optimizing tier off: exact run to run, so they track the runtime's own changes.",
-    "instructions-opt": "the same after warm-up with the optimizing tier on: closest to real use, and what the ratio to Rust compares.",
+    "rust": {
+        "instructions": "instructions executed: deterministic, so they compare exactly.",
+    },
+    "typescript": {
+        "instructions": "instructions executed with the JIT's optimizing tier off: exact run to run, so they track the runtime's own changes.",
+        "instructions-opt": "the same after warm-up with the optimizing tier on: closest to real use, and what the ratio to Rust compares.",
+    },
 }
 VERIFY_NOTICE = (
     "<!-- Rendered from each runtime's verification reports by "
@@ -362,9 +368,8 @@ def bench_table(name: str, report: dict | None) -> str:
         # Several metrics per bench: `{"<metric>": {"value", "spread"?}}`.
         names = sorted({m for b in report["benches"].values() for m in b})
         columns = [(m, BENCH_METRICS.get(m, f"`{m}`")) for m in names]
-        intro = f"{head}, from {file}. " + " ".join(
-            f"**{label}:** {BENCH_METRIC_NOTES[m]}" for m, label in columns if m in BENCH_METRIC_NOTES
-        )
+        notes = BENCH_METRIC_NOTES.get(name, {})
+        intro = f"{head}, from {file}. " + " ".join(f"**{label}:** {notes[m]}" for m, label in columns if m in notes)
     lines = [
         intro,
         "",
@@ -495,7 +500,7 @@ def main() -> int:
         default="main",
         help="revision of the generator repositories to fetch (default: main)",
     )
-    parser.add_argument("--generator-features", type=Path, help="read generation's catalog, features.json, from here")
+    parser.add_argument("--generator-features", type=Path, help="read the specification's catalog, codegen.json, from here")
     parser.add_argument("--runtime-features", type=Path, help="read the wire corpus's features.json from here")
     parser.add_argument(
         "--runtime-report",

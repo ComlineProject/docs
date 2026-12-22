@@ -25,8 +25,8 @@ repositories follow as they gain gates.
 - `fuzz (decode_no_panic)`, `fuzz (envelope_decode)`,
   `fuzz (packed_canonical)`, `fuzz (seed_vs_derive)`, `fuzz (stream_split)`,
   `fuzz (ffi_feed)`, `fuzz (ffi_vs_core)`: 60 seconds per target.
-- `instruction counts`: no benchmark, the core's or the C ABI's, grows more
-  than 1% unless the pull request accepts it.
+- `bench / instruction-count gate`: no benchmark, the core's or the C ABI's,
+  grows more than 1% unless the pull request accepts it.
 
 ## The `reports` branch: `runtime`
 
@@ -49,16 +49,17 @@ repositories follow as they gain gates.
 Listed in [`.github/CODEOWNERS`](https://github.com/ComlineProject/runtime/blob/main/.github/CODEOWNERS):
 
 - `.github/`, all of it: the workflows, their scripts, and `CODEOWNERS`.
-- `runtime/core/benches/accepted-regressions.toml`: the ledger of accepted
-  regressions.
+- `runtime/core/benches/accepted-regressions.yaml`: the ledger, with the
+  benchmarks' limits and the accepted regressions.
 
 ## Accepting a regression
 
-- Append an entry to `runtime/core/benches/accepted-regressions.toml`: the
-  pull request's number, the benchmark, the maximum growth, the reason.
+- Append an `accepted` entry to
+  `runtime/core/benches/accepted-regressions.yaml`: the pull request's number,
+  the benchmark, the metric, the maximum growth, the reason.
 - It counts only for that pull request, only for that benchmark, and only up
   to that growth.
 - An entry that isn't needed fails the gate. Existing entries can't change.
-- Renaming or removing a benchmark needs a `[[removed]]` entry; a renamed one
+- Renaming or removing a benchmark needs a `removed` entry; a renamed one
   is compared with its old count.
 - The failing job's summary prints the entry to paste.

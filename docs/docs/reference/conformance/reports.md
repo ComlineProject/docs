@@ -5,8 +5,9 @@ How every result on the other pages reaches the
 published version can be opened and any two compared. The source of truth is
 the Observatory's
 [`README.md`](https://github.com/ComlineProject/observatory/blob/main/README.md)
-and [`DATA.md`](https://github.com/ComlineProject/observatory/blob/main/DATA.md),
-the contract between its collector and its site.
+and langsframew's
+[data contract](https://kinflou.github.io/langsframew/reference/DATA.html)
+between its collector and its site.
 
 The Observatory only shows results. Every gate stays in the producing
 repository's own CI.
