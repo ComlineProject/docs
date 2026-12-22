@@ -124,14 +124,20 @@ FUZZ = {
     "typescript": ("comline-typescript", REPORTS_BRANCH, "typescript.fuzz.json"),
 }
 REPORT_URL = "https://github.com/ComlineProject/{repo}/blob/{rev}/{path}"
-# Column titles and notes for a bench report's metrics (format 2).
+# Column titles for a bench report's metrics (format 2), and what each counts,
+# by runtime.
 BENCH_METRICS = {
     "instructions": "Instructions",
     "instructions-opt": "Instructions, optimized",
 }
 BENCH_METRIC_NOTES = {
-    "instructions": "instructions executed with the JIT's optimizing tier off: exact run to run, so they track the runtime's own changes.",
-    "instructions-opt": "the same after warm-up with the optimizing tier on: closest to real use, and what the ratio to Rust compares.",
+    "rust": {
+        "instructions": "instructions executed: deterministic, so they compare exactly.",
+    },
+    "typescript": {
+        "instructions": "instructions executed with the JIT's optimizing tier off: exact run to run, so they track the runtime's own changes.",
+        "instructions-opt": "the same after warm-up with the optimizing tier on: closest to real use, and what the ratio to Rust compares.",
+    },
 }
 VERIFY_NOTICE = (
     "<!-- Rendered from each runtime's verification reports by "
@@ -362,9 +368,8 @@ def bench_table(name: str, report: dict | None) -> str:
         # Several metrics per bench: `{"<metric>": {"value", "spread"?}}`.
         names = sorted({m for b in report["benches"].values() for m in b})
         columns = [(m, BENCH_METRICS.get(m, f"`{m}`")) for m in names]
-        intro = f"{head}, from {file}. " + " ".join(
-            f"**{label}:** {BENCH_METRIC_NOTES[m]}" for m, label in columns if m in BENCH_METRIC_NOTES
-        )
+        notes = BENCH_METRIC_NOTES.get(name, {})
+        intro = f"{head}, from {file}. " + " ".join(f"**{label}:** {notes[m]}" for m, label in columns if m in notes)
     lines = [
         intro,
         "",
