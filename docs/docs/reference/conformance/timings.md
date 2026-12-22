@@ -3,8 +3,8 @@
 How compile time and CI time are measured, along with the two other
 measurements that flow the same way: artifact size and test coverage. None of
 these are gated. They're published so a trend is visible on the
-[Observatory](reports.md). The formats are in the Observatory's
-[`DATA.md`](https://github.com/ComlineProject/observatory/blob/main/DATA.md#kinds).
+[Observatory](reports.md). The formats are in langsframew's
+[data contract](https://kinflou.github.io/langsframew/reference/DATA.html#kinds).
 
 ## Flow
 
