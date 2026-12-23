@@ -34,7 +34,8 @@ see, and accept, that a change drops support for one of those places?
 
 ## Agreed
 
-On 2026-12-23, before this page was written:
+On 2026-12-23, the first three before this page was written and the rest on its
+first draft:
 
 1. **A maximum is the same everywhere.** If it differed by platform, the type
    would differ too, and the two ends wouldn't agree on it. Instead, the
@@ -44,8 +45,18 @@ On 2026-12-23, before this page was written:
    there has given up a guarantee.
 3. **Losing support is accepted explicitly,** with a reason, as anything
    [`@unverified`](../guides/idl/protocol.md#giving-up-a-guarantee) is.
+4. **The names** are `platforms` and `max_message`.
+5. **A drop without a reason is an error as early as possible:** in the editor,
+   `check` and `build`, not only at the release.
+6. **Languages follow the same rule.** Removing one is major, and raising its
+   minimum version is minor.
+7. **A package that declares no platform has a limit too,** and a message that
+   can exceed it is an error. [How large it is](#the-limit-when-no-platform-is-declared)
+   is still open.
+8. **It's stored in the IR format after format 4,** so that
+   [core#319](https://github.com/ComlineProject/core/issues/319) isn't held up.
 
-Everything below is proposed.
+The rest is proposed, and [two questions](#to-decide) are left.
 
 ## Declaring platforms
 
@@ -96,9 +107,11 @@ protocol History {
 - **What a protocol promises** is the smallest `max_message` among its
   platforms: no message of it is larger, in this release or a later one, until
   a release [drops](#dropping-a-platform) that promise.
-- **A package that declares no platform** promises the default frame limit,
-  16 MiB. It claims nothing smaller, so nothing smaller is lost by surprise.
-  Declaring any platform replaces that default.
+- **A package that declares no platform** promises the default limit, 16 MiB
+  unless [that changes](#the-limit-when-no-platform-is-declared). It claims
+  nothing smaller, so nothing smaller is lost by surprise. A message that can
+  exceed it is an error, solved by smaller maxima or by declaring a platform
+  that takes it. Declaring any platform replaces the default.
 
 ### Where each part goes
 
@@ -172,7 +185,7 @@ There are three ways out:
 | To | The author writes | Who accepts it |
 |---|---|---|
 | keep the promise | a smaller maximum, or a new protocol for the larger message | nobody |
-| keep `sensor` without the guarantee | [`@unverified(platform_fit = "why")`](#giving-up-the-guarantee) | every consumer |
+| keep `sensor` without the guarantee | [`@unverified(platform_fit = "why")`](#giving-up-the-guarantee) | every consumer ([to decide](#who-accepts-a-given-up-fit)) |
 | stop supporting `sensor` | [`sensor = { dropped = "why" }`](#dropping-a-platform) | the author; a consumer on `sensor` is stopped when it updates, and shown the reason |
 
 ## Losing support
@@ -191,8 +204,9 @@ protocol Telemetry {
 ```
 
 It works as the other guarantees do: a build error without the marker, frozen
-with its reason, a major change, and accepted by every consumer under the
-dependency in its `config.idp`. Two things are particular to it:
+with its reason, a major change, and accepted by every consumer
+([to decide](#who-accepts-a-given-up-fit)) under the dependency in its
+`config.idp`. Two things are particular to it:
 
 - **Its scopes are the protocol and the function.** A message's size is a sum,
   so no single field is the cause.
@@ -219,12 +233,12 @@ asked for.
 | Since the last release | Where the reason goes |
 |---|---|
 | a platform was removed | `sensor = { dropped = "why" }` |
-| its `max_message` went up | `sensor = { max_message = 4096 raised = "why" }` |
+| its `max_message` went up, or it replaces a smaller default | `sensor = { max_message = 4096 raised = "why" }` |
 | a protocol stopped supporting it | `@dropped(sensor = "why")` on the protocol |
 
-- **Without a reason, the build fails,** as it does for a guarantee given up
-  without `@unverified`. Deleting the `sensor` line doesn't get around it,
-  because the last release still has it.
+- **Without a reason it's an error,** in the editor, `check` and `build`, as a
+  guarantee given up without `@unverified` is. Deleting the `sensor` line
+  doesn't get around it, because the last release still has it.
 - **The reason sits next to its cause,** as granular `@unverified` decided for
   [package settings](shared-vocabulary/granular-unverified.md#package-default-causes-acknowledged-next-to-the-cause).
   Reviewers see it in the diff, and consumers get it with the release.
@@ -232,6 +246,8 @@ asked for.
   cover raising the number again.
 - **After the release the line can go,** or stay as a record for consumers who
   skip that release.
+- **A release made before platforms existed promised nothing,** so nothing can
+  be dropped from it. An existing package gives no reasons the first time.
 
 ### The release
 
@@ -267,8 +283,17 @@ Release 2.0.0? [y/N]
 | a reason changed | patch |
 
 Raising a maximum is already major, so most drops don't change the bump. They
-change what it says. Some growth isn't major today: a function added at the
-end, or an optional field under `json@1`. The promise catches those.
+change what it says. Some growth isn't major today: a function or an error
+added at the end, or an optional field under `json@1`. The promise catches
+those.
+
+**Dropping support and giving up `platform_fit` move the protocol's
+[line](../reference/versioning.md#line),** even when no maximum changed. The
+handshake compares lines, so a sensor on the older release is refused when it
+connects. Otherwise it could connect and then be sent a message it can't take,
+after a larger error was added, or an optional field under `json@1`: neither
+moves a line by itself. On one line, then, messages only grow and promises only
+tighten, so any two releases on it can take each other's messages.
 
 ## The consumer's side
 
@@ -318,12 +343,15 @@ than replacing it.
 
 ### Nothing changes on the wire
 
-Peers don't need to exchange their limits. A changed maximum is a breaking
-change, so the handshake refuses a protocol whose maxima differ, and code
-Comline generated can't build a message larger than its protocol promises.
+Peers don't need to exchange their limits. A changed maximum and
+[a drop](#versions) each move the protocol's line, so the handshake refuses a
+peer from the other side of one. And code Comline generated can't build a
+message larger than its protocol promises.
 
 - **The exceptions gave something up:** `platform_fit`, `bounded_size`, or
   `schema_agreement`, where nothing compares the maxima.
+- **A Hello has no line.** An older release with more protocols can send a longer
+  one than this release promises. That fails while connecting, before any call.
 - **The frame limit still guards the rest.** A message that's too large, from a
   peer that isn't generated or doesn't follow the rules, is refused before
   anything is allocated for it, as today.
@@ -341,7 +369,7 @@ Comline generated can't build a message larger than its protocol promises.
 
 `code_generation.languages` is the same kind of promise: the build proves it,
 and consumers rely on it. Yet dropping one is recorded and never compared. The
-rule for platforms would cover it:
+rule for platforms covers it too:
 
 ```idp
 code_generation = {
@@ -352,9 +380,9 @@ code_generation = {
 }
 ```
 
-Both would show in the release summary. Removing a language would be major,
-since its consumers can't generate the next version. Raising a minimum would be
-minor: the wire is the same, and a newer toolchain is enough.
+Both show in the release summary. Removing a language is major, since its
+consumers can't generate the next version. Raising a minimum is minor: the wire
+is the same, and a newer toolchain is enough.
 
 ## What has to exist first
 
@@ -402,23 +430,58 @@ own, and loosening any of them would drop support.
 
 ## To decide
 
-1. **The names.** *Recommended:* `platforms` and `max_message`. The runtime
-   calls the same number `max_frame`, which would be one word fewer to learn
-   but isn't one schema authors use.
-2. **Where a drop without a reason stops.** *Recommended:* `check` and `build`,
-   as a missing `@unverified` does. Stopping only at `release` would leave
-   development builds alone, but the author would find out later.
-3. **Who accepts `platform_fit`.** *Recommended:* every consumer, as for any
-   guarantee. Asking only those the message doesn't fit would be quieter, and
-   their own `platform` check would still protect them.
-4. **What a language change bumps.** *Recommended:* major for removing one,
-   minor for raising its minimum.
-5. **A package that declares nothing and can exceed 16 MiB.** *Recommended:* an
-   error, as bounds on types decided. It will newly refuse packages with
-   generous defaults.
-6. **Which IR format carries it.** *Recommended:* the one after format 4, so
-   that [core#319](https://github.com/ComlineProject/core/issues/319) isn't
-   held up. Steps 1 and 2 below shouldn't need it.
+### Who accepts a given-up fit
+
+Say `Telemetry.push` can now be 3,343 bytes, and its author gave up
+`platform_fit` for `sensor`, which takes 1,024. Two others use `Telemetry`: a
+gateway that takes 1 MiB, where every message still fits, and a sensor, where
+one might not. Does the gateway's author have to accept it as well?
+
+| Who is asked | Stopped until they accept | Who isn't warned in time |
+|---|---|---|
+| **Everyone** | the gateway and the sensor | nobody |
+| **Only those it affects** | the sensor | a sensor whose `comline.toml` doesn't name its platform: it finds out on the device |
+
+*Recommended:* everyone, as for any guarantee. It costs the gateway one
+`comline deps accept`.
+
+**Today "everyone" is only packages.** A package that depends on this one has to
+accept, in its `config.idp`, or its build fails. An app that only has a
+`comline.toml` naming the package isn't asked: `comline generation` prints a
+warning and writes the code. That holds for every guarantee, not just this one,
+and an app on a device can well be one of those. So the recommendation also
+needs `comline generation` to refuse, with the acceptance written in
+`comline.toml`. That changes `@unverified` as a whole, so it's a separate piece
+of work.
+
+### The limit when no platform is declared
+
+*Recommended:* 16 MiB, the default of every runtime except on 16-bit chips. Then
+two ends that nobody configured can exchange whatever the build lets through,
+and there is one number to know.
+
+**A lower limit reaches ordinary schemas quickly,** because the build compares
+the largest message possible, not a typical one. With the maximums that
+`comline new` suggests, 256 characters and 1,024 items, it would refuse:
+
+| Limit | in `comline.packed@1` | in `json@1` |
+|---|---|---|
+| 1 MiB | a plain `string[]` | the same |
+| 4 MiB | a list of items with 4 or more strings each | 3 or more |
+| 16 MiB | a list of items with 16 or more strings each | 11 or more |
+
+Chosen maxima reach it too: 100 orders of up to 50 lines, each line naming its
+product, can be 5.2 MB. A list inside a list with the suggested maximums is over
+all three, at about 1 GiB.
+
+- **It can be lowered later, but hardly raised.** Lowering it strengthens the
+  promise: only packages over the new limit have something to do, declaring a
+  platform. Raising it would drop support in every package that declares none.
+- **If it is lowered,** 4 MiB is the better candidate. It's what
+  [gRPC](https://github.com/grpc/grpc/blob/master/include/grpc/impl/grpc_types.h)
+  accepts by default, though for real messages rather than possible ones. The
+  runtimes' default would go down with it, and so would the 1,024 items that
+  `comline new` suggests.
 
 ## Order of work
 
@@ -428,7 +491,8 @@ own, and loosening any of them would drop support.
    check. This settles core#202.
 3. **core, with the IR format:** freeze the promises and reasons, compare them
    with the last release, and require a reason for a drop.
-4. **cli:** the errors, `inspect`, and the release summary and question.
+4. **cli and language-server:** the errors, in `check` and in the editor as you
+   type; `inspect`; and the release summary and question.
 5. **Generators and runtimes:** `platform` in `comline.toml`, the connection's
    limit, and Rust's compile-time check.
 6. **language-server:** the room left on hover, and the quick fixes.
