@@ -265,7 +265,7 @@ nav:
       - 'Proposal B': 'proposals/guarantee-marker/assumes.md'
       - 'Proposal C': 'proposals/guarantee-marker/unverified.md'
       - 'Proposal D': 'proposals/guarantee-marker/unchecked.md'
-      - 'Proposal E': 'proposals/guarantee-marker/waiver.md'
+      - 'Proposal E': 'proposals/guarantee-marker/waive.md'
     - 'Offline and air-gapped use':
       - 'proposals/offline/index.md'
       - 'Fetching': 'proposals/offline/fetching.md'

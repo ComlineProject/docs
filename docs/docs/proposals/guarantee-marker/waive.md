@@ -1,4 +1,4 @@
-# Proposal E — `@waiver`
+# Proposal E — `@waive`
 
 Status: **draft** · Renames the marker of [Proposal C](unverified.md) and lets
 it lift a default maximum · Would replace
@@ -8,7 +8,7 @@ it lift a default maximum · Would replace
 [core#371](https://github.com/ComlineProject/core/issues/371) · See the
 [section overview](index.md) for the question A to D answer
 
-**The idea:** call the marker what it is. `@unverified` becomes `@waiver`, in
+**The idea:** call the marker what it is. `@unverified` becomes `@waive`, in
 both its forms, and a waiver written right on a type also lifts a default
 maximum there.
 
@@ -47,23 +47,23 @@ has since added both, as an option. Two objections were to the word itself:
 
 ```ids
 @handshake = "none"
-@waiver = "the 2009 gateway has no schema; its version is pinned by contract"
+@waive = "the 2009 gateway has no schema; its version is pinned by contract"
 protocol Billing {
     function charge(cents: u64) -> bool;
 }
 
 protocol Uploads {
-    function upload(@waiver(bounded_size = "sized by the gateway") data: u8[]);
+    function upload(@waive(bounded_size = "sized by the gateway") data: u8[]);
 }
 ```
 
 - **Plain** covers whatever core works out at that place. **Keyed** names each
-  guarantee, and core checks the list. `annotations.waiver.strict = true`
+  guarantee, and core checks the list. `annotations.waive.strict = true`
   requires the keyed form, as it does today.
-- **It's a noun because the plain form is `key = value`.** `@handshake = "none"`
-  says what the handshake is, and `@waiver = "…"` says what the waiver is.
-  `@waive = "…"` would read as waiving the reason, and `@waived = "…"` as if the
-  protocol were what is waived.
+- **It's the verb, because the marker is the act.** `@waive(bounded_size = "…")`
+  says what the author does, and `@waive = "…"` gives the reason for it. What it
+  leaves behind is a *waiver*, so the noun is for what gets reported and accepted:
+  the `waiver::` codes and `accept_waivers`.
 
 That leaves one word for each part:
 
@@ -77,10 +77,10 @@ That leaves one word for each part:
 
 | Today | Becomes |
 |---|---|
-| `@unverified = "…"`, `@unverified(…)` | `@waiver = "…"`, `@waiver(…)` |
-| `unverified = …` in `config.idp` | `waiver = …` |
+| `@unverified = "…"`, `@unverified(…)` | `@waive = "…"`, `@waive(…)` |
+| `unverified = …` in `config.idp` | `waive = …` |
 | `accept_unverified` | `accept_waivers` |
-| `annotations.unverified.allowed`, `.strict` | `annotations.waiver.allowed`, `.strict` |
+| `annotations.unverified.allowed`, `.strict` | `annotations.waive.allowed`, `.strict` |
 | `unverified::missing-marker` and the rest of that family | `waiver::missing-marker`, … |
 | "`Billing` is unverified: schema agreement isn't established" | "`Billing` waives schema agreement" |
 
@@ -125,8 +125,8 @@ struct Note {
 
 Taking the limit off that one field needs a preset with `bounds.mode = replace`,
 then `@settings = Open` and the marker, both on the field. For a word that only
-describes, doing nothing is fair. A waiver is an act, and whoever writes one on
-`body` means its limit to go.
+describes, doing nothing is fair. Waiving is an act, and whoever writes `@waive`
+on `body` means its limit to go.
 
 > **The rule:** a waiver written right on a type lifts that type's default
 > maximums. Anywhere wider, it only acknowledges.
@@ -144,10 +144,10 @@ settings {
 struct Note {
     title: string              // 64
 
-    @waiver = "sized by the gateway"
+    @waive = "sized by the gateway"
     body: string               // no maximum
 
-    @waiver(bounded_size = "the gateway caps names")
+    @waive(bounded_size = "the gateway caps names")
     authors: string[max 8]     // 8 strings, each with no maximum
 }
 ```
@@ -164,7 +164,7 @@ struct Note {
 - **A return goes through an alias.** A marker can't sit on a return, so an
   unlimited one is a marked alias, returned.
 - **Settings still decide who may.** With
-  `struct.field.annotations.waiver.allowed = false`, a waiver on a field is an
+  `struct.field.annotations.waive.allowed = false`, a waiver on a field is an
   error, so a package can keep its defaults firm.
 
 A position's maximum then comes from the first of these, which adds one step to
@@ -202,9 +202,10 @@ catch a mistake in this rule. Both need them before it is built.
 | | Assessment |
 |---|---|
 | Keep `@unverified` | accurate for three guarantees of five, and docs#255 would add another it doesn't describe |
-| `@waiver`, only acknowledging | the smaller change, but it leaves in place a limit its author believes is gone |
-| `@waiver`, lifting a default where it sits on the type | **proposed** |
-| `@waiver`, lifting from any scope | a protocol waived for its handshake would lose its size limits |
+| `@waiver` or `@waived` | the noun names what the marker leaves behind, not the act; `@waived = "…"` reads as if the protocol were what is waived |
+| `@waive`, only acknowledging | the smaller change, but it leaves in place a limit its author believes is gone |
+| `@waive`, lifting a default where it sits on the type | **proposed** |
+| `@waive`, lifting from any scope | a protocol waived for its handshake would lose its size limits |
 | Only the keyed form | already rejected in [granular `@unverified`](../shared-vocabulary/granular-unverified.md#options-considered), and the plain form is the convenient one |
 
 ## Order of work
