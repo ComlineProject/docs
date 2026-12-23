@@ -214,7 +214,7 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   drain them through the ABI; a `comline.trace@1` format the CLI converts
   (Perfetto, pcapng), live OpenTelemetry and `tracing` export, and the
   playground, CLI and observatory reading them. Takes over the passive uses of
-  interceptors. *accepted (2026-12-20), not implemented; tracked in
+  interceptors. *accepted (2026-12-20); the prototype is runtime#182; tracked in
   runtime#156.*
 - [Sharing a blocking connection](shared-blocking-connection.md): many threads
   calling the peer over one blocking connection. Providers on the blocking
