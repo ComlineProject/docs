@@ -3,8 +3,10 @@
 Status: **draft** · Renames the marker of [Proposal C](unverified.md) and lets
 it lift a default maximum · Would replace
 [*The word*](../shared-vocabulary/granular-unverified.md#the-word) in granular
-`@unverified` · See the [section overview](index.md) for the question A to D
-answer
+`@unverified` · Tracked in
+[core#370](https://github.com/ComlineProject/core/issues/370) and
+[core#371](https://github.com/ComlineProject/core/issues/371) · See the
+[section overview](index.md) for the question A to D answer
 
 **The idea:** call the marker what it is. `@unverified` becomes `@waiver`, in
 both its forms, and a waiver written right on a type also lifts a default
@@ -207,9 +209,11 @@ catch a mistake in this rule. Both need them before it is built.
 
 ## Order of work
 
-1. **The rename:** the specification, then core and what is built on it.
+1. **The rename** ([core#370](https://github.com/ComlineProject/core/issues/370)):
+   the specification, then core and what is built on it.
 2. **Format 4** ([core#319](https://github.com/ComlineProject/core/issues/319)),
    which stores the new names.
-3. **Lifting a default:** the tests above, then the rule. It waits for format 4,
-   whose step is proven by comparing the stores of an old build and a new one. A
-   rule that changed between the two would show up there as a difference.
+3. **Lifting a default** ([core#371](https://github.com/ComlineProject/core/issues/371)):
+   the tests above, then the rule. It waits for format 4, whose step is proven by
+   comparing the stores of an old build and a new one. A rule that changed between
+   the two would show up there as a difference.
