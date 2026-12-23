@@ -216,8 +216,8 @@ format from what Comline has. When 3 is taken up, it likely starts from
 - **C text:** `c_char` and `c_byte`, and the NUL rule as a validator on by
   default, as [proposed](#c-text-c_char-and-c_byte).
 - **Target constraints:** the list, their defaults per kind of target, and
-  where they're declared. [Platforms](platforms.md#later-memory) proposes a table
-  in `config.idp` they could join.
+  where they're declared. [Platforms](platforms.md#later-memory) adds a table to
+  `config.idp` that they could join.
 - **Proving no panics:** which checks CI runs.
 - **The C generator:** its place in the plan, and whether it renders from the
   [codec plan](shared-runtime-core/generated-codecs.md) like the others.

@@ -99,7 +99,8 @@ reference. One proposal in stages, read in order:
   messages have to fit, each by its largest message, and the build proves it. A
   change that drops support for one stops the build until its author writes
   why, and the release sums up what's lost and asks. Adds a "platform fit"
-  guarantee, given up with `@waives`. *draft.*
+  guarantee, given up with `@waives`. *accepted (2026-12-23), not implemented;
+  the default limit is tracked in specification#39.*
 - [Dependency pins in generated code](dependency-pins.md): how a build that
   uses generated code gets exactly one copy of each Comline runtime package,
   by construction: one Comline dependency per generated package, versions
@@ -209,8 +210,8 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
 - [Transports](transports.md): optional transport declarations, by a schema's
   author and its consumer, with profiles stating each transport's largest
   message and whether it loses, reorders or duplicates; a "transport fit"
-  guarantee checked only where declared. *draft; the part about size would move
-  to [Platforms](platforms.md).*
+  guarantee checked only where declared. *draft; [Platforms](platforms.md)
+  replaces the part about size.*
 - [Secure channels](secure-channels.md): TLS under the transport, with framing
   generic over the byte stream; `comline.sealed@1`, Noise end to end through
   relays; a stack of security layers reporting verified credentials, an identity

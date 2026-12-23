@@ -1,10 +1,11 @@
 # Platforms
 
-Status: **draft** · Raised by
-[runtime#199](https://github.com/ComlineProject/runtime/issues/199) · Builds on
-[bounds on types](../design/type-bounds.md) and
-[granular `@unverified`](shared-vocabulary/granular-unverified.md) · Would
-replace the size part of [Transports](transports.md), and includes
+Status: **accepted** · decided 2026-12-23, not built yet · The default limit is
+tracked in [specification#39](https://github.com/ComlineProject/specification/issues/39)
+· Raised by [runtime#199](https://github.com/ComlineProject/runtime/issues/199) ·
+Builds on [bounds on types](../design/type-bounds.md) and
+[granular `@unverified`](shared-vocabulary/granular-unverified.md) · Replaces
+the size part of [Transports](transports.md), and includes
 [core#202](https://github.com/ComlineProject/core/issues/202)
 
 **The question:** a schema's maxima decide how large its messages can get, but
@@ -28,6 +29,8 @@ This page uses the words accepted in
 - **The limit is the transport's, set in host code:** 16 MiB by default, and
   32,767 bytes where `usize` is 16 bits
   ([runtime#198](https://github.com/ComlineProject/runtime/pull/198), open).
+  TypeScript's connection has no limit yet
+  ([comline-typescript#80](https://github.com/ComlineProject/comline-typescript/issues/80)).
 - **So a mismatch is found late,** when someone sends a message that is too
   large. It fails with `FrameTooLarge`, and on a byte stream the receiving end
   has to close the connection.
@@ -55,14 +58,14 @@ first draft:
 6. **Languages follow the same rule.** Removing one is major, and raising its
    minimum version is minor.
 7. **A package that declares no platform has a limit too,** and a message that
-   can exceed it is an error. The limit is 4 MiB, and every runtime's default
-   goes down from 16 MiB to match ([why](#the-default-limit)).
+   can exceed it is an error. The limit is 4 MiB, which becomes every runtime's
+   default too, instead of 16 MiB ([why](#the-default-limit)).
 8. **It's stored in the IR format after format 4,** so that
    [core#319](https://github.com/ComlineProject/core/issues/319) isn't held up.
 9. **Every consumer accepts a given-up fit,** as with any guarantee, and not only
    those it affects ([why](#who-accepts-it)).
 
-The rest is how it would work. No question is left open.
+The rest is how it will work. No question is left open.
 
 ## Declaring platforms
 
@@ -167,14 +170,16 @@ ordinary replies come to:
 [gRPC](https://github.com/grpc/grpc/blob/master/include/grpc/impl/grpc_types.h)
 accepts 4 MiB by default as well, though there it's compared with real messages.
 
-**What lowering it changes:**
+**What lowering it changes**
+([specification#39](https://github.com/ComlineProject/specification/issues/39)):
 
 - **The specification,** which says 16 MiB "in every runtime", and 18 of its 24
-  stream vectors, which use that number. Each runtime follows, with the C ABI's
-  `COMLINE_DEFAULT_MAX_FRAME`. That's cheap before 1.0.
-- **Not 16-bit chips.** They keep 32,767 bytes, from
-  [specification#38](https://github.com/ComlineProject/specification/pull/38).
-  That one changes the same sentence but no vector, so it goes first.
+  stream vectors, which use that number. The Rust runtime and the C ABI follow.
+  TypeScript has nothing to lower: 4 MiB will be its first limit.
+- **Apps that send frames between 4 and 16 MiB,** which break until they raise
+  the limit at both ends. So it's better done before 1.0.
+- **Not 16-bit chips.** They keep 32,767 bytes, as the specification has said
+  since 0.22.
 - **It's hard to raise later.** A higher default would drop support in every
   package that declares no platform. A package that needs more declares one.
 
@@ -497,7 +502,9 @@ own, and loosening any of them would drop support.
 ## Order of work
 
 1. **Specification:** sizes for envelopes and handshakes; `platform_fit` in the
-   catalog, with compiler cases; the 4 MiB default.
+   catalog, with compiler cases; the 4 MiB default
+   ([specification#39](https://github.com/ComlineProject/specification/issues/39)),
+   which doesn't need the rest.
 2. **core:** `platforms` and `@platforms`, each message's worst case, and the
    check. This settles core#202.
 3. **core, with the IR format:** freeze the promises and reasons, compare them
