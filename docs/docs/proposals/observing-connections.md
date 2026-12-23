@@ -88,9 +88,9 @@ impl Observer for () {
 - **It's a generic parameter, defaulting to `()`.** `Connection`, `Server` and
   `Client` take an `O: Observer = ()`. Every hook sits behind `if O::EVENTS`, so
   a connection without an observer compiles to what it does today. The
-  [bench gate](#rollout) is the check that it really does, once
-  [runtime#181](https://github.com/ComlineProject/runtime/pull/181) adds the
-  blocking drivers to it.
+  [bench gate](#rollout), which covers the blocking drivers since
+  [runtime#181](https://github.com/ComlineProject/runtime/pull/181), is the check
+  that it really does.
 - **It's set before the handshake.** `Connection::builder(..)` and
   `Client::builder(..)` take it with `observer(o)` and then run the handshake. A
   `Server` runs its handshake when it serves, so `observed(o)` is enough there.
