@@ -1,9 +1,9 @@
 # Platforms
 
-Status: **accepted** · decided 2026-12-23, not built yet · The default limit is
-tracked in [specification#39](https://github.com/ComlineProject/specification/issues/39)
-· Raised by [runtime#199](https://github.com/ComlineProject/runtime/issues/199) ·
-Builds on [bounds on types](../design/type-bounds.md) and
+Status: **accepted** · decided 2026-12-23, not built yet · Tracked in
+[core#373](https://github.com/ComlineProject/core/issues/373) · Raised by
+[runtime#199](https://github.com/ComlineProject/runtime/issues/199) · Builds on
+[bounds on types](../design/type-bounds.md) and
 [granular `@unverified`](shared-vocabulary/granular-unverified.md) · Replaces
 the size part of [Transports](transports.md), and includes
 [core#202](https://github.com/ComlineProject/core/issues/202)
@@ -398,19 +398,20 @@ goes here too.
   the default, or the largest promise when that's higher.
 
 **If nobody names the chip,** generated Rust can still catch it. It carries the
-promise as a compile-time check against the runtime's default for that chip:
+promise as a compile-time check against the largest allocation the chip can make:
 
 ```rust
 const _: () = assert!(
-    PROMISED <= DEFAULT_MAX_FRAME as u64,
-    "this package's messages don't fit this platform",
+    PROMISED <= isize::MAX as u64,
+    "this package's messages don't fit this chip",
 );
 ```
 
-Tried with runtime#198's branch on `avr-none`: a promise of 1,024 bytes
-compiles, and one of 16 MiB is refused. The compiler only knows what the chip's
-`usize` allows, not how much memory it has, so this backs `platform` up rather
-than replacing it.
+Tried on `avr-none`: a promise of 1,024 bytes compiles, and one of 16 MiB is
+refused. The check can't use the runtime's default limit. A package can promise
+more than that, and would then compile nowhere. The compiler only knows what the
+chip's `usize` allows, not how much memory it has, so this backs `platform` up
+rather than replacing it.
 
 ### Nothing changes on the wire
 
