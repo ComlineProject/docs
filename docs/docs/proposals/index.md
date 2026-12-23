@@ -114,7 +114,7 @@ reference. One proposal in stages, read in order:
 
 How a schema marks an extension that gives up one of Comline's guarantees
 between peers, the role `unsafe` plays in Rust. Four competing proposals, read
-to the same shape:
+to the same shape, and a fifth that revisits the chosen one's name:
 
 - [Proposal C — `@unverified`, one marker](guarantee-marker/unverified.md):
   core infers which guarantees are affected. ***implemented***, with the
@@ -126,6 +126,9 @@ to the same shape:
   be misread.*
 - [Proposal D — keep `@unchecked`](guarantee-marker/unchecked.md): the original
   name. *rejected: says neither who nor what.*
+- [Proposal E — `@waiver`](guarantee-marker/waiver.md): C's marker under a word
+  for what the author does, which also lifts a default maximum where it's
+  written right on the type. *draft.*
 
 #### [A shared vocabulary](shared-vocabulary/index.md)
 
