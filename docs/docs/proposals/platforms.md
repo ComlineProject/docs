@@ -12,6 +12,10 @@ a small chip or a datagram only takes so much. How does a package say where it
 has to work, how is that proven before anything ships, and how does its author
 see, and accept, that a change drops support for one of those places?
 
+This page uses the words accepted in
+[Proposal E](guarantee-marker/waives-one-marker.md): `@waives` for today's
+`@unverified`, and `accept_waivers` for `accept_unverified`.
+
 ## Where things stand
 
 - **Types have a worst case.** With a
@@ -43,8 +47,8 @@ first draft:
 2. **It's checked when building, not when connecting.** A check at connection
    time finds the mismatch after both ends have shipped. A package that can get
    there has given up a guarantee.
-3. **Losing support is accepted explicitly,** with a reason, as anything
-   [`@unverified`](../guides/idl/protocol.md#giving-up-a-guarantee) is.
+3. **Losing support is accepted explicitly,** with a reason, as any
+   [waived guarantee](../guides/idl/protocol.md#giving-up-a-guarantee) is.
 4. **The names** are `platforms` and `max_message`.
 5. **A drop without a reason is an error as early as possible:** in the editor,
    `check` and `build`, not only at the release.
@@ -55,8 +59,10 @@ first draft:
    is still open.
 8. **It's stored in the IR format after format 4,** so that
    [core#319](https://github.com/ComlineProject/core/issues/319) isn't held up.
+9. **Every consumer accepts a given-up fit,** as with any guarantee, and not only
+   those it affects ([why](#who-accepts-it)).
 
-The rest is proposed, and [two questions](#to-decide) are left.
+The rest is proposed, and [one question](#to-decide) is left.
 
 ## Declaring platforms
 
@@ -107,11 +113,11 @@ protocol History {
 - **What a protocol promises** is the smallest `max_message` among its
   platforms: no message of it is larger, in this release or a later one, until
   a release [drops](#dropping-a-platform) that promise.
-- **A package that declares no platform** promises the default limit, 16 MiB
-  unless [that changes](#the-limit-when-no-platform-is-declared). It claims
-  nothing smaller, so nothing smaller is lost by surprise. A message that can
-  exceed it is an error, solved by smaller maxima or by declaring a platform
-  that takes it. Declaring any platform replaces the default.
+- **A package that declares no platform** promises the default limit, for which
+  [4 MiB is proposed](#the-limit-when-no-platform-is-declared). It claims nothing
+  smaller, so nothing smaller is lost by surprise. A message that can exceed it
+  is an error, solved by smaller maxima or by declaring a platform that takes
+  it. Declaring any platform replaces the default.
 
 ### Where each part goes
 
@@ -185,7 +191,7 @@ There are three ways out:
 | To | The author writes | Who accepts it |
 |---|---|---|
 | keep the promise | a smaller maximum, or a new protocol for the larger message | nobody |
-| keep `sensor` without the guarantee | [`@unverified(platform_fit = "why")`](#giving-up-the-guarantee) | every consumer ([to decide](#who-accepts-a-given-up-fit)) |
+| keep `sensor` without the guarantee | [`@waives(platform_fit = "why")`](#giving-up-the-guarantee) | [every consumer](#who-accepts-it) |
 | stop supporting `sensor` | [`sensor = { dropped = "why" }`](#dropping-a-platform) | the author; a consumer on `sensor` is stopped when it updates, and shown the reason |
 
 ## Losing support
@@ -198,15 +204,14 @@ never is on that platform for a reason Comline can't see.
 
 ```ids
 protocol Telemetry {
-    @unverified(platform_fit = "only the relay sends over 32 readings, never a sensor")
+    @waives(platform_fit = "only the relay sends over 32 readings, never a sensor")
     function push(batch: Batch) -> bool;
 }
 ```
 
 It works as the other guarantees do: a build error without the marker, frozen
-with its reason, a major change, and accepted by every consumer
-([to decide](#who-accepts-a-given-up-fit)) under the dependency in its
-`config.idp`. Two things are particular to it:
+with its reason, a major change, and accepted by [every consumer](#who-accepts-it).
+Two things are particular to it:
 
 - **Its scopes are the protocol and the function.** A message's size is a sum,
   so no single field is the cause.
@@ -216,12 +221,28 @@ with its reason, a major change, and accepted by every consumer
   size asks again.
 
 ```idp
-accept_unverified = {
+accept_waivers = {
     Telemetry = {
         platform_fit = [["Telemetry.push request, 3343 bytes"]]
     }
 }
 ```
+
+#### Who accepts it
+
+Say `Telemetry.push` can now be 3,343 bytes, and its author gave up
+`platform_fit` for `sensor`, which takes 1,024. Two others use `Telemetry`: a
+gateway that takes 1 MiB, where every message still fits, and a sensor, where
+one might not. Both have to accept it.
+
+- **Asking only the sensor would be quieter,** but Comline only knows it is one if
+  its `comline.toml` names the platform. If it doesn't, it finds out on the
+  device. For the gateway, accepting costs one `comline deps accept`.
+- **Apps have to be asked too.** Today only a package that depends on this one
+  is, in its `config.idp`. An app that just has a `comline.toml` gets a warning
+  and its code anyway, whichever guarantee is given up
+  ([cli#222](https://github.com/ComlineProject/cli/issues/222)). An app on a
+  device can well be one of those, so this guarantee needs that fixed first.
 
 ### Dropping a platform
 
@@ -237,7 +258,7 @@ asked for.
 | a protocol stopped supporting it | `@dropped(sensor = "why")` on the protocol |
 
 - **Without a reason it's an error,** in the editor, `check` and `build`, as a
-  guarantee given up without `@unverified` is. Deleting the `sensor` line
+  guarantee given up without `@waives` is. Deleting the `sensor` line
   doesn't get around it, because the last release still has it.
 - **The reason sits next to its cause,** as granular `@unverified` decided for
   [package settings](shared-vocabulary/granular-unverified.md#package-default-causes-acknowledged-next-to-the-cause).
@@ -319,9 +340,9 @@ goes here too.
   is built.
 - **Going below is a give-up with a reason,** written as
   [`validate_on_decode`'s](../reference/package/user-configuration.md#validate_on_decode)
-  is: `platform = { max_message = 512, unverified = "why" }`. A protocol that gave
+  is: `platform = { max_message = 512, waives = "why" }`. A protocol that gave
   up `platform_fit`, or has no maximum, takes the same:
-  `platform = { name = "sensor", unverified = "why" }`.
+  `platform = { name = "sensor", waives = "why" }`.
 - **The generated connection takes its frame limit from the platform,** so the
   runtime and the build use the same number. Without `platform`, the limit is
   the default, or the largest promise when that's higher.
@@ -430,63 +451,51 @@ own, and loosening any of them would drop support.
 
 ## To decide
 
-### Who accepts a given-up fit
-
-Say `Telemetry.push` can now be 3,343 bytes, and its author gave up
-`platform_fit` for `sensor`, which takes 1,024. Two others use `Telemetry`: a
-gateway that takes 1 MiB, where every message still fits, and a sensor, where
-one might not. Does the gateway's author have to accept it as well?
-
-| Who is asked | Stopped until they accept | Who isn't warned in time |
-|---|---|---|
-| **Everyone** | the gateway and the sensor | nobody |
-| **Only those it affects** | the sensor | a sensor whose `comline.toml` doesn't name its platform: it finds out on the device |
-
-*Recommended:* everyone, as for any guarantee. It costs the gateway one
-`comline deps accept`.
-
-**Today "everyone" is only packages.** A package that depends on this one has to
-accept, in its `config.idp`, or its build fails. An app that only has a
-`comline.toml` naming the package isn't asked: `comline generation` prints a
-warning and writes the code. That holds for every guarantee, not just this one,
-and an app on a device can well be one of those. So the recommendation also
-needs `comline generation` to refuse, with the acceptance written in
-`comline.toml`. That changes `@unverified` as a whole, so it's a separate piece
-of work.
-
 ### The limit when no platform is declared
 
-*Recommended:* 16 MiB, the default of every runtime except on 16-bit chips. Then
-two ends that nobody configured can exchange whatever the build lets through,
-and there is one number to know.
+*Recommended:* 4 MiB, and the same for the runtimes' own default, 16 MiB today.
+One number then says both what an end accepts when nobody set a limit, and what
+a package promises when it declares nothing.
 
-**A lower limit reaches ordinary schemas quickly,** because the build compares
-the largest message possible, not a typical one. With the maximums that
-`comline new` suggests, 256 characters and 1,024 items, it would refuse:
+**A schema that chooses its maximums fits.** The build compares the largest
+message possible, not a typical one. With every maximum written where it's used,
+ordinary replies come to:
 
-| Limit | in `comline.packed@1` | in `json@1` |
+| Reply, at its largest | `comline.packed@1` | `json@1` |
 |---|---|---|
-| 1 MiB | a plain `string[]` | the same |
-| 4 MiB | a list of items with 4 or more strings each | 3 or more |
-| 16 MiB | a list of items with 16 or more strings each | 11 or more |
+| 100 users, each with four strings | 0.4 MB | 0.6 MB |
+| an article of 100,000 characters | 0.4 MB | 0.6 MB |
+| 100 posts of 4,000 characters | 1.6 MB | 2.4 MB |
+| 100 orders of 50 lines | 2.1 MB | 3.4 MB |
+| a photo of 5 MB | 5.0 MB | 20.0 MB |
 
-Chosen maxima reach it too: 100 orders of up to 50 lines, each line naming its
-product, can be 5.2 MB. A list inside a list with the suggested maximums is over
-all three, at about 1 GiB.
+- **4 MiB takes all but the photo.** That one is large on purpose, and declaring
+  a platform says so. A page of 1,000 of those users is on the edge: 3.7 MB fits
+  in `comline.packed@1`, and 5.6 MB in `json@1` doesn't.
+- **1 MiB would refuse the posts and the orders,** though nothing is wrong with
+  them.
+- **It also catches maximums nobody chose.** `string[]` builds only where a
+  package-wide maximum fills in what its author left out. With the ones
+  `comline new` suggests, 256 characters and 1,024 items, a list of items with
+  four strings each can be 4.2 MB. Being asked about that is right.
+- **No package measured in Comline's repositories would be refused,** out of 20,
+  mostly examples and tests. Those that write their own maximums stay under
+  33 KB. The largest, 1.1 MB, relies on the package-wide ones.
 
-- **It can be lowered later, but hardly raised.** Lowering it strengthens the
-  promise: only packages over the new limit have something to do, declaring a
-  platform. Raising it would drop support in every package that declares none.
-- **If it is lowered,** 4 MiB is the better candidate. It's what
-  [gRPC](https://github.com/grpc/grpc/blob/master/include/grpc/impl/grpc_types.h)
-  accepts by default, though for real messages rather than possible ones. The
-  runtimes' default would go down with it, and so would the 1,024 items that
-  `comline new` suggests.
+It's also what
+[gRPC](https://github.com/grpc/grpc/blob/master/include/grpc/impl/grpc_types.h)
+accepts by default, though there it's compared with real messages.
+
+- **It changes the specification,** which says 16 MiB "in every runtime", and with
+  it the vectors, each runtime and the C ABI's `COMLINE_DEFAULT_MAX_FRAME`.
+  That's cheap before 1.0.
+- **It's hard to raise later.** A higher default would drop support in every
+  package that declares no platform. A package that needs more declares one.
 
 ## Order of work
 
 1. **Specification:** sizes for envelopes and handshakes; `platform_fit` in the
-   catalog, with compiler cases.
+   catalog, with compiler cases; the default frame limit, if it changes.
 2. **core:** `platforms` and `@platforms`, each message's worst case, and the
    check. This settles core#202.
 3. **core, with the IR format:** freeze the promises and reasons, compare them

@@ -99,7 +99,7 @@ reference. One proposal in stages, read in order:
   messages have to fit, each by its largest message, and the build proves it. A
   change that drops support for one stops the build until its author writes
   why, and the release sums up what's lost and asks. Adds a "platform fit"
-  guarantee to `@unverified`. *draft.*
+  guarantee, given up with `@waives`. *draft.*
 - [Dependency pins in generated code](dependency-pins.md): how a build that
   uses generated code gets exactly one copy of each Comline runtime package,
   by construction: one Comline dependency per generated package, versions
