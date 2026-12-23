@@ -55,6 +55,9 @@ All three share:
   generating an `Unknown` case
   ([schema compatibility](../schema-compatibility.md#enums)).
 
+[Errors](../errors.md) would use the same syntax for their variants, each with an
+optional message, so what's chosen here has to work for them too.
+
 ## Open, whichever is chosen
 
 - **The inline untagged `union(A B)`:** keep it for JSON interop, where an

@@ -224,6 +224,7 @@ nav:
       - 'Proposal C': 'proposals/dependency-protocols/connection-per-package.md'
     - Package wire defaults: 'proposals/package-wire-defaults.md'
     - Return forms: 'proposals/return-forms.md'
+    - Errors: 'proposals/errors.md'
     - Transports: 'proposals/transports.md'
     - Secure channels: 'proposals/secure-channels.md'
     - Observing connections: 'proposals/observing-connections.md'
