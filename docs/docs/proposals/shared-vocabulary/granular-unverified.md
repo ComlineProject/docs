@@ -377,6 +377,6 @@ reads accurately: Comline doesn't verify it. And one word already runs through
 the annotation, `accept_unverified`, `annotations.unverified` and the
 `unverified::*` diagnostic codes.
 
-**Reopened 2026-12-23:** [`@waives`](../guarantee-marker/waives-one-marker.md) would replace
-the word in both forms, and let a marker written right on a type lift a default
-maximum there, where today a marker only acknowledges.
+**Replaced 2026-12-23** by [`@waives`](../guarantee-marker/waives-one-marker.md),
+in both forms. A marker written right on a type will also lift a default maximum
+there, where today it only acknowledges. Neither is built yet.

@@ -1,7 +1,8 @@
 # Proposal E — `@waives`, one marker
 
-Status: **draft** · Puts the word of [Proposal A](waives.md) on the marker of
-[Proposal C](unverified.md), and lets it lift a default maximum · Would replace
+Status: **accepted** · decided 2026-12-23, not built yet · Puts the word of
+[Proposal A](waives.md) on the marker of [Proposal C](unverified.md), and lets
+it lift a default maximum · Replaces
 [*The word*](../shared-vocabulary/granular-unverified.md#the-word) in granular
 `@unverified` · Tracked in
 [core#370](https://github.com/ComlineProject/core/issues/370) and
@@ -64,7 +65,7 @@ protocol Uploads {
   requires the keyed form, as it does today.
 - **It's a statement about what it's written on,** as `@deprecated` and
   `@idempotent` are. `@waives(bounded_size = "…")` on `data` says that `data` waives
-  bounded size, which is also how the [messages](#what-changes-name) would put it.
+  bounded size, which is also how the [messages](#what-changes-name) will put it.
   What it leaves behind is a *waiver*, so the noun is for what gets reported and
   accepted: the `waiver::` codes and `accept_waivers`.
 
@@ -209,7 +210,7 @@ catch a mistake in this rule. Both need them before it is built.
 | `@waiver` | names what the marker leaves behind, not what the author does |
 | `@waived` | reads as if the protocol were what is waived |
 | `@waives`, only acknowledging | the smaller change, but it leaves in place a limit its author believes is gone |
-| `@waives`, lifting a default where it sits on the type | **proposed** |
+| `@waives`, lifting a default where it sits on the type | **chosen** |
 | `@waives`, lifting from any scope | a protocol waived for its handshake would lose its size limits |
 | Only the keyed form | already rejected in [granular `@unverified`](../shared-vocabulary/granular-unverified.md#options-considered), and the plain form is the convenient one |
 

@@ -126,9 +126,10 @@ to the same shape, and a fifth that revisits the chosen one's name:
   be misread.*
 - [Proposal D — keep `@unchecked`](guarantee-marker/unchecked.md): the original
   name. *rejected: says neither who nor what.*
-- [Proposal E — `@waives`, one marker](guarantee-marker/waives-one-marker.md): C's marker
-  under A's word, for what the author does. It also lifts a default maximum where
-  it's written right on the type. *draft.*
+- [Proposal E — `@waives`, one marker](guarantee-marker/waives-one-marker.md):
+  C's marker under A's word, for what the author does. It also lifts a default
+  maximum where it's written right on the type. ***accepted*** 2026-12-23, not
+  built yet.
 
 #### [A shared vocabulary](shared-vocabulary/index.md)
 
