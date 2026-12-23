@@ -478,9 +478,9 @@ ordinary replies come to:
   package-wide maximum fills in what its author left out. With the ones
   `comline new` suggests, 256 characters and 1,024 items, a list of items with
   four strings each can be 4.2 MB. Being asked about that is right.
-- **No package measured in Comline's repositories would be refused,** out of 20,
-  mostly examples and tests. Those that write their own maximums stay under
-  33 KB. The largest, 1.1 MB, relies on the package-wide ones.
+- **None of the 20 packages measured would be refused.** They're mostly Comline's
+  own examples and tests. Those that write their own maximums stay under 33 KB,
+  and the largest, 1.1 MB, relies on the package-wide ones.
 
 It's also what
 [gRPC](https://github.com/grpc/grpc/blob/master/include/grpc/impl/grpc_types.h)
