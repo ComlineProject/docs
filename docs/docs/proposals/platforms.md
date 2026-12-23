@@ -55,14 +55,14 @@ first draft:
 6. **Languages follow the same rule.** Removing one is major, and raising its
    minimum version is minor.
 7. **A package that declares no platform has a limit too,** and a message that
-   can exceed it is an error. [How large it is](#the-limit-when-no-platform-is-declared)
-   is still open.
+   can exceed it is an error. The limit is 4 MiB, and every runtime's default
+   goes down from 16 MiB to match ([why](#the-default-limit)).
 8. **It's stored in the IR format after format 4,** so that
    [core#319](https://github.com/ComlineProject/core/issues/319) isn't held up.
 9. **Every consumer accepts a given-up fit,** as with any guarantee, and not only
    those it affects ([why](#who-accepts-it)).
 
-The rest is proposed, and [one question](#to-decide) is left.
+The rest is how it would work. No question is left open.
 
 ## Declaring platforms
 
@@ -113,11 +113,11 @@ protocol History {
 - **What a protocol promises** is the smallest `max_message` among its
   platforms: no message of it is larger, in this release or a later one, until
   a release [drops](#dropping-a-platform) that promise.
-- **A package that declares no platform** promises the default limit, for which
-  [4 MiB is proposed](#the-limit-when-no-platform-is-declared). It claims nothing
-  smaller, so nothing smaller is lost by surprise. A message that can exceed it
-  is an error, solved by smaller maxima or by declaring a platform that takes
-  it. Declaring any platform replaces the default.
+- **A package that declares no platform** promises the
+  [default limit](#the-default-limit), 4 MiB. It claims nothing smaller, so
+  nothing smaller is lost by surprise. A message that can exceed it is an error,
+  solved by smaller maxima or by declaring a platform that takes it. Declaring
+  any platform replaces the default.
 
 ### Where each part goes
 
@@ -132,6 +132,51 @@ protocol History {
   go unreported.
 - **Not called `targets`.** A target is already a language and its version:
   `rust#1.85.0`, `[[generate.target]]`, `comline targets`.
+
+### The default limit
+
+**4 MiB,** both for a package that declares no platform and for a runtime nobody
+configured, where it's 16 MiB today. One number then says what an end accepts
+when nobody set a limit, and what a package promises when it declares nothing.
+
+**A schema that chooses its maximums fits.** The build compares the largest
+message possible, not a typical one. With every maximum written where it's used,
+ordinary replies come to:
+
+| Reply, at its largest | `comline.packed@1` | `json@1` |
+|---|---|---|
+| 100 users, each with four strings | 0.4 MB | 0.6 MB |
+| an article of 100,000 characters | 0.4 MB | 0.6 MB |
+| 100 posts of 4,000 characters | 1.6 MB | 2.4 MB |
+| 100 orders of 50 lines | 2.1 MB | 3.4 MB |
+| a photo of 5 MB | 5.0 MB | 20.0 MB |
+
+- **4 MiB takes all but the photo.** That one is large on purpose, and declaring
+  a platform says so. A page of 1,000 of those users is on the edge: 3.7 MB fits
+  in `comline.packed@1`, and 5.6 MB in `json@1` doesn't.
+- **1 MiB would refuse the posts and the orders,** though nothing is wrong with
+  them.
+- **It also catches maximums nobody chose.** `string[]` builds only where a
+  package-wide maximum fills in what its author left out. With the ones
+  `comline new` suggests, 256 characters and 1,024 items, a list of items with
+  four strings each can be 4.2 MB. Being asked about that is right.
+- **None of the 20 packages measured would be refused.** They're mostly Comline's
+  own examples and tests. Those that write their own maximums stay under 33 KB,
+  and the largest, 1.1 MB, relies on the package-wide ones.
+
+[gRPC](https://github.com/grpc/grpc/blob/master/include/grpc/impl/grpc_types.h)
+accepts 4 MiB by default as well, though there it's compared with real messages.
+
+**What lowering it changes:**
+
+- **The specification,** which says 16 MiB "in every runtime", and 18 of its 24
+  stream vectors, which use that number. Each runtime follows, with the C ABI's
+  `COMLINE_DEFAULT_MAX_FRAME`. That's cheap before 1.0.
+- **Not 16-bit chips.** They keep 32,767 bytes, from
+  [specification#38](https://github.com/ComlineProject/specification/pull/38).
+  That one changes the same sentence but no vector, so it goes first.
+- **It's hard to raise later.** A higher default would drop support in every
+  package that declares no platform. A package that needs more declares one.
 
 ## What's checked
 
@@ -449,53 +494,10 @@ own, and loosening any of them would drop support.
 | Only asking at the release | leaves nothing to review, and `--yes` skips it |
 | Exchanging limits in the handshake | a wire change that only helps protocols that gave the guarantee up |
 
-## To decide
-
-### The limit when no platform is declared
-
-*Recommended:* 4 MiB, and the same for the runtimes' own default, 16 MiB today.
-One number then says both what an end accepts when nobody set a limit, and what
-a package promises when it declares nothing.
-
-**A schema that chooses its maximums fits.** The build compares the largest
-message possible, not a typical one. With every maximum written where it's used,
-ordinary replies come to:
-
-| Reply, at its largest | `comline.packed@1` | `json@1` |
-|---|---|---|
-| 100 users, each with four strings | 0.4 MB | 0.6 MB |
-| an article of 100,000 characters | 0.4 MB | 0.6 MB |
-| 100 posts of 4,000 characters | 1.6 MB | 2.4 MB |
-| 100 orders of 50 lines | 2.1 MB | 3.4 MB |
-| a photo of 5 MB | 5.0 MB | 20.0 MB |
-
-- **4 MiB takes all but the photo.** That one is large on purpose, and declaring
-  a platform says so. A page of 1,000 of those users is on the edge: 3.7 MB fits
-  in `comline.packed@1`, and 5.6 MB in `json@1` doesn't.
-- **1 MiB would refuse the posts and the orders,** though nothing is wrong with
-  them.
-- **It also catches maximums nobody chose.** `string[]` builds only where a
-  package-wide maximum fills in what its author left out. With the ones
-  `comline new` suggests, 256 characters and 1,024 items, a list of items with
-  four strings each can be 4.2 MB. Being asked about that is right.
-- **None of the 20 packages measured would be refused.** They're mostly Comline's
-  own examples and tests. Those that write their own maximums stay under 33 KB,
-  and the largest, 1.1 MB, relies on the package-wide ones.
-
-It's also what
-[gRPC](https://github.com/grpc/grpc/blob/master/include/grpc/impl/grpc_types.h)
-accepts by default, though there it's compared with real messages.
-
-- **It changes the specification,** which says 16 MiB "in every runtime", and with
-  it the vectors, each runtime and the C ABI's `COMLINE_DEFAULT_MAX_FRAME`.
-  That's cheap before 1.0.
-- **It's hard to raise later.** A higher default would drop support in every
-  package that declares no platform. A package that needs more declares one.
-
 ## Order of work
 
 1. **Specification:** sizes for envelopes and handshakes; `platform_fit` in the
-   catalog, with compiler cases; the default frame limit, if it changes.
+   catalog, with compiler cases; the 4 MiB default.
 2. **core:** `platforms` and `@platforms`, each message's worst case, and the
    check. This settles core#202.
 3. **core, with the IR format:** freeze the promises and reasons, compare them
