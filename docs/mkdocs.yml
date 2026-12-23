@@ -210,6 +210,7 @@ nav:
     - Project dashboard: 'proposals/project-dashboard.md'
     - Schema compatibility: 'proposals/schema-compatibility.md'
     - Language target versions: 'proposals/target-versions.md'
+    - Platforms: 'proposals/platforms.md'
     - Dependency pins in generated code: 'proposals/dependency-pins.md'
     - Consumer configs outside the package: 'proposals/consumer-configs.md'
     - Extending the call system: 'proposals/extensibility.md'

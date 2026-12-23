@@ -26,7 +26,7 @@ with everything about it known:
 | `wire_conformance` | the encoding ships no vectors | yes: it may well conform |
 | `version_honesty` | `same_version_differs = warn` | no: the handshake sees two shapes under one version, and connects anyway |
 | `bounded_size` | a string or list has no maximum | no: core knows it has none, and names each chain that leads to it |
-| `platform_fit` ([docs#255](https://github.com/ComlineProject/docs/pull/255), draft) | a message is larger than a platform takes | no: core has worked out how large it can get |
+| `platform_fit` ([Platforms](../platforms.md)) | a message is larger than a platform takes | no: core has worked out how large it can get |
 
 Every one of them is *waived*. The guide already avoids the word: its section
 is called [Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee).
@@ -205,7 +205,7 @@ catch a mistake in this rule. Both need them before it is built.
 
 | | Assessment |
 |---|---|
-| Keep `@unverified` | accurate for three guarantees of five, and docs#255 would add another it doesn't describe |
+| Keep `@unverified` | accurate for three guarantees of five, and [Platforms](../platforms.md) adds another it doesn't describe |
 | `@waive` | an order, where the other annotations describe their declaration |
 | `@waiver` | names what the marker leaves behind, not what the author does |
 | `@waived` | reads as if the protocol were what is waived |
