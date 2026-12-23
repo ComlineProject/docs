@@ -27,6 +27,14 @@ Where things stand:
   each message has a worst-case size per format, so a transport's limit can be
   checked before run time.
 
+!!! note "Size is proposed in Platforms"
+    [Platforms](platforms.md) (2026-12-23) proposes how a package states the
+    largest message it has to fit, and how losing that is accepted. If it's
+    accepted, it replaces what this page says about size: the `max_message` a
+    declaration carries, [each side's limit](#each-sides-limit) and
+    [the budget](#a-budget-not-discovery). Boundaries, loss, order,
+    duplicates, handles and what an envelope needs stay here.
+
 ## Proposal
 
 ### Optional: promised only where declared
