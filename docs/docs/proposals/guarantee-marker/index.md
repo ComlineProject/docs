@@ -9,9 +9,9 @@
 > colliding with validators "checking". A, B and D are rejected; each page
 > says why.
 >
-> **Reopened 2026-12-23:** [Proposal E](waive.md) keeps how C works and renames
-> the marker to `@waive`, since a guarantee can be given up with everything
-> about it known. A waiver written right on a type would also lift a default
+> **Reopened 2026-12-23:** [Proposal E](waives-one-marker.md) keeps how C works and renames
+> the marker to `@waives`, A's word, since a guarantee can be given up with
+> everything about it known. A waiver written right on a type would also lift a default
 > maximum there.
 
 **The question.** An extension can leave one of Comline's guarantees between
@@ -41,7 +41,7 @@ so they can be read side by side. Tracked in
 | [Proposal B](assumes.md) | `@assumes(schema_agreement = "…")` | names what the author assumes holds in place of Comline's check | rejected: same, and its direction can be misread |
 | [Proposal C](unverified.md) | `@unverified = "…"` | one marker; core works out which guarantees are affected | **implemented**, with the acceptance recording the set |
 | [Proposal D](unchecked.md) | `@unchecked = "…"` | the original name, kept | rejected: says neither who nor what, and collides with validation |
-| [Proposal E](waive.md) | `@waive = "…"` | C under a word for what the author does; it can lift a default maximum | draft |
+| [Proposal E](waives-one-marker.md) | `@waives = "…"` | C under A's word, for what the author does; it can lift a default maximum | draft |
 
 ## Two choices, not one
 

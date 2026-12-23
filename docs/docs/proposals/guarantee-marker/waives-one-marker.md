@@ -1,14 +1,14 @@
-# Proposal E — `@waive`
+# Proposal E — `@waives`, one marker
 
-Status: **draft** · Renames the marker of [Proposal C](unverified.md) and lets
-it lift a default maximum · Would replace
+Status: **draft** · Puts the word of [Proposal A](waives.md) on the marker of
+[Proposal C](unverified.md), and lets it lift a default maximum · Would replace
 [*The word*](../shared-vocabulary/granular-unverified.md#the-word) in granular
 `@unverified` · Tracked in
 [core#370](https://github.com/ComlineProject/core/issues/370) and
 [core#371](https://github.com/ComlineProject/core/issues/371) · See the
 [section overview](index.md) for the question A to D answer
 
-**The idea:** call the marker what it is. `@unverified` becomes `@waive`, in
+**The idea:** call the marker what it is. `@unverified` becomes `@waives`, in
 both its forms, and a waiver written right on a type also lifts a default
 maximum there.
 
@@ -32,8 +32,10 @@ is called [Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guara
 
 ### What Proposal A was rejected for
 
-[`@waives`](waives.md) was turned down for naming each guarantee: that repeats
-what core computes, and it needed new syntax. The
+[A](waives.md) had this word, and was turned down for naming each guarantee:
+that repeats what core computes, and it needed new syntax. The
+[overview](index.md#two-choices-not-one) already kept the two questions apart, so
+that one proposal's word could go on another's marker. The
 [keyed form](../shared-vocabulary/granular-unverified.md#two-forms-at-any-scope)
 has since added both, as an option. Two objections were to the word itself:
 
@@ -47,23 +49,24 @@ has since added both, as an option. Two objections were to the word itself:
 
 ```ids
 @handshake = "none"
-@waive = "the 2009 gateway has no schema; its version is pinned by contract"
+@waives = "the 2009 gateway has no schema; its version is pinned by contract"
 protocol Billing {
     function charge(cents: u64) -> bool;
 }
 
 protocol Uploads {
-    function upload(@waive(bounded_size = "sized by the gateway") data: u8[]);
+    function upload(@waives(bounded_size = "sized by the gateway") data: u8[]);
 }
 ```
 
 - **Plain** covers whatever core works out at that place. **Keyed** names each
-  guarantee, and core checks the list. `annotations.waive.strict = true`
+  guarantee, and core checks the list. `annotations.waives.strict = true`
   requires the keyed form, as it does today.
-- **It's the verb, because the marker is the act.** `@waive(bounded_size = "…")`
-  says what the author does, and `@waive = "…"` gives the reason for it. What it
-  leaves behind is a *waiver*, so the noun is for what gets reported and accepted:
-  the `waiver::` codes and `accept_waivers`.
+- **It's a statement about what it's written on,** as `@deprecated` and
+  `@idempotent` are. `@waives(bounded_size = "…")` on `data` says that `data` waives
+  bounded size, which is also how the [messages](#what-changes-name) would put it.
+  What it leaves behind is a *waiver*, so the noun is for what gets reported and
+  accepted: the `waiver::` codes and `accept_waivers`.
 
 That leaves one word for each part:
 
@@ -77,10 +80,10 @@ That leaves one word for each part:
 
 | Today | Becomes |
 |---|---|
-| `@unverified = "…"`, `@unverified(…)` | `@waive = "…"`, `@waive(…)` |
-| `unverified = …` in `config.idp` | `waive = …` |
+| `@unverified = "…"`, `@unverified(…)` | `@waives = "…"`, `@waives(…)` |
+| `unverified = …` in `config.idp` | `waives = …` |
 | `accept_unverified` | `accept_waivers` |
-| `annotations.unverified.allowed`, `.strict` | `annotations.waive.allowed`, `.strict` |
+| `annotations.unverified.allowed`, `.strict` | `annotations.waives.allowed`, `.strict` |
 | `unverified::missing-marker` and the rest of that family | `waiver::missing-marker`, … |
 | "`Billing` is unverified: schema agreement isn't established" | "`Billing` waives schema agreement" |
 
@@ -125,7 +128,7 @@ struct Note {
 
 Taking the limit off that one field needs a preset with `bounds.mode = replace`,
 then `@settings = Open` and the marker, both on the field. For a word that only
-describes, doing nothing is fair. Waiving is an act, and whoever writes `@waive`
+describes, doing nothing is fair. Waiving is an act, and whoever writes `@waives`
 on `body` means its limit to go.
 
 > **The rule:** a waiver written right on a type lifts that type's default
@@ -144,10 +147,10 @@ settings {
 struct Note {
     title: string              // 64
 
-    @waive = "sized by the gateway"
+    @waives = "sized by the gateway"
     body: string               // no maximum
 
-    @waive(bounded_size = "the gateway caps names")
+    @waives(bounded_size = "the gateway caps names")
     authors: string[max 8]     // 8 strings, each with no maximum
 }
 ```
@@ -164,7 +167,7 @@ struct Note {
 - **A return goes through an alias.** A marker can't sit on a return, so an
   unlimited one is a marked alias, returned.
 - **Settings still decide who may.** With
-  `struct.field.annotations.waive.allowed = false`, a waiver on a field is an
+  `struct.field.annotations.waives.allowed = false`, a waiver on a field is an
   error, so a package can keep its defaults firm.
 
 A position's maximum then comes from the first of these, which adds one step to
@@ -202,10 +205,12 @@ catch a mistake in this rule. Both need them before it is built.
 | | Assessment |
 |---|---|
 | Keep `@unverified` | accurate for three guarantees of five, and docs#255 would add another it doesn't describe |
-| `@waiver` or `@waived` | the noun names what the marker leaves behind, not the act; `@waived = "…"` reads as if the protocol were what is waived |
-| `@waive`, only acknowledging | the smaller change, but it leaves in place a limit its author believes is gone |
-| `@waive`, lifting a default where it sits on the type | **proposed** |
-| `@waive`, lifting from any scope | a protocol waived for its handshake would lose its size limits |
+| `@waive` | an order, where the other annotations describe their declaration |
+| `@waiver` | names what the marker leaves behind, not what the author does |
+| `@waived` | reads as if the protocol were what is waived |
+| `@waives`, only acknowledging | the smaller change, but it leaves in place a limit its author believes is gone |
+| `@waives`, lifting a default where it sits on the type | **proposed** |
+| `@waives`, lifting from any scope | a protocol waived for its handshake would lose its size limits |
 | Only the keyed form | already rejected in [granular `@unverified`](../shared-vocabulary/granular-unverified.md#options-considered), and the plain form is the convenient one |
 
 ## Order of work
