@@ -1,8 +1,9 @@
 # Observing connections
 
 Status: **accepted** (2026-12-20) · tracked in
-[runtime#156](https://github.com/ComlineProject/runtime/issues/156) · nothing
-built yet · Builds on
+[runtime#156](https://github.com/ComlineProject/runtime/issues/156) · the
+prototype is [runtime#182](https://github.com/ComlineProject/runtime/pull/182),
+which the **as built** notes describe; the rest isn't built · Builds on
 [Connections](connections.md#per-connection-state-and-interceptors),
 [Secure channels](secure-channels.md) and
 [Playground simulation](../design/playground-simulation.md)
@@ -72,22 +73,30 @@ can never alter the wire, and it costs nothing when nobody is watching.
 pub trait Observer {
     /// `false` compiles every hook away; `()` sets it.
     const EVENTS: bool = true;
-    /// Only an observer that sets this is handed frame bytes and params.
+    /// Only an observer that sets this is handed frame bytes.
     const PAYLOAD: bool = false;
 
-    fn observe(&mut self, event: &Observation<'_>);
+    fn observe(&mut self, connection: ConnectionId, observation: &Observation<'_>);
 }
 
 impl Observer for () {
     const EVENTS: bool = false;
-    fn observe(&mut self, _: &Observation<'_>) {}
+    fn observe(&mut self, _: ConnectionId, _: &Observation<'_>) {}
 }
 ```
 
 - **It's a generic parameter, defaulting to `()`.** `Connection`, `Server` and
   `Client` take an `O: Observer = ()`. Every hook sits behind `if O::EVENTS`, so
   a connection without an observer compiles to what it does today. The
-  [FFI bench gate](#rollout) is the check that it really does.
+  [bench gate](#rollout), which covers the blocking drivers since
+  [runtime#181](https://github.com/ComlineProject/runtime/pull/181), is the check
+  that it really does.
+- **It's set before the handshake.** `Connection::builder(..)` and
+  `Client::builder(..)` take it with `observer(o)` and then run the handshake. A
+  `Server` runs its handshake when it serves, so `observed(o)` is enough there.
+  What a connection provides is built for the observer's type, so the observer
+  can't be swapped later. A refused handshake leaves no connection to read it
+  from: a caller that wants it back passes `&mut observer`.
 - **`no_std` and allocation-free.** An `Observation` borrows from the runtime's
   own buffers. An observer that keeps anything copies it.
 - **The name avoids `connection::Event`,** which is already what `State` turns
@@ -103,28 +112,43 @@ order things happen, and **the observer timestamps each one as it arrives**:
   simulated times without the runtime knowing;
 - a `no_std` target uses whatever timer it has, or none.
 
-A duration is a pair of observations: encoding started and finished, a call
-sent and its reply received.
+A duration is a pair of observations: a call's encoding started and the call
+sent, or the call sent and its reply received.
 
 ### Where observations come from
 
 ```text
-format  →  envelope  →  connection State  →  handshake  →  transport  →  [security layers]
-encode/decode          calls, replies       steps, result   frames         below or above TLS
+format  →  envelope  →  connection      →  handshake      →  transport  →  [security layers]
+encode                  calls, replies     steps, result     frames        below or above TLS
 ```
 
 | Layer | Where the hook goes | Observations |
 |---|---|---|
-| **Transport** | a wrapper, `Observed<T, O>`, around any `Transport` / `AsyncTransport` | a frame sent or received: direction, length, the bytes with `PAYLOAD` |
+| **Transport** | the drivers, at every frame they send or receive | a frame sent or received: direction, length, the bytes with `PAYLOAD`; the transport failing or closing |
 | **Handshake** | the handshake drivers, for any `Handshake` / `AsyncHandshake` | each step: hello sent or received, protocols offered and numbered, accepted or refused with the reason, deadline passed |
-| **Connection** | `connection::State`, which both the blocking and the async driver share | call started (connection id, request id, protocol number, call), reply received or sent with its outcome, call abandoned or timed out |
-| **Lockstep** | `Server` and `Client`, which don't use `State` | the same call observations |
-| **Format** | around `WireFormat` encode and decode in the drivers | started, finished, size, or the failure's code; the params bytes with `PAYLOAD` |
-| **Silent failures** | where the runtime quietly recovers today | a reply over the frame limit sent as a fault, an unknown call answered with a fault, a frame that didn't decode |
+| **Connection** | the blocking and the async driver | call started (connection id, request id, protocol number, call), reply received or sent with its outcome, call abandoned or timed out |
+| **Lockstep** | `Server` and `Client` | the same call observations |
+| **Format** | the drivers, around encoding a call | started, then the call sent with its size, or the failure's code |
+| **Silent failures** | where the runtime quietly recovers today | a reply over the frame limit sent as a fault, an unknown call answered with a fault, a call whose params were refused, an answer that didn't encode, a frame that didn't decode, a reply nobody waits for any more |
 
-The transport wrapper needs nothing from the transport: frames are already
-whole at the `Transport` boundary. That keeps the finest level at frame
+The drivers need nothing new from the transport to observe frames: they're
+already whole at the `Transport` boundary. That keeps the finest level at frame
 boundaries ([below](#three-tiers)).
+
+**As built,** this differs from what was accepted in three ways:
+
+- **The drivers observe frames, not a wrapper around the transport.** Every
+  observation carries the connection's id, which a driver has and a transport
+  doesn't. The wrapper, `Observed<T, O>`, comes with the security layers, when
+  there is a place in the stack to report ([Correlation](#correlation)).
+- **The drivers observe calls, not `connection::State`.** `State` does no I/O
+  and doesn't know the connection's id: it hands out request ids, keeps the calls
+  that wait, and turns bytes into events. The ABI is built on `State`, so where
+  its observations come from is [open](#open).
+- **Encoding a call is timed, decoding isn't.** Generated code decodes params
+  and results, where the drivers can't see it. On the providing side, decoding
+  the params, the handler and encoding the answer show as one step. Timing a
+  decode is [open](#open).
 
 ### Correlation
 
@@ -132,10 +156,13 @@ Every observation carries what's needed to line the layers up afterwards:
 
 - the **connection id** the runtime already assigns;
 - the **request id** and **protocol number** for anything about a call;
-- **where in the stack** it was seen. With
-  [security layers](secure-channels.md#the-layer-stack), an `Observed` below TLS
-  sees ciphertext and one above sees plaintext. The observation says which, from
-  the layer stack, instead of the observer having to know where it was put.
+- **where in the stack** it was seen, once there are
+  [security layers](secure-channels.md#the-layer-stack)
+  ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)). The
+  drivers are on top of the stack, so they see plaintext. An `Observed<T, O>`
+  around a transport can sit below TLS and see ciphertext. The observation says
+  which, from the layer stack, instead of the observer having to know where it
+  was put.
 
 ### Failures: codes and facts, not text
 
@@ -162,10 +189,18 @@ is fixed per code and the IR the trace's hash names:
   frame again. The same goes for a serde-backed format's (`json@1`,
   `msgpack@1`) message: the tool's own decode produces it. So the format trait
   stays as it is, and every format is observed the same way: its code.
-- **The OS error number comes from the transport.** The `Observed` wrapper
-  only sees `RuntimeError::Transport { cause, op }`; the `io::Error` stays in
-  the transport. `Transport` gains `fn os_error(&self) -> Option<i32>`,
-  `None` by default, which the wrapper reads right after a failure. It's a
+- **A refused call's error stays with the provider, in its `Reply`.** Generated
+  code decodes a call's params, so only it knows why they were refused. It
+  records the error with `Reply::failed(error)`, or `Reply::dropped(error)` for
+  a one-way call, and the driver hands it to the observer. The caller hears a
+  fault, or nothing if the call was one-way, as it does without an observer. The
+  dispatcher doesn't return the error instead, because the driver answers a
+  returned error with a fault, even for a one-way call. A lockstep client would
+  read that fault as the reply to its next call.
+- **The OS error number comes from the transport.** A driver only sees
+  `RuntimeError::Transport { cause, op }`; the `io::Error` stays in the
+  transport. `Transport` gains `fn os_error(&self) -> Option<i32>`, `None` by
+  default, which the driver reads right after a failure, for the observer. It's a
   channel for observers, not a way for an application to ask why a connection
   closed (which
   [runtime#168](https://github.com/ComlineProject/runtime/issues/168) turned
@@ -176,8 +211,8 @@ is fixed per code and the IR the trace's hash names:
 | Tier | What | For | How |
 |---|---|---|---|
 | **Counters** | bytes in and out, calls, errors, faults, refusals, latency histograms | production, always on | an observer that counts and ignores the rest |
-| **Events** | frame boundaries, handshake steps, call start and end, encode and decode timings | debugging, traces, the playground | an observer with `EVENTS` |
-| **Payload** | frame bytes and params | debugging, the playground | an observer with `PAYLOAD` too |
+| **Events** | frame boundaries, handshake steps, call start and end, encode timings | debugging, traces, the playground | an observer with `EVENTS` |
+| **Payload** | frame bytes, which hold the params | debugging, the playground | an observer with `PAYLOAD` too |
 
 - **Counters aren't a runtime feature.** They're an observer that keeps counts.
   The runtime only decides, at compile time, whether to call observers at all
@@ -216,9 +251,9 @@ observer. **The risk is a leak by accident:** an exporter that ships payloads to
 a collector in production because nobody switched it off.
 
 - **Metadata and payload are split.** Metadata is sizes, timings, ids, outcomes
-  and handshake steps. Payload is frame bytes and params. An observer gets
-  payload only if it sets `PAYLOAD`, so a metadata-only observer is never handed
-  the bytes at all.
+  and handshake steps. Payload is frame bytes, which hold the params. An observer
+  gets payload only if it sets `PAYLOAD`, so a metadata-only observer is never
+  handed the bytes at all.
 - **Exporters ship metadata by default.** An exporter that can ship payloads
   needs them switched on in its own configuration.
 - **`require_confidential` doesn't block observers.**
@@ -304,7 +339,9 @@ language, and a host only adds what happens outside it.**
 
 - **One source of observations.** The core's hook is the `Observer` trait. The
   FFI crate implements it as a writer into a per-connection buffer, so a Rust
-  application and an ABI host get the same observations from the same code.
+  application and an ABI host get the same observations from the same code. **As
+  built,** the hooks are in the Rust drivers, which the ABI doesn't go through,
+  so this part is [open](#open) again.
 - **Off unless asked for,** in `comline_config`, with the tier (events, or
   events and payloads). Off, nothing is written and nothing is checked beyond
   that, which the [stage 1 gates](shared-runtime-core/verification.md) measure.
@@ -345,11 +382,13 @@ language, and a host only adds what happens outside it.**
 
 | Step | Where | Changes the wire |
 |---|---|---|
-| Prototype: `Observer`, `Observed<T, O>`, hooks in the blocking `Connection`, `Server` and `Client`, a counting and a recording observer in tests; each tier's cost against the bench gate | runtime | no |
-| The same in the async driver (through `State`) and the handshake drivers | runtime | no |
+| Prototype: `Observer`, set in the builders, hooks in the blocking `Connection`, `Server` and `Client`, a counting observer and a recording one in tests; each tier's cost against the bench gate | runtime | no |
+| Generated code: a refused call's error kept in its `Reply`, and connections, clients and services that take an observer ([comline-rust#196](https://github.com/ComlineProject/comline-rust/issues/196)) | comline-rust | no |
+| The same in the async driver and the handshake drivers | runtime | no |
 | `comline.trace@1` specified | docs | no |
 | The `Recorder`, in the core, with its flight-recorder ring | runtime | no |
 | The default observer in debug builds, and the fixed text per error code | runtime | no |
+| `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no |
 | The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no |
 | The simulator on the runtime's observations; `classify` removed | simulator | no |
 | Layer tree, sequence diagram and waterfall | playground | no |
@@ -403,3 +442,11 @@ Nothing here changes the wire.
 ## Open
 
 - **Live following** of a running process: a socket, a file, or an endpoint.
+- **Where the ABI's observations come from.** The drivers raise them, and the ABI
+  is built on `connection::State`, below the drivers. Either the ABI's own
+  functions raise them as well, or what both need moves into `State`
+  ([runtime#162](https://github.com/ComlineProject/runtime/issues/162)).
+- **Timing a decode.** The drivers can't see where one ends, so a
+  [waterfall](#seeing-it) can't show decoding apart from the handler. Either
+  generated code reports it, or the driver hands generated code a format that
+  does.
