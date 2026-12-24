@@ -28,11 +28,15 @@ each generator's side is its `codegen/tests/conformance.rs`
    `support_is_proven` checks every claim against the fixtures.
 4. **Outputs.** The proven table is written to `FEATURES.md` and
    `features.json` at the generator's repository root, by the same run that
-   blesses its goldens. Each file has the generator's own entry in
-   `generators` and the same `features` list as the other generator's.
-5. **Consumers.** The [Languages](../languages/index.md) pages and the
-   [Observatory](reports.md)'s `codegen` matrix read each generator's
-   `features.json` from its default branch and join them into one table.
+   blesses its goldens. `features.json` is a claims report with the generator
+   as its one subject, and its claims are against the list of features in the
+   specification's
+   [`codegen.json`](https://github.com/ComlineProject/specification/blob/main/codegen.json).
+5. **Consumers.** The [Languages](../languages/index.md) pages read each
+   generator's `features.json` from its default branch and join them into one
+   table. Every push to `main` also publishes the file, with the commit it
+   measured, as `<lang>-codegen.claims.json` on the generator's `reports`
+   branch. The [Observatory](reports.md)'s `codegen` matrix reads that one.
 
 ```sh
 # in a generator's repository, here comline-rust

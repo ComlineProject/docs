@@ -123,24 +123,25 @@ Where `typescript` and the reference are known to answer differently, from [`kno
 
 ### Benchmarks
 
-Instruction counts for the shared workloads of the runtime's conformance
-corpus, under the same ids as Rust's, each the median of five runs, in two
-tiers: with the JIT's optimizing tier off (exact, so it tracks this runtime's
-own changes) and on, after warm-up (closest to real use, and what the ratio to
-Rust compares). Every push to `main` publishes `typescript.bench.json` on the
+Instruction counts for the
+[shared workloads](../conformance/benchmarks.md#shared-definitions), under the
+same ids as Rust's, each the median of up to five runs, in two tiers: with the
+JIT's optimizing tier off (exact, so it tracks this runtime's own changes) and
+on, after warm-up (closest to real use). Every push to `main` that changes
+what's measured publishes `typescript.bench.json` on the
 [`reports`](https://github.com/ComlineProject/comline-typescript/tree/reports)
 branch. The latest, fetched when this site was built:
 
 --8<-- "_generated/reports/typescript.bench.md"
 
-Every published run, and the ratio to Rust per workload:
+Every published run, and the ratio to Rust per workload in both tiers:
 [Observatory → Benchmarks](https://comlineproject.github.io/observatory/bench/typescript-bench/)
 and [ratio to Rust](https://comlineproject.github.io/observatory/ratio/runtimes/).
 
 ### Conformance
 
 comline-typescript's nightly workflow (03:17 UTC) installs `comline-reference`
-at the corpus's `VECTORS_REV` and runs its property tests
+at the runtime commit in `runtime/core/CORE_REV` and runs its property tests
 (`runtime/test/prop/`) against it at many more runs than a pull request's.
 Connection logic is compared through the `session` op. A failure opens or
 comments on an issue. Coverage-guided fuzzing (Jazzer.js) isn't set up yet.
