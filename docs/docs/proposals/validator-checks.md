@@ -56,9 +56,10 @@ On 2026-12-24:
 9. **A set of characters is written with spaces between its items,** as in
    `Chars(only = "a-z 0-9 _")`, a new validator in std.
 10. **`has(value.email)` asks whether an `optional` field is there.**
+11. **`Chars(without = "space")` says what a text must not hold,** and `control`
+    names every control character.
 
-The rest of this page is how that could work, with suggestions of its own. What
-still needs a decision is under [Open](#open).
+The rest of this page is how that could work, with suggestions of its own.
 
 ## Rules about a whole struct
 
@@ -120,29 +121,43 @@ struct Booking {
 ```ids
 @validators = [MinChars(min = 3), Chars(only = "a-z 0-9 _")]
 type Username = char[max 16]
+
+@validators = [Chars(without = "control")]
+type DisplayName = char[max 32]
 ```
 
 ```text
-name: may only hold a-z 0-9 _
+username: may only hold a-z 0-9 _
+display_name: must not hold control
 ```
 
-- **An item is one character, a range or a name.**
-- **A range stays inside `a-z`, `A-Z` or `0-9`,** or runs between two characters
-  beyond ASCII. `A-z` is a build error, because it also lets `[`, `^` and four
-  other signs through.
-- **A name stands for what can't be seen or can't be typed in a text:** `space`,
-  `tab`, `newline`, `return` and `quote`. `symbols` is short for all 32 signs of
-  ASCII.
+`only` lists what a text may hold, and `without` what it must not. A set is
+written as items with spaces between them:
+
+| Item | Stands for |
+|---|---|
+| `_` | that character |
+| `a-z` | a range: inside `a-z`, `A-Z` or `0-9`, or between two characters beyond ASCII. `A-z` is a build error, because it also lets `[`, `^` and four other signs through |
+| `space`, `tab`, `newline`, `return`, `quote` | what can't be seen, or can't be typed in a text |
+| `symbols` | all 32 signs of ASCII |
+| `control` | every control character, tabs and newlines included. It's a safe name to have, because [Unicode never changes that list](https://www.unicode.org/policies/stability_policy.html) |
+| `U+200B` | a character by its number. This one is the zero-width space: it can't be seen either, but isn't a control character |
+
 - **Anything else is a build error where it's written:** an unknown name, a
   character listed twice (`a-z a-z` was probably meant as `a-z A-Z`), or a set
   copied from a regular expression, such as `a-z0-9_`.
-- **In a condition it's `value.chars in "a-z 0-9 _"`.** That's how `Chars` is
-  written, and how a package writes a validator of its own.
+- **In a condition it's `value.chars in "a-z 0-9 _"`,** or
+  `value.chars not in "space"`, true when none of them is there.
+  `not (value.chars in …)` is easy to confuse with that, but only says that at
+  least one is outside the set, so it's a build error.
+- **Both parameters are `optional`,** which a validator's can't be today. An assert
+  that reads one that isn't given is skipped, as with an absent field. `Chars()`
+  with neither would check nothing, so it's a build error.
 - **It works on a single `char` too,** and on an array of an alias of one once
   that's text again
   ([core#383](https://github.com/ComlineProject/core/issues/383)).
-- **A check takes about 50 bytes of flash for each field** on the chips
-  [below](#what-it-costs), and allocates nothing.
+- **A check takes 26 to 68 bytes of flash for each field,** for the sets above on
+  the chips [below](#what-it-costs), and allocates nothing.
 - **[Platforms](platforms.md) could use it later.** Text from an ASCII set takes 1
   byte a character, not up to 4, so `char[max 32]` would count as 33 bytes instead
   of 130.
@@ -153,7 +168,7 @@ a pattern, its resource names left out:
 
 | The pattern is | Share | Here |
 |---|---|---|
-| one set of characters, with or without a length | 40% | `Chars`, for four in five of them; most of the others say [what isn't allowed](#open) |
+| one set of characters, with or without a length | 40% | `Chars`, `only` for 86% of them and `without` for 14% |
 | a layout, such as a URL, a date or a UUID | 28% | a type of its own, or plain text |
 | anything | 10% | nothing to check |
 | a set, with another for the first or last character | 7% | not covered |
@@ -275,7 +290,7 @@ and no recursion.
 | a number against text, `value == "abc"` | passes `check`, then generation fails without a line | a build error at the comparison |
 | the order of text, `value < "m"` | builds, though Rust and JavaScript order some text differently | a build error: text takes only `==` and `!=` |
 | a `char` against a character, `value == "a"` | passes `check`, then generation fails without a line | yes, with `==` and `!=` |
-| which characters a text may hold | no | `value.chars in "a-z 0-9 _"` |
+| which characters a text may or must not hold | no | `value.chars in "a-z 0-9 _"`, `value.chars not in "space"` |
 | whether an `optional` field is there | no | `has(value.email)` |
 
 **A rule that can't hold is a build error.** All of these build today without a
@@ -336,7 +351,7 @@ should cover:
   already stores `value.low` as a path, and an argument already stores its
   annotations.
 - **Richer conditions and a missing message do need one,** and so do sets of
-  characters and `has(…)`. It's one after format 4, so that
+  characters, `has(…)` and optional parameters. It's one after format 4, so that
   [core#319](https://github.com/ComlineProject/core/issues/319) isn't held up. It
   can be the one that [Platforms](platforms.md) and Errors need.
 - **Versions already stored keep `{value.name}` in their messages,** and
@@ -358,17 +373,6 @@ should cover:
 | A setting that turns off the sender's checks | nobody has needed one, and a receiver that checks refuses the message anyway |
 | Name the place in a message, as `type.name`, `field.name` or `path` | the failure already carries it, and `type.name` reads as the type's name |
 
-## Open
-
-1. **Sets that say what isn't allowed,** such as "no spaces". They're 14% of the
-   sets in AWS's patterns, and the only way to say "any language, but no newlines"
-   for a name that people see. Suggested: `Chars(without = "space")`, and
-   `value.chars not in "space"` in a condition, true when none of them is there.
-   `not (value.chars in …)` is easy to confuse with that, but only says that one of
-   them is outside the set, so it would be a build error. A name for all control
-   characters, `control`, would be safe:
-   [Unicode never changes that list](https://www.unicode.org/policies/stability_policy.html).
-
 ## Order of work
 
 1. **The bugs, which stand on their own:** core#379, core#380, core#381,
@@ -382,7 +386,7 @@ should cover:
    the code and number of a refused value. Checking before sending comes last,
    once a check is cheap.
 4. **core, with the format after 4:** richer conditions, sets of characters with
-   std's `Chars`, `has(…)` and optional messages.
+   std's `Chars`, `has(…)`, and optional messages and parameters.
 5. **comline-typescript:** core#96, following these rules.
 6. **language-server:** hover, signature help and completion.
 7. **Docs:** the validators guide and design,
