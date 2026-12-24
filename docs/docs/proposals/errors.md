@@ -325,8 +325,8 @@ protocol Monitor {                      // a device that reports its own errors
 
 - **Other APIs need it.** AWS's definitions
   ([botocore](https://pypi.org/project/botocore/) 1.45.8) have 343 operations whose
-  name starts with `Batch`, and 270 of them list why each item failed. Each has a
-  type of its own for that. None reuses an error that it can raise.
+  name starts with `Batch`, and 270 of them list why each item failed. They have
+  separate types for that: none reuses an error that it can raise.
 - **One error per function makes it needed.** A function that can fail in its own
   way, and also passes on failures of another package, has to put that package's
   error inside its own. Otherwise it copies the other's variants.
