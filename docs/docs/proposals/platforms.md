@@ -66,8 +66,7 @@ first draft:
 9. **Every consumer accepts a given-up fit,** as with any guarantee, and not only
    those it affects ([why](#who-accepts-it)).
 
-The rest is how it will work. The only open questions are about
-[structs that hold themselves](#still-to-decide), a section added later.
+The rest is how it will work. No question is left open.
 
 ## Declaring platforms
 
@@ -248,8 +247,8 @@ There are three ways out:
 
 ## Structs that hold themselves
 
-**Draft, added 2026-12-24.** This section isn't accepted yet. The rest of the
-page is.
+**Draft, added 2026-12-24.** What it says is agreed, and waits for a last review.
+The rest of the page is accepted.
 
 A depth limit alone rarely makes such a struct fit. The guide's example of
 [`@max_depth`](../guides/idl/annotations.md#max_depth) is a comment with its
@@ -314,6 +313,13 @@ nested. At its largest that's 2 MB, so it fits. Both limits apply:
   the total times the largest single value. Commas in JSON and lists of 128 items
   or more can make that slightly larger than any real value, which the catalog
   marks as an `upper_bound`.
+- **A package can set a default,** `bounds.total.max`, next to
+  `bounds.depth.max`. With the maximums `comline new` suggests, a default of 1,024
+  makes a comment fit at any depth, in 1 MB.
+- **A total below the depth limit is an error** when the struct writes both, as
+  with `@max_total = 5` and `@max_depth = 8`. Eight levels take at least eight
+  comments, so one of the numbers is wrong. If either is the package's default,
+  it isn't an error.
 - **On a struct that can't hold itself it's an error,** because it would do
   nothing there.
 - **Changing it changes the type,** so it's a breaking change, as with any
@@ -335,6 +341,10 @@ gives no number, as for a type with no maximum, and those ask for
 [nothing more](#whats-checked). With the maximums `comline new` suggests, a
 comment gets there at 7 levels.
 
+**It has to come before the check**
+([core#374](https://github.com/ComlineProject/core/issues/374)), or the check
+refuses structs like this one before there's a good way out.
+
 ### It also limits memory
 
 A small message can take a lot of memory to decode. An empty comment is 2 bytes,
@@ -355,22 +365,6 @@ to encode them.
 | A limit in bytes | the same comment would pass in one format and be refused in another |
 | Taking the number from the platform | the type would then differ by platform, which [point 1](#agreed) rules out |
 | A flat list, where each comment names its parent | works today, and stays a good choice. But the app rebuilds the tree itself, and a wrong parent decodes without an error |
-
-### Still to decide
-
-1. **The name.** `@max_total` reads well next to `@max_depth`. `@max_values` would
-   work too.
-2. **A default for the whole package,** `bounds.total.max` next to
-   `bounds.depth.max`. Suggested: yes. With the maximums `comline new` suggests,
-   a default of 1,024 would make a comment fit at any depth, in 1 MB.
-3. **A total below the depth limit,** such as `@max_total = 5` with
-   `@max_depth = 8`. Eight levels take at least eight comments, so that depth
-   can't be reached and one of the numbers is wrong. Suggested: an error when the
-   struct writes both, and none when one of them is the package's default.
-
-**It has to come before the check**
-([core#374](https://github.com/ComlineProject/core/issues/374)), or the check
-refuses structs like this one before there's a good way out.
 
 ## Losing support
 
