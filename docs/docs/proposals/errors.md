@@ -43,12 +43,20 @@ On 2026-12-24:
 1. **A function raises at most one error.** `! A, B` goes.
 2. **An error lists its variants,** the ways it can fail. There is always at
    least one.
-3. **The message is optional,** and only for whoever reads a log. It's never
-   sent.
-4. **Errors and variants have fixed numbers,** as protocols and functions do.
+3. **A variant is written on one line,** as in `Busy(retry_in: u32) = f"…"`. So
+   are the members of [tagged unions](tagged-unions/index.md). Both start with a
+   capital, as an enum's variants do.
+4. **The message is optional,** and only for whoever reads a log. It's never
+   sent. Without one, the variant is printed as words: `busy (retry in: 5)`.
+5. **Errors and variants have fixed numbers,** as protocols and functions do.
+6. **A failure outside the schema can have a number too,** which the program picks,
+   as in `Fault::Internal(3)`. It's for the provider's own log.
+7. **A log starts with a list of packages and their versions.** Each record says
+   which of them it's from.
+8. **`comline explain` turns a log back into words,** after `rustc --explain`.
 
-The rest of this page is how that could work. What still needs a decision is
-under [Open](#open).
+The rest of this page is how that could work. One question still needs a decision,
+[whether an error can be a value](#open).
 
 ## Variants
 
@@ -95,8 +103,9 @@ function one error type too.
 
 ## The message
 
-- **It's optional.** Without one, tools print the variant's name and fields:
-  `Busy { retry_in: 5 }`.
+- **It's optional.** Without one, the variant's name and its fields are printed as
+  words: `busy (retry in: 5)`. Capitals and underscores split a name, and
+  abbreviations stay as they are, so `HTTPTimeout` becomes `HTTP timeout`.
 - **It's for a log, not for an app's users.** An app has its own wording for
   each variant, in its users' language.
 - **It's never sent,** because the reader has the schema. So it doesn't count
@@ -163,21 +172,31 @@ decided this for the runtime's own failures. Embedded logging works this way too
 [defmt](https://defmt.ferrous-systems.com/) sends an index and the values, and
 formats them on the developer's machine.
 
-- **A record is two numbers and the fields:** the error, the variant, then the
-  fields as `comline.packed@1`. For `Busy` that's `00 00  02 00  05 00 00 00`,
-  8 bytes. The sentence takes 22.
-- **The log names the package's version once.** The numbers belong to a version,
-  and generated code already knows its own, for the handshake.
+- **A log starts with a list of packages and their versions.** An error's number is
+  unique in its package only, and belongs to one version of it. Generated code
+  already knows both, for the handshake.
+- **A record has four parts:** the package's place in that list, the error's number,
+  the variant's, then the fields as `comline.packed@1`. For `Busy` that's
+  `00  00 00  02 00  05 00 00 00`, 9 bytes. The sentence takes 22.
 - **Generated code makes the numbers public,** and writes a record into a buffer
   the app provides, so nothing is allocated.
-- **The CLI reads a record back,** from the package's history. This is a
+- **`comline explain` reads a log back,** from the packages' histories. This is a
   mock-up:
 
     ```text
-    $ comline explain --version 0.3.0 0000020005000000
-    files::FileError.Busy: busy, try again in 5 s
+    $ comline explain device.log
+    acme.files 0.3.0, FileError.Busy: busy, try again in 5 s
+    acme.radio 1.2.0, RadioError.Offline: offline (channel: 4)
     ```
 
+    It can also look up the number of a validator's check, which a refused value
+    leaves in the log ([docs#260](https://github.com/ComlineProject/docs/pull/260)).
+
+- **A handler can fail for a reason outside the schema,** such as a database that's
+  down. It returns `Fault::Internal`, and today the provider's own log only learns
+  that there was a fault. With `Fault::Internal(3)` the log has the number too. The
+  program picks it, so only the program's source says what 3 is. The caller hears
+  the same fault as today.
 - **An error that crosses a connection is in its trace.** An observer already
   gets the number with the reply that carries it, and `comline trace view` needs
   the same decoder.
@@ -222,8 +241,8 @@ formats them on the developer's machine.
 ## With tagged unions
 
 An error is a [tagged union](tagged-unions/index.md) with a message on each
-member. Both should have the same syntax, stored form and numbers, so they're
-best designed together
+member. Both are written the same way, and should have the same stored form and
+numbers, so they're best built together
 ([core#126](https://github.com/ComlineProject/core/issues/126)). Two differences
 stay:
 
@@ -264,6 +283,7 @@ those of protocols and functions are.
 | Keep `! A, B` | each function's list is a type of its own, so functions share nothing |
 | Name a list: `errors FileErrors = NotFound, Denied` | a second declaration for what variants already say |
 | Let an error have fields or variants | two shapes to learn, and moving from one to the other breaks callers |
+| Give each variant a body, as an error has today | four lines for what fits in one |
 | Name the variants a function raises: `! FileError(NotFound)` | the list again: a type per function, or a promise that nothing checks |
 | Drop `error`, and return an enum or a union | an envelope, a tool or `?` can't tell a failure from a result |
 | Drop the message | it costs nothing unless it's printed, and a log reads better with it |
@@ -271,48 +291,90 @@ those of protocols and functions are.
 | A setting that leaves text out on some targets | text that isn't printed already isn't there |
 | Number by a hash of the name, as [Solidity](https://soliditylang.org/blog/2021/04/21/custom-errors/) does | 4 bytes instead of 2, and a rename changes it |
 | Send the message | bytes on every failure, for text the caller can already produce |
+| Print `Busy { retry_in: 5 }` when there's no message | that's Rust's notation, and a log is read by people |
+| Name the package in every record | 4 bytes or more each time, as a hash, instead of 1 |
 
 ## Open
 
-1. **How a variant is written,** together with tagged unions. The form above is
-   the suggestion: an error stays readable as a list, and it matches the
-   [leading proposal for unions](tagged-unions/union-declaration.md). It needs
-   two new things: a message after `=`, and fields in parentheses that take
-   `optional` and defaults, which a function's arguments don't. The other option
-   gives a variant the body an error has today, which adds no new syntax and
-   takes more lines:
+**Can an error be a value?** Today it can only follow `!`. As a field's type, in a
+list or as an argument it's refused. It would help where a failure is something to
+pass on, and not the end of a call:
 
-    ```ids
-    error FileError {
-        Busy {
-            message = f"busy, try again in {self.retry_in} s"
-            retry_in: u32
-        }
+```ids
+struct Removed {                        // one answer for many files
+    path: char[max 255]
+    optional failure: FileError
+}
 
-        Denied
-    }
-    ```
+struct Backup {                         // a job that says why it stopped
+    files: u32
+    optional failure: FileError
+}
 
-2. **A number for the provider's own failures.** `Fault::Internal` says nothing
-   about what went wrong. It could carry a number for the provider's log, which
-   is never sent.
-3. **Errors from several packages in one log.** A number is unique in its own
-   package only, so a record might have to say which package it's from.
-4. **The command's name.** `comline explain` stands in for it.
-5. **An error as a field's type.** That's refused today. A call that handles many
-   items could then return a failure for each. An error with variants has the
-   shape of a tagged union, so it could be allowed.
+error SyncError {                       // an error that passes on another one
+    Files(cause: FileError)
+    Offline
+}
+
+protocol Monitor {                      // a device that reports its own errors
+    function report(failure: SensorError) -> ();
+}
+```
+
+**For it**
+
+- **Other APIs need it.** AWS's definitions
+  ([botocore](https://pypi.org/project/botocore/) 1.45.8) have 343 operations whose
+  name starts with `Batch`, and 270 of them list why each item failed. Each has a
+  type of its own for that. None reuses an error that it can raise.
+- **One error per function makes it needed.** A function that can fail in its own
+  way, and also passes on failures of another package, has to put that package's
+  error inside its own. Otherwise it copies the other's variants.
+- **An error inside an error already works,** in Rust and TypeScript, though only
+  because the compiler checks an error's fields less than a struct's.
+
+**Against it**
+
+- **A failure can then arrive in two ways,** raised or inside an answer. Google's
+  API guidelines say that APIs
+  ["should not support partial errors"](https://google.aip.dev/193) for that
+  reason. They make an exception for bulk operations, where they ask for the same
+  error type as everywhere else.
+- **A call that answers with failures has succeeded.** An observer counts it as one
+  that went well.
+
+**To settle**
+
+1. **Where can it stand?** Suggestion: wherever a type can, except as a function's
+   whole answer, because `-> FileError` is more likely a slip for `! FileError`.
+   [Smithy](https://smithy.io/), the language AWS writes its APIs in, refuses that
+   too, and allows the rest.
+2. **What does an older program read when it doesn't know the variant?** A raised
+   error reaches it as `Remote`, with the number. Inside a value, the number alone
+   doesn't say how many bytes to skip, so it can't read the rest either:
+
+    | An answer for 100 files. Three failed, one of them in a way that's new | An older program |
+    |---|---|
+    | the variant's number, then its fields | can't read the answer at all |
+    | the number, the length of the fields, then the fields | reads all 100, and one failure as "unknown, number 3" |
+
+    Suggestion: write the length. It's a byte or two for each failure in
+    `comline.packed@1`, and nothing in JSON or MessagePack, where a reader can
+    already skip what it doesn't know. An `@open` union needs the same.
+
+It would come with tagged unions, since it's stored and sent like an `@open` one.
 
 ## Order of work
 
-1. **Syntax and stored form** of variants and union members, in core#126.
+1. **Stored form** of variants and union members, in core#126.
 2. **specification:** the `errors` fact's new value, a limit on variants per
    error, and vectors.
 3. **core:** the grammar and its checks, the numbers, the IR format with its
    step, and the version rules.
-4. **Generators:** both languages, with public numbers and the log record.
-5. **cli, language-server, doc and simulator:** show variants, and read records
-   back.
-6. **Docs:** the guides, and the designs that number errors by position:
+4. **runtime:** the number in `Fault::Internal`, handed to the observer.
+5. **Generators:** both languages, with public numbers and the log record.
+6. **cli, language-server, doc and simulator:** show variants, and
+   `comline explain`.
+7. **Docs:** the guides, and the designs that number errors by position:
    [`comline.call@4`](dependency-protocols/comline.call@4.md) and
    [packet dispatch](packet-dispatch/index.md).
