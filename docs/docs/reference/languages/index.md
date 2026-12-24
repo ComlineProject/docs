@@ -47,10 +47,10 @@ feature, or a generator that gains one, comes with a schema that proves it.
 The proving schemas are named in each cell below.
 
 Runtimes are proven against a shared wire corpus in
-[`ComlineProject/runtime`](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance):
+[`ComlineProject/specification`](https://github.com/ComlineProject/specification):
 for each wire feature, examples of exact bytes and the input that produces
 them, plus bytes that must be refused. The Rust runtime is the reference that
-the examples are taken from; every other runtime vendors them at a pinned
+the examples are taken from, and every runtime vendors them at a pinned
 commit. A runtime's suite runs every example against it:
 
 - **supported**: every example encodes to its bytes and decodes back, and

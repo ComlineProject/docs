@@ -209,8 +209,8 @@ these are `Negotiated.accepts` and `checkProvide`, `buildHello` and `accepts`.
 
 ## Proven by
 
-The `handshake-2` vectors in the runtime's corpus
-([vectors](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance/spec/vectors)):
+The `handshake-2` vectors in the specification's corpus
+([vectors](https://github.com/ComlineProject/specification/tree/main/vectors)):
 
 - every message type, with byte-exact encodings and malformed variants;
 - every step of both exchanges under every parameter value;

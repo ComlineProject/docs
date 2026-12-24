@@ -30,9 +30,9 @@ A reply's outcome, the same in both envelopes:
 
 ## Proven by
 
-The byte-exact vectors in the runtime's corpus:
+The byte-exact vectors in the specification's corpus:
 `envelope-call2` and `envelope-call3`
-([vectors](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance/vectors)).
+([vectors](https://github.com/ComlineProject/specification/tree/main/vectors)).
 These include rejections: an unknown kind, overlong or out-of-range
 numbers, a short request, and a reply read as a request.
 

@@ -52,7 +52,7 @@ Generator `rust#1.85.0`.
 ## Runtime
 
 What the [`comline-runtime`](https://github.com/ComlineProject/runtime) runtime speaks on the wire, proven against the
-shared [wire corpus](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance):
+shared [wire corpus](https://github.com/ComlineProject/specification):
 byte-exact examples of the handshake, the outcomes, each envelope and each
 wire format. The claims are in [`rust.json`](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/support/rust.json).
 
