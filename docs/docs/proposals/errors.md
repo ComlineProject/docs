@@ -260,7 +260,12 @@ error BackupError {
   the schema fixes how deep errors nest, and no limit has to be counted while
   encoding or decoding. Today such an error passes `check`, and its Rust doesn't
   compile ([core#385](https://github.com/ComlineProject/core/issues/385)).
-- **A chain is written as a list,** such as the servers that a call went through:
+- **A struct is different.** It can hold itself, through a list and up to its
+  [`@max_depth`](../guides/idl/annotations.md#max_depth): a list can be empty, so
+  the value ends without a pointer. Comments and filters are trees by nature. An
+  error can't be in a list, so it could only hold itself directly. Of AWS's 6,079
+  errors none can hold itself, and 158 of its 70,291 structures can.
+- **A chain of errors is written as a list,** such as the servers that a call went through:
   `Unreachable(hops: char[max 32][max 8])`.
 - **An older caller may not know the variant inside.** The error is all there is in
   the reply, so nothing else is lost. The caller gets `Remote`, with the number of
