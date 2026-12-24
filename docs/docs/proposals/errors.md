@@ -56,6 +56,8 @@ On 2026-12-24:
 8. **`comline explain` turns a log back into words,** after `rustc --explain`.
 9. **An error can hold another error, and can't be a type anywhere else.** Not in
    a struct, a list or an argument.
+10. **An error can't hold itself,** directly or through other errors. A schema has
+    no indirection, such as a pointer, and shouldn't get one.
 
 The rest of this page is how that could work.
 
@@ -252,8 +254,14 @@ error BackupError {
   error, so otherwise it would hide the reason, or copy every variant of
   `FileError` and each one added later.
 - **It already works** in Rust and TypeScript, though only because the compiler
-  checks an error's fields less than a struct's. An error that holds itself has to
-  become a build error.
+  checks an error's fields less than a struct's.
+- **An error that holds itself is a build error,** also when it does so through other
+  errors. A value inside itself needs indirection, which a schema doesn't have. So
+  the schema fixes how deep errors nest, and no limit has to be counted while
+  encoding or decoding. Today such an error passes `check`, and its Rust doesn't
+  compile ([core#385](https://github.com/ComlineProject/core/issues/385)).
+- **A chain is written as a list,** such as the servers that a call went through:
+  `Unreachable(hops: char[max 32][max 8])`.
 - **An older caller may not know the variant inside.** The error is all there is in
   the reply, so nothing else is lost. The caller gets `Remote`, with the number of
   the outer variant. Today it gets a decode failure.
@@ -329,6 +337,7 @@ those of protocols and functions are.
 | Send the message | bytes on every failure, for text the caller can already produce |
 | Print `Busy { retry_in: 5 }` when there's no message | that's Rust's notation, and a log is read by people |
 | Allow an error as any type | a caller has two places to look for failures, and an older program can't read past a variant it doesn't know |
+| Let an error hold itself, up to a `@max_depth` | it needs indirection: each level is allocated, and the depth is counted at run time |
 | Name the package in every record | 4 bytes or more each time, as a hash, instead of 1 |
 
 ## Order of work
