@@ -100,7 +100,8 @@ reference. One proposal in stages, read in order:
   change that drops support for one stops the build until its author writes
   why, and the release sums up what's lost and asks. Adds a "platform fit"
   guarantee, given up with `@waives`. *accepted (2026-12-23), not implemented;
-  tracked in core#373.*
+  tracked in core#373. A limit on the total for structs that hold themselves is
+  a draft.*
 - [Dependency pins in generated code](dependency-pins.md): how a build that
   uses generated code gets exactly one copy of each Comline runtime package,
   by construction: one Comline dependency per generated package, versions
