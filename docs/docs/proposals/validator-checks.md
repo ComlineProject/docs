@@ -39,27 +39,45 @@ that nobody reads.
 
 On 2026-12-24:
 
-1. **Rules stay in validators.** A struct doesn't get a `validate` block of its
-   own. A validator for a struct reads the struct's fields through `value`.
-2. **`@validators` on an argument runs,** as it does on a field.
-3. **A struct's declaration doesn't take `@validators` for now.** A rule for a
-   whole struct goes on an alias of it.
-4. **Decoding stops at the first failed check.** `validate()` still lists all of
-   them.
-5. **A message doesn't name the place.** The place is printed in front of it, and
-   `value.name` goes.
-6. **An assert that reads an absent `optional` field is skipped.**
-7. **A value that a validator refuses leaves a code of its own in the log,** and
-   the number of the check that failed.
-8. **Checks before sending can't be turned off.** A setting for that can come when
-   someone needs one.
-9. **A set of characters is written with spaces between its items,** as in
-   `Chars(only = "a-z 0-9 _")`, a new validator in std.
-10. **`has(value.email)` asks whether an `optional` field is there.**
-11. **`Chars(without = "space")` says what a text must not hold,** and `control`
-    names every control character.
+**Where rules go**
 
-The rest of this page is how that could work, with suggestions of its own.
+- Rules stay in validators. A struct doesn't get a `validate` block of its own. A
+  validator for a struct reads the struct's fields through `value`.
+- A struct's declaration doesn't take `@validators` for now. A rule for a whole
+  struct goes on an alias of it.
+
+**When they're checked**
+
+- `@validators` on an argument runs, as it does on a field.
+- A connection decodes a whole message, then checks it once, and stops at the
+  first failure. `validate()` still lists all of them.
+- A type that a program decodes itself still checks itself.
+- Checks before sending can't be turned off. A setting for that can come when
+  someone needs one.
+
+**What a failure says**
+
+- A value that a validator refuses leaves a code of its own in the log, and the
+  number of the check that failed.
+- The place is printed in front of a message, so a message doesn't name it.
+  `value.name` goes.
+- A message can be left out. What's printed then is a sentence for people, not
+  the condition.
+
+**What a condition can say**
+
+- An assert that reads an absent `optional` field is skipped. `has(value.email)`
+  asks whether the field is there.
+- `Chars`, a new validator in std, takes a set of characters written with spaces
+  between its items: `Chars(only = "a-z 0-9 _")`, or `Chars(without = "space")`.
+  `control` names every control character.
+- Conditions gain parentheses, `not`, `true`, `false`, decimals, constants and
+  enum variants. They can't calculate for now.
+- Mixing `and` with `or` needs parentheses.
+- A rule that can never pass is a build error.
+
+The rest of this page says how that works. Details that aren't in this list are
+suggestions.
 
 ## Rules about a whole struct
 
@@ -127,11 +145,11 @@ type DisplayName = char[max 32]
 ```
 
 ```text
-username: may only hold a-z 0-9 _
-display_name: must not hold control
+username: may only contain a-z, 0-9 and _
+display_name: must not contain control characters
 ```
 
-`only` lists what a text may hold, and `without` what it must not. A set is
+`only` lists what a text may contain, and `without` what it must not. A set is
 written as items with spaces between them:
 
 | Item | Stands for |
@@ -225,8 +243,14 @@ proposed shape about 17 µs.
 - **`validate_on_decode` only turns checks off.** `"collect"` and `"first"` go. So
   do `--validate-on-decode` and `COMLINE_GENERATE_VALIDATE_ON_DECODE`, which can
   only pick between those two. `{ off = "why" }` stays as it is.
-- **It suits [generated codecs](shared-runtime-core/generated-codecs.md),** which
-  could check a field as soon as it's read, and skip the rest of the message.
+- **A connection decodes the whole message first, then checks it once.** Today a
+  nested struct is checked while it's decoded, and again with the struct around
+  it. Decoding a team of 100 people from `comline.packed@1` takes 8.3 µs on the
+  same machine. Today's checks bring that to 32 µs, with about 800 more
+  allocations. One check afterwards, written by hand in the proposed shape, brings
+  it to 8.5 µs, with none.
+- **The price is that a bad message is decoded to the end,** even when its first
+  field is refused.
 
 ## What a refused value leaves behind
 
@@ -243,36 +267,61 @@ is `Other` today, "the value refused itself".
   nested types included. One number is then enough, even when a nested type comes
   from another package.
 - **It's never sent.** A caller whose request is refused hears a fault, as today.
-- **It's added after decoding, not inside the decoder,** whose errors are small on
-  purpose: one more byte slowed decoding small values by 17%
-  ([runtime#178](https://github.com/ComlineProject/runtime/pull/178)). So a
-  connection has to decode without checks first, nested types included, which
-  generated code can't do yet.
-- **A type that a program decodes itself still checks itself,** as when a web
-  handler reads JSON into a generated struct. There, a failure stays text.
+- **It can't come from the decoder,** whose errors are small on purpose: one more
+  byte slowed decoding small values by 17%
+  ([runtime#178](https://github.com/ComlineProject/runtime/pull/178)). That's the
+  other reason to decode first and check afterwards.
+- **core fixes the order of the checks,** so every language reports the same first
+  failure, and a number means the same check in all of them.
+- **A program whose own value is refused before it's sent** gets the same code and
+  number, from the call that it made. `validate()` says it in words.
+- **A type that a program decodes itself** reports a failure as text, as when a web
+  handler reads JSON into a generated struct. The text gains the whole place: not
+  `first must be at least 2 characters`, but
+  `people[1].first: must have at least 2 characters`.
 
 ## Messages
 
 ```ids
-assert(value.length >= params.min, f"must be at least {params.min} characters")
+assert(value.length >= params.min)
+assert(value.length >= params.min, f"a name needs {params.min} letters or more")
 ```
 
 ```text
-people[1].first: must be at least 2 characters
+people[1].first: must have at least 2 characters
+people[1].first: a name needs 2 letters or more
 ```
 
 - **The place is printed in front of every message.** A failure already carries
   it separately, so a message that names it says it twice.
 - **`value.name` goes,** because it would hide a field called `name`. std's
   messages change with it.
-- **A message is optional.** Without one, the condition is printed with its values
-  filled in: `people[1].first: value.length >= 2`. This is a suggestion, to match
-  what the Errors proposal agreed for errors.
+- **A message can be left out.** The condition is then printed as a sentence, with
+  the validator's parameters filled in. std's validators can leave theirs out.
+
+    | Condition | Printed |
+    |---|---|
+    | `value.length > 0` | must not be empty |
+    | `value >= 1 and value <= 12` | must be from 1 to 12 |
+    | `value != Phase.Login and value != Phase.Closed` | must not be Login or Closed |
+    | `value.low <= value.high` | `low` must be at most `high` |
+    | `has(value.email) or has(value.phone)` | needs `email` or `phone` |
+    | `not has(value.card) or has(value.address)` | needs `address` when `card` is there |
+    | `value.chars not in "space newline"` | must not contain spaces or newlines |
+
+- **A sentence never shows the refused value,** which could be a password. A
+  message can, when its author writes `{value.low}`.
+- **core writes the sentences,** so a log, every language and the editor say the
+  same. Nothing is stored for them.
+- **A condition that gives no clear sentence needs a message,** such as one with an
+  `and` inside an `or`. Leaving it out is a build error.
 - **A message is only for whoever reads the failure.** It's never sent, so
   changing it is a patch
   ([core#380](https://github.com/ComlineProject/core/issues/380)).
 - **Its placeholders are checked when building**
-  ([core#381](https://github.com/ComlineProject/core/issues/381)).
+  ([core#381](https://github.com/ComlineProject/core/issues/381)). It can only
+  print an `optional` field that its condition reads, because any other could be
+  absent.
 
 ## What a condition can say
 
@@ -290,10 +339,13 @@ and no recursion.
 | a number against text, `value == "abc"` | passes `check`, then generation fails without a line | a build error at the comparison |
 | the order of text, `value < "m"` | builds, though Rust and JavaScript order some text differently | a build error: text takes only `==` and `!=` |
 | a `char` against a character, `value == "a"` | passes `check`, then generation fails without a line | yes, with `==` and `!=` |
-| which characters a text may or must not hold | no | `value.chars in "a-z 0-9 _"`, `value.chars not in "space"` |
+| which characters a text may or must not contain | no | `value.chars in "a-z 0-9 _"`, `value.chars not in "space"` |
 | whether an `optional` field is there | no | `has(value.email)` |
 
-**A rule that can't hold is a build error.** All of these build today without a
+**A condition can't calculate for now.** Languages differ in what happens when a
+sum gets too large. So "at most 30 nights" between two dates can't be written yet.
+
+**A rule that can never pass is a build error.** All of these build today without a
 warning:
 
 - a range that's empty, `IntRange(min = 10, max = 2)`;
@@ -309,12 +361,15 @@ differs:
 |---|---|---|---|---|
 | becomes text on the heap, as today | 3,920 | 4,176 | 5,650 | 8 / 5 |
 | is reported by its number | 593 | 659 | 789 | 0 / 0 |
-| has its message written to a fixed buffer | 2,686 | 3,188 | 3,848 | 0 / 0 |
+| is written as a sentence to a fixed buffer | 1,490 | 1,864 | 1,964 | 0 / 0 |
 
 Bytes of flash, with Rust 1.99.1, `opt-level = "z"` and LTO. The programs are
 written by hand in the shape a generator would write, since generated code still
 needs `std`
 ([comline-rust#83](https://github.com/ComlineProject/comline-rust/issues/83)).
+The sentences are finished when the code is generated, so the chip only adds the
+place. Doing that with Rust's own formatting would take 2,702, 3,204 and 3,864
+bytes.
 
 - **One generated function covers all three.** It hands each failure to whoever
   runs the check, and the place stays on the stack until someone prints it. The
@@ -330,6 +385,7 @@ needs `std`
     }
     ```
 
+- **`validate_first()` goes,** because `check` can stop at the first failure.
 - **The checks themselves need neither `std` nor `alloc`.** Only a list of
   failures does.
 - **A minimum stops counting when it's reached.** Today `NonEmpty` counts all of a
@@ -369,6 +425,9 @@ should cover:
 | A set as a list, `["a".."z", "0".."9", "_"]` | it needs lists as arguments, and `..` was [easy to misread](type-bounds/index.md#misreadings-a-spelling-must-avoid) in bounds |
 | Named sets joined, `f"{LOWER}{DIGITS}_"` | the message prints the whole alphabet |
 | Collect every failure when decoding | nobody reads the list, and a peer can make it expensive |
+| Check each field as it's decoded | the check's number would have to fit in the decoder's errors, and that slows down every small message |
+| Print the condition when there's no message | `value.length >= 2` is written for the schema's author, not for whoever reads the failure |
+| Calculate in a condition, as in `value.end - value.start <= 30` | languages differ in what happens when a sum gets too large |
 | Read an absent field as zero or empty text | a missing `end` would fail `start <= end` |
 | A setting that turns off the sender's checks | nobody has needed one, and a receiver that checks refuses the message anyway |
 | Name the place in a message, as `type.name`, `field.name` or `path` | the failure already carries it, and `type.name` reads as the type's name |
@@ -380,13 +439,14 @@ should cover:
    loses the space between two placeholders), core#383, comline-rust#202 and
    comline-rust#203.
 2. **core, without a new format:** a struct's fields, comparisons checked when
-   building, and rules that can't hold.
+   building, rules that can never pass, and the order of the checks.
 3. **runtime, generation and comline-rust:** failures handed to whoever runs the
-   check, the place in front of the message, stopping at the first failure, and
+   check, the place in front of the message, decoding first and checking once, and
    the code and number of a refused value. Checking before sending comes last,
    once a check is cheap.
 4. **core, with the format after 4:** richer conditions, sets of characters with
-   std's `Chars`, `has(…)`, and optional messages and parameters.
+   std's `Chars`, `has(…)`, optional parameters, and optional messages with the
+   sentences that stand in for them.
 5. **comline-typescript:** core#96, following these rules.
 6. **language-server:** hover, signature help and completion.
 7. **Docs:** the validators guide and design,

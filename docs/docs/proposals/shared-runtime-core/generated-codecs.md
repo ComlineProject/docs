@@ -264,9 +264,9 @@ export function decodePlayer(r: Reader): Player {
 - **Unions still need a host rule.** The plan fixes the wire tag. How a host
   value picks its member is the backend's mapping, and it must be unambiguous
   (see [Open questions](#open-questions)).
-- **Validation can join decode.** The same backend that lowers
-  `validation::Plan` can run a field's checks right after decoding it, which is
-  what `validate_on_decode` asks for.
+- **Validation follows decode.** The same backend can lower `validation::Plan`.
+  Its checks run once, on the decoded value, as
+  [agreed for validators](../validator-checks.md#decoding-stops-at-the-first-failure).
 
 ### 3. A small primitive set per language
 
@@ -513,8 +513,6 @@ no fault policy and no error mapping, which are the parts that drifted.
   crates. If generators ever run out of process
   ([Proposal D](../codegen-architecture/target-language-plugins.md)), the plan
   needs a stable serialized form.
-- **Validation inside decode.** Should `LayoutPlan` and `validation::Plan` merge,
-  so a rendered decoder checks a field as it reads it?
 - **Code size budgets** for browser targets, and where the gates set them.
 
 ## Rollout
