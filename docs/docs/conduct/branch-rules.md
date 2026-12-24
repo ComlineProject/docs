@@ -1,8 +1,9 @@
 # Branch rules
 
-How changes reach a repository's default branch. Applied to
-[`runtime`](https://github.com/ComlineProject/runtime) so far; other
-repositories follow as they gain gates.
+How changes reach a repository's default branch. These are the rules of
+[`runtime`](https://github.com/ComlineProject/runtime). core, generation,
+comline-rust, comline-typescript, cli and language-server require their checks
+to pass too, with fewer of the other rules.
 
 ## Every change
 
@@ -15,27 +16,30 @@ repositories follow as they gain gates.
 
 ## Required checks: `runtime`
 
-- `Rust project - stable`, `- beta`, `- nightly`: build and test.
+- `ci / test (…)`: build and test, on Linux (x86-64 and Arm), Windows and macOS.
+- `lint / actionlint`: the workflow files.
 - `wasm32 core`: the core builds for `wasm32` without `std`.
 - `ffi`: the C ABI.
   - `comline.h` matches its source.
   - The conformance vectors pass through it from Rust, from C (static,
     dynamic, sanitized) and from Node (`wasm32`).
 - `ffi miri`: the C ABI's tests under Miri.
-- `fuzz (decode_no_panic)`, `fuzz (envelope_decode)`,
-  `fuzz (packed_canonical)`, `fuzz (seed_vs_derive)`, `fuzz (stream_split)`,
-  `fuzz (ffi_feed)`, `fuzz (ffi_vs_core)`: 60 seconds per target.
+- `fuzz / fuzz (…)`: 60 seconds for each of the runtime's
+  [fuzz targets](../reference/conformance/fuzzing.md#targets).
 - `bench / instruction-count gate`: no benchmark, the core's or the C ABI's,
   grows more than 1% unless the pull request accepts it.
 
 ## The `reports` branch: `runtime`
 
-- Holds the latest `rust.bench.json` and `rust.fuzz.json`. The docs fetch
-  them each time the site builds.
+- Holds the latest of each [report](../reference/conformance/reports.md):
+  `rust.bench.json`, `rust.fuzz.json`, `rust.size.json`, `rust.coverage.json`,
+  `rust.compile.json`, and the conformance claims, `rust.claims.json` and
+  `c-abi.claims.json`. The docs fetch the first two each time the site builds,
+  and the Observatory reads them all.
 - Not the default branch, so no ruleset covers it.
-- Written only by CI: the bench workflow on every push to the default branch,
-  the fuzz workflow nightly. Never by a pull request's run.
-- One commit per report, never force-pushed, so its history is the series.
+- Written only by CI: the bench, fuzz and reports workflows, on every push to
+  the default branch or a manual run. Never by a pull request's run.
+- One commit per publish, never force-pushed, so its history is the series.
 
 ## Review
 

@@ -89,24 +89,26 @@ are compared against (see [Verification](../../proposals/shared-runtime-core/ver
 
 ### Fuzzing and properties
 
-- Seven [`cargo-fuzz`](https://github.com/ComlineProject/runtime/tree/main/runtime/fuzz)
+- Nine [`cargo-fuzz`](https://github.com/ComlineProject/runtime/tree/main/runtime/fuzz)
   targets: `decode_no_panic`, `packed_canonical`, `envelope_decode`,
-  `seed_vs_derive` and `stream_split`, and, for the
-  [C ABI](c-abi.md), `ffi_feed` and `ffi_vs_core`.
+  `seed_vs_derive`, `stream_split` and `sizes_vs_core`, and, for the
+  [C ABI](c-abi.md), `ffi_feed`, `ffi_vs_core` and `ffi_handshake2`. What each
+  checks is under [Fuzzing](../conformance/fuzzing.md#targets).
 - [Property tests](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/tests/properties.rs)
   (`proptest`) over random types and values, run with `cargo test`.
-- CI runs each target for a minute on every pull request, and for ten minutes
-  nightly with the property tests at 100,000 cases. A nightly failure opens an
-  issue. Each finding becomes a `found-*` vector, so every runtime checks it.
+- CI runs each target for a minute on every pull request. On every push to
+  `main` and nightly it runs each for ten minutes, with the property tests at
+  100,000 cases, and a failure there opens an issue. Each finding becomes a
+  `found-*` vector, so every runtime checks it.
 
-The nightly run publishes its results as `rust.fuzz.json` on the runtime's
+Every push to `main` publishes its results as `rust.fuzz.json` on the runtime's
 [`reports`](https://github.com/ComlineProject/runtime/tree/reports) branch
 (format: [the fuzz README](https://github.com/ComlineProject/runtime/blob/main/runtime/fuzz/README.md#the-report)).
 The latest, fetched when this site was built:
 
 --8<-- "_generated/reports/rust.fuzz.md"
 
-Every nightly run since the first, charted and comparable between any two
+Every published run since the first, charted and comparable between any two
 runs: [Observatory → Fuzzing](https://comlineproject.github.io/observatory/fuzz/runtime-fuzz/).
 
 ### Divergences
