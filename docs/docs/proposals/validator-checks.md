@@ -49,10 +49,13 @@ On 2026-12-24:
 5. **A message doesn't name the place.** The place is printed in front of it, and
    `value.name` goes.
 6. **An assert that reads an absent `optional` field is skipped.**
-7. **A message that a validator refuses leaves a code of its own in the log,** and
+7. **A value that a validator refuses leaves a code of its own in the log,** and
    the number of the check that failed.
 8. **Checks before sending can't be turned off.** A setting for that can come when
    someone needs one.
+9. **A set of characters is written with spaces between its items,** as in
+   `Chars(only = "a-z 0-9 _")`, a new validator in std.
+10. **`has(value.email)` asks whether an `optional` field is there.**
 
 The rest of this page is how that could work, with suggestions of its own. What
 still needs a decision is under [Open](#open).
@@ -97,10 +100,65 @@ struct Booking {
   `assert(value.start <= value.end, …)` passes. The whole assert is skipped, even
   when only one side of an `and` reads the field, so rules that don't depend on
   each other go in asserts of their own.
+- **`has(…)` asks whether an `optional` field is there,** as in
+  [protovalidate](https://protovalidate.com/cel/logic-and-conditions/):
+
+    ```ids
+    assert(has(value.email) or has(value.phone), "needs an email or a phone number")
+    ```
+
+    It's false when any step of the path is absent. An assert that asks for a field
+    and also reads it, or something in it, is a build error: without the field the
+    whole assert is skipped, so asking does nothing.
 - **An alias carries the rule wherever it's used:** in fields, list items,
   arguments and returns. Its weakness is that a plain `Range` isn't checked, and
   nothing says so. Allowing `@validators` on the struct's declaration would fix
   that, and adding it later breaks no schema.
+
+## Sets of characters
+
+```ids
+@validators = [MinChars(min = 3), Chars(only = "a-z 0-9 _")]
+type Username = char[max 16]
+```
+
+```text
+name: may only hold a-z 0-9 _
+```
+
+- **An item is one character, a range or a name.**
+- **A range stays inside `a-z`, `A-Z` or `0-9`,** or runs between two characters
+  beyond ASCII. `A-z` is a build error, because it also lets `[`, `^` and four
+  other signs through.
+- **A name stands for what can't be seen or can't be typed in a text:** `space`,
+  `tab`, `newline`, `return` and `quote`. `symbols` is short for all 32 signs of
+  ASCII.
+- **Anything else is a build error where it's written:** an unknown name, a
+  character listed twice (`a-z a-z` was probably meant as `a-z A-Z`), or a set
+  copied from a regular expression, such as `a-z0-9_`.
+- **In a condition it's `value.chars in "a-z 0-9 _"`.** That's how `Chars` is
+  written, and how a package writes a validator of its own.
+- **It works on a single `char` too,** and on an array of an alias of one once
+  that's text again
+  ([core#383](https://github.com/ComlineProject/core/issues/383)).
+- **A check takes about 50 bytes of flash for each field** on the chips
+  [below](#what-it-costs), and allocates nothing.
+- **[Platforms](platforms.md) could use it later.** Text from an ASCII set takes 1
+  byte a character, not up to 4, so `char[max 32]` would count as 33 bytes instead
+  of 130.
+
+**Is a set enough?** AWS's API definitions
+([botocore](https://pypi.org/project/botocore/) 1.45.8) have 8,815 text types with
+a pattern, its resource names left out:
+
+| The pattern is | Share | Here |
+|---|---|---|
+| one set of characters, with or without a length | 40% | `Chars`, for four in five of them; most of the others say [what isn't allowed](#open) |
+| a layout, such as a URL, a date or a UUID | 28% | a type of its own, or plain text |
+| anything | 10% | nothing to check |
+| a set, with another for the first or last character | 7% | not covered |
+| a set with the letters of every language | 7% | not covered: that list grows with each Unicode version, so Rust and JavaScript could disagree |
+| a fixed start, then a set | 6% | not covered |
 
 ## Where checks run
 
@@ -155,7 +213,7 @@ proposed shape about 17 µs.
 - **It suits [generated codecs](shared-runtime-core/generated-codecs.md),** which
   could check a field as soon as it's read, and skip the rest of the message.
 
-## What a refused message leaves behind
+## What a refused value leaves behind
 
 [Observing connections](observing-connections.md#failures-codes-and-facts-not-text)
 keeps a code for each decode failure. When a validator refuses a value, that code
@@ -166,15 +224,15 @@ is `Other` today, "the value refused itself".
 - **The number is for a log without the frame.** The log already has the function,
   so a tool can look up the field and the assert in the stored version. With the
   frame, it can also show the value, and which item of a list it was.
-- **The number counts the checks of that message,** those of nested types
-  included. One number is then enough, even when a nested type comes from another
-  package.
+- **The number counts all the checks of the request or the reply,** those of
+  nested types included. One number is then enough, even when a nested type comes
+  from another package.
 - **It's never sent.** A caller whose request is refused hears a fault, as today.
 - **It's added after decoding, not inside the decoder,** whose errors are small on
   purpose: one more byte slowed decoding small values by 17%
   ([runtime#178](https://github.com/ComlineProject/runtime/pull/178)). So a
-  connection has to decode a message without checks first, nested types included,
-  which generated code can't do yet.
+  connection has to decode without checks first, nested types included, which
+  generated code can't do yet.
 - **A type that a program decodes itself still checks itself,** as when a web
   handler reads JSON into a generated struct. There, a failure stays text.
 
@@ -216,8 +274,9 @@ and no recursion.
 | an enum's variant, `value == Phase.Login` | no | yes, as [phases](phase-syntax/enum-and-annotations.md#as-accepted) need |
 | a number against text, `value == "abc"` | passes `check`, then generation fails without a line | a build error at the comparison |
 | the order of text, `value < "m"` | builds, though Rust and JavaScript order some text differently | a build error: text takes only `==` and `!=` |
-| which characters a text may hold | no | yes, see [Open](#open) |
-| whether an `optional` field is there | no | yes, see [Open](#open) |
+| a `char` against a character, `value == "a"` | passes `check`, then generation fails without a line | yes, with `==` and `!=` |
+| which characters a text may hold | no | `value.chars in "a-z 0-9 _"` |
+| whether an `optional` field is there | no | `has(value.email)` |
 
 **A rule that can't hold is a build error.** All of these build today without a
 warning:
@@ -276,9 +335,10 @@ should cover:
 - **Most of this needs no new [IR format](ir-migrations/index.md).** A condition
   already stores `value.low` as a path, and an argument already stores its
   annotations.
-- **Richer conditions and a missing message do need one.** It's one after format
-  4, so that [core#319](https://github.com/ComlineProject/core/issues/319) isn't
-  held up. It can be the one that [Platforms](platforms.md) and Errors need.
+- **Richer conditions and a missing message do need one,** and so do sets of
+  characters and `has(…)`. It's one after format 4, so that
+  [core#319](https://github.com/ComlineProject/core/issues/319) isn't held up. It
+  can be the one that [Platforms](platforms.md) and Errors need.
 - **Versions already stored keep `{value.name}` in their messages,** and
   generators keep filling it in for them.
 
@@ -289,7 +349,10 @@ should cover:
 | A `validate` block inside a struct | a second place to write rules, for what `for` already covers |
 | Traits in schemas, or matching on a type at run time | the type is known when code is generated, so there's nothing left to match |
 | More kinds of assert, such as `assert_range` | each is a comparison under another name; the gaps are in the condition |
-| Regular expressions | engines differ between languages, so one schema would accept different text in each |
+| Regular expressions | engines differ between languages, and a failed pattern can't say what's wrong; the portable subset, [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485.html), settles only the first |
+| A set as in a regular expression's brackets, `"a-z0-9_"` | a space in it is easy to miss, and `-` has to come first or last |
+| A set as a list, `["a".."z", "0".."9", "_"]` | it needs lists as arguments, and `..` was [easy to misread](type-bounds/index.md#misreadings-a-spelling-must-avoid) in bounds |
+| Named sets joined, `f"{LOWER}{DIGITS}_"` | the message prints the whole alphabet |
 | Collect every failure when decoding | nobody reads the list, and a peer can make it expensive |
 | Read an absent field as zero or empty text | a missing `end` would fail `start <= end` |
 | A setting that turns off the sender's checks | nobody has needed one, and a receiver that checks refuses the message anyway |
@@ -297,27 +360,29 @@ should cover:
 
 ## Open
 
-1. **How a set of characters is written,** for a username of `a` to `z`, digits
-   and `_`.
-2. **How to ask whether an `optional` field is there,** for a rule such as "an
-   email or a phone number". Suggested: `has(value.email) or has(value.phone)`, as
-   [protovalidate](https://protovalidate.com/cel/logic-and-conditions/) writes it.
-   An assert that both asks for a field and reads it would be a build error:
-   without the field the whole assert is skipped, so asking does nothing.
+1. **Sets that say what isn't allowed,** such as "no spaces". They're 14% of the
+   sets in AWS's patterns, and the only way to say "any language, but no newlines"
+   for a name that people see. Suggested: `Chars(without = "space")`, and
+   `value.chars not in "space"` in a condition, true when none of them is there.
+   `not (value.chars in …)` is easy to confuse with that, but only says that one of
+   them is outside the set, so it would be a build error. A name for all control
+   characters, `control`, would be safe:
+   [Unicode never changes that list](https://www.unicode.org/policies/stability_policy.html).
 
 ## Order of work
 
 1. **The bugs, which stand on their own:** core#379, core#380, core#381,
    [core#382](https://github.com/ComlineProject/core/issues/382) (an f-string
-   loses the space between two placeholders), comline-rust#202 and
+   loses the space between two placeholders), core#383, comline-rust#202 and
    comline-rust#203.
 2. **core, without a new format:** a struct's fields, comparisons checked when
    building, and rules that can't hold.
 3. **runtime, generation and comline-rust:** failures handed to whoever runs the
    check, the place in front of the message, stopping at the first failure, and
-   the code and number of a refused message. Checking before sending comes last,
+   the code and number of a refused value. Checking before sending comes last,
    once a check is cheap.
-4. **core, with the format after 4:** richer conditions and optional messages.
+4. **core, with the format after 4:** richer conditions, sets of characters with
+   std's `Chars`, `has(…)` and optional messages.
 5. **comline-typescript:** core#96, following these rules.
 6. **language-server:** hover, signature help and completion.
 7. **Docs:** the validators guide and design,
