@@ -135,7 +135,7 @@ branch. The latest, fetched when this site was built:
 
 Every published run, and the ratio to Rust per workload:
 [Observatory → Benchmarks](https://comlineproject.github.io/observatory/bench/typescript-bench/)
-and [ratio to Rust](https://comlineproject.github.io/observatory/ratio/).
+and [ratio to Rust](https://comlineproject.github.io/observatory/ratio/runtimes/).
 
 ### Conformance
 
