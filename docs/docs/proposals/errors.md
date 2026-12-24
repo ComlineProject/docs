@@ -54,9 +54,10 @@ On 2026-12-24:
 7. **A log starts with a list of packages and their versions.** Each record says
    which of them it's from.
 8. **`comline explain` turns a log back into words,** after `rustc --explain`.
+9. **An error can hold another error, and can't be a type anywhere else.** Not in
+   a struct, a list or an argument.
 
-The rest of this page is how that could work. One question still needs a decision,
-[whether an error can be a value](#open).
+The rest of this page is how that could work.
 
 ## Variants
 
@@ -238,6 +239,41 @@ formats them on the developer's machine.
   the one from the schema. Today each failure is a class with `Error` added to
   its name.
 
+## An error inside an error
+
+```ids
+error BackupError {
+    Full(needed: u64)
+    Files(cause: FileError)
+}
+```
+
+- **It's how a function passes on another package's failure.** It raises only one
+  error, so otherwise it would hide the reason, or copy every variant of
+  `FileError` and each one added later.
+- **It already works** in Rust and TypeScript, though only because the compiler
+  checks an error's fields less than a struct's. An error that holds itself has to
+  become a build error.
+- **An older caller may not know the variant inside.** The error is all there is in
+  the reply, so nothing else is lost. The caller gets `Remote`, with the number of
+  the outer variant. Today it gets a decode failure.
+
+**Everywhere else, an error isn't a type.** Failures that are data, such as why a
+job stopped, go in an enum or a [tagged union](tagged-unions/index.md). Those can
+hold the same list, so an error there would only save writing it twice.
+
+That happens most with a call for many items, such as removing 100 files. On one
+connection, a call for each file can do that, and each raises its own error. Over a
+link with a round trip of 20 ms:
+
+| | Time | Bytes, both ways |
+|---|---|---|
+| 100 calls, all sent at once | 22 ms | 4,506 |
+| one call for all 100 | 23 ms | 2,935 |
+| 100 calls, one after the other, as a blocking client does | 2,261 ms | 4,506 |
+
+Allowing errors in more places later breaks no schema. Taking that away would.
+
 ## With tagged unions
 
 An error is a [tagged union](tagged-unions/index.md) with a message on each
@@ -292,77 +328,8 @@ those of protocols and functions are.
 | Number by a hash of the name, as [Solidity](https://soliditylang.org/blog/2021/04/21/custom-errors/) does | 4 bytes instead of 2, and a rename changes it |
 | Send the message | bytes on every failure, for text the caller can already produce |
 | Print `Busy { retry_in: 5 }` when there's no message | that's Rust's notation, and a log is read by people |
+| Allow an error as any type | a caller has two places to look for failures, and an older program can't read past a variant it doesn't know |
 | Name the package in every record | 4 bytes or more each time, as a hash, instead of 1 |
-
-## Open
-
-**Can an error be a value?** Today it can only follow `!`. As a field's type, in a
-list or as an argument it's refused. It would help where a failure is something to
-pass on, and not the end of a call:
-
-```ids
-struct Removed {                        // one answer for many files
-    path: char[max 255]
-    optional failure: FileError
-}
-
-struct Backup {                         // a job that says why it stopped
-    files: u32
-    optional failure: FileError
-}
-
-error SyncError {                       // an error that passes on another one
-    Files(cause: FileError)
-    Offline
-}
-
-protocol Monitor {                      // a device that reports its own errors
-    function report(failure: SensorError) -> ();
-}
-```
-
-**For it**
-
-- **Other APIs need it.** AWS's definitions
-  ([botocore](https://pypi.org/project/botocore/) 1.45.8) have 343 operations whose
-  name starts with `Batch`, and 270 of them list why each item failed. They have
-  separate types for that: none reuses an error that it can raise.
-- **One error per function makes it needed.** A function that can fail in its own
-  way, and also passes on failures of another package, has to put that package's
-  error inside its own. Otherwise it copies the other's variants.
-- **An error inside an error already works,** in Rust and TypeScript, though only
-  because the compiler checks an error's fields less than a struct's.
-
-**Against it**
-
-- **A failure can then arrive in two ways,** raised or inside an answer. Google's
-  API guidelines say that APIs
-  ["should not support partial errors"](https://google.aip.dev/193) for that
-  reason. They make an exception for bulk operations, where they ask for the same
-  error type as everywhere else.
-- **A call that answers with failures has succeeded.** An observer counts it as one
-  that went well.
-
-**To settle**
-
-1. **Where can it stand?** Suggestion: wherever a type can, except as a function's
-   whole answer, because `-> FileError` is more likely a slip for `! FileError`.
-   [Smithy](https://smithy.io/), the language AWS writes its APIs in, refuses that
-   too, and allows the rest.
-2. **What does an older program read when it doesn't know the variant?** A raised
-   error reaches it as `Remote`, with the number. Inside a value, the number alone
-   doesn't say how many bytes to skip, so it can't read the rest either:
-
-    | An answer for 100 files. Three failed, one of them in a way that's new | An older program |
-    |---|---|
-    | the variant's number, then its fields | can't read the answer at all |
-    | the number, the length of the fields, then the fields | reads all 100, and one failure as "unknown, number 3" |
-
-    Suggestion: write the length. It's a byte or two for each failure in
-    `comline.packed@1`, and nothing in JSON or MessagePack, where a reader can
-    already skip what it doesn't know. An `@open` union needs the same.
-
-It would come with tagged unions, since it's stored and sent like an `@open` one.
 
 ## Order of work
 
