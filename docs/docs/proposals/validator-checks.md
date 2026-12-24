@@ -48,6 +48,11 @@ On 2026-12-24:
    them.
 5. **A message doesn't name the place.** The place is printed in front of it, and
    `value.name` goes.
+6. **An assert that reads an absent `optional` field is skipped.**
+7. **A message that a validator refuses leaves a code of its own in the log,** and
+   the number of the check that failed.
+8. **Checks before sending can't be turned off.** A setting for that can come when
+   someone needs one.
 
 The rest of this page is how that could work, with suggestions of its own. What
 still needs a decision is under [Open](#open).
@@ -87,6 +92,11 @@ struct Booking {
 - **A path can go deeper:** through a struct, as in `value.start.hour`, and to the
   length of a text or a list, as in `value.names.length`. It never goes into a
   list's items.
+- **An absent `optional` field skips the assert that reads it,** as it skips its
+  own checks today. If `end` is optional and isn't there,
+  `assert(value.start <= value.end, …)` passes. The whole assert is skipped, even
+  when only one side of an `and` reads the field, so rules that don't depend on
+  each other go in asserts of their own.
 - **An alias carries the rule wherever it's used:** in fields, list items,
   arguments and returns. Its weakness is that a plain `Range` isn't checked, and
   nothing says so. Allowing `@validators` on the struct's declaration would fix
@@ -113,6 +123,13 @@ protocol Accounts {
 Adding a validator to an argument tightens what's accepted, so it's a major
 change, as on a field.
 
+**Checks before sending always run.** `validate_on_decode` only covers what's
+received, and the sender has no such setting. They have to wait for the
+[cheaper checks](#what-it-costs), or sending gets several times slower: encoding
+10,000 names in `comline.packed@1` takes about 105 µs on one x86-64 machine,
+today's checks on them about 600 µs, and the same checks written by hand in the
+proposed shape about 17 µs.
+
 ## Decoding stops at the first failure
 
 - **Whoever wants the full list already has the value.** A form with several wrong
@@ -137,6 +154,29 @@ change, as on a field.
   only pick between those two. `{ off = "why" }` stays as it is.
 - **It suits [generated codecs](shared-runtime-core/generated-codecs.md),** which
   could check a field as soon as it's read, and skip the rest of the message.
+
+## What a refused message leaves behind
+
+[Observing connections](observing-connections.md#failures-codes-and-facts-not-text)
+keeps a code for each decode failure. When a validator refuses a value, that code
+is `Other` today, "the value refused itself".
+
+- **A validator's refusal gets its own code, with the number of the check.** As an
+  error next to `BoundExceeded`, it fits the 4 bytes that `RuntimeError` keeps to.
+- **The number is for a log without the frame.** The log already has the function,
+  so a tool can look up the field and the assert in the stored version. With the
+  frame, it can also show the value, and which item of a list it was.
+- **The number counts the checks of that message,** those of nested types
+  included. One number is then enough, even when a nested type comes from another
+  package.
+- **It's never sent.** A caller whose request is refused hears a fault, as today.
+- **It's added after decoding, not inside the decoder,** whose errors are small on
+  purpose: one more byte slowed decoding small values by 17%
+  ([runtime#178](https://github.com/ComlineProject/runtime/pull/178)). So a
+  connection has to decode a message without checks first, nested types included,
+  which generated code can't do yet.
+- **A type that a program decodes itself still checks itself,** as when a web
+  handler reads JSON into a generated struct. There, a failure stays text.
 
 ## Messages
 
@@ -177,6 +217,7 @@ and no recursion.
 | a number against text, `value == "abc"` | passes `check`, then generation fails without a line | a build error at the comparison |
 | the order of text, `value < "m"` | builds, though Rust and JavaScript order some text differently | a build error: text takes only `==` and `!=` |
 | which characters a text may hold | no | yes, see [Open](#open) |
+| whether an `optional` field is there | no | yes, see [Open](#open) |
 
 **A rule that can't hold is a build error.** All of these build today without a
 warning:
@@ -250,23 +291,19 @@ should cover:
 | More kinds of assert, such as `assert_range` | each is a comparison under another name; the gaps are in the condition |
 | Regular expressions | engines differ between languages, so one schema would accept different text in each |
 | Collect every failure when decoding | nobody reads the list, and a peer can make it expensive |
+| Read an absent field as zero or empty text | a missing `end` would fail `start <= end` |
+| A setting that turns off the sender's checks | nobody has needed one, and a receiver that checks refuses the message anyway |
 | Name the place in a message, as `type.name`, `field.name` or `path` | the failure already carries it, and `type.name` reads as the type's name |
 
 ## Open
 
-1. **An `optional` field that's absent in a condition.** Suggested: the assert is
-   skipped, as an absent field's own checks are today. A rule such as "an email or
-   a phone number" would also need a way to ask whether a field is there.
-2. **What a failed check leaves behind when decoding.**
-   [Observing connections](observing-connections.md#failures-codes-and-facts-not-text)
-   keeps a code for each decode failure, and a tool finds the rest by decoding the
-   frame again. For a validator that code is `Other`, which says nothing. The
-   suggestion is a code of its own, and the check's number, for a log that didn't
-   keep the frame.
-3. **How a set of characters is written,** for a username of `a` to `z`, digits
+1. **How a set of characters is written,** for a username of `a` to `z`, digits
    and `_`.
-4. **Turning off the sender's checks.** `validate_on_decode` only covers what's
-   received.
+2. **How to ask whether an `optional` field is there,** for a rule such as "an
+   email or a phone number". Suggested: `has(value.email) or has(value.phone)`, as
+   [protovalidate](https://protovalidate.com/cel/logic-and-conditions/) writes it.
+   An assert that both asks for a field and reads it would be a build error:
+   without the field the whole assert is skipped, so asking does nothing.
 
 ## Order of work
 
@@ -278,7 +315,8 @@ should cover:
    building, and rules that can't hold.
 3. **runtime, generation and comline-rust:** failures handed to whoever runs the
    check, the place in front of the message, stopping at the first failure, and
-   checking before sending.
+   the code and number of a refused message. Checking before sending comes last,
+   once a check is cheap.
 4. **core, with the format after 4:** richer conditions and optional messages.
 5. **comline-typescript:** core#96, following these rules.
 6. **language-server:** hover, signature help and completion.
