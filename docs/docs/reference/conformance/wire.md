@@ -24,7 +24,8 @@ flowchart LR
     vec --> proof
     proof --> report["reports/&lt;lang&gt;.json"]
     report --> docs["docs: Languages"]
-    report --> obs["Observatory: wire matrix"]
+    proof -->|on each target| pub["reports branch<br/>&lt;lang&gt;.claims.json"]
+    pub --> obs["Observatory: wire matrix"]
 ```
 
 1. **The Rust runtime is the reference.** `runtime/conformance/src/lib.rs`
@@ -243,9 +244,14 @@ A feature with no claim, or no cases, fails.
 | Rust | `runtime/conformance/support/rust.json` | `runtime/conformance/reports/rust.json` |
 | TypeScript | `runtime/conformance-support.json` | `runtime/conformance-report.json` |
 
-The reports are committed on each runtime's default branch. The
-[Languages](../languages/index.md) pages are rendered from them, and the
-[Observatory](reports.md) charts them as the `wire` matrix.
+The reports are committed on each runtime's default branch, and the
+[Languages](../languages/index.md) pages are rendered from them.
+
+The [Observatory](reports.md)'s `wire` matrix reads the `reports` branches
+instead. Every push to `main` measures the claims again on each target, and
+publishes them there as `rust.claims.json` and `typescript.claims.json`, with
+a column per target. The C ABI's are published the same way, as
+`c-abi.claims.json`.
 
 ## The ops protocol
 

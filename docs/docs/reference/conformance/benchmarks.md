@@ -7,8 +7,11 @@ the shared definitions is the specification's
 The gates count **instructions** (Callgrind, under Valgrind, through
 [Gungraun](https://github.com/gungraun/gungraun)), not time. Instruction
 counts are deterministic, so a 1% limit holds on shared CI machines without
-flaking. A count compares only against the same runtime on another commit,
-never across languages or machines.
+flaking. A gate compares a count only with the same benchmark's on another
+commit, never across languages or machines. The Observatory's
+[benchmark ratios](https://comlineproject.github.io/observatory/ratio/) do set
+languages side by side: read those for orders of magnitude and trends, not for
+single percentages.
 
 ## Flow
 
@@ -56,8 +59,9 @@ they disagree, one of them has a bug.
 - The runtime's C ABI benches add `ffi/abi/<call>` and `ffi/core/<call>`
   pairs. The job summary shows the crossing cost between them, for
   information only.
-- comline-typescript isn't gated yet. Its optimizing tier is what the
-  Observatory's ratio to Rust uses.
+- comline-typescript isn't gated yet. The Observatory sets both of its tiers
+  against Rust, under
+  [Runtimes](https://comlineproject.github.io/observatory/ratio/runtimes/).
 - Wall time is never gated: on shared runners it's noise.
 
 ## The gate
@@ -97,7 +101,7 @@ accepted:
 - The job summary prints the entry to paste, with the measured growth rounded
   up.
 
-The Observatory reads the ledger too: a step beyond the limit between two
+The Observatory reads the ledger too: a rise beyond the limit between two
 published versions is marked **accepted** when a ledger entry explains it, and
 **unexplained** otherwise.
 
