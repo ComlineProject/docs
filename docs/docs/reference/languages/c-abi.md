@@ -490,7 +490,8 @@ cbindgen --config cbindgen.toml --output include/comline.h
 - **Benchmarks.** Instruction counts of each call, below.
 
 The CI jobs are `ffi`, `ffi miri`, `wasm32 core` and `fuzz (ffi_feed)`,
-`fuzz (ffi_vs_core)` and `fuzz (stream_split)`; all are required to merge. See
+`fuzz (ffi_vs_core)`, `fuzz (ffi_handshake2)` and `fuzz (stream_split)`; all are
+required to merge. See
 [Verification](../../proposals/shared-runtime-core/verification.md) for how the
 fuzz targets and the benchmark gate work, and [Branch rules](../../conduct/branch-rules.md).
 

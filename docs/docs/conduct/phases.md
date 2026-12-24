@@ -30,7 +30,7 @@ Until the 1.0 announcement.
   - every runtime (Rust, TypeScript, the simulator) passes them;
   - all of it before anything merges.
 - No deprecation periods.
-- Everything is consumed by git revision, with pins such as `VECTORS_REV` and
+- Everything is consumed by git revision, with pins such as `SPEC_REV` and
   the comline-core revision.
 - No registry publishing, no release workflow, no prebuilt binaries.
 - Proposals may still change.

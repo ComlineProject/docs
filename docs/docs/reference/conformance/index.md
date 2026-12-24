@@ -45,7 +45,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | [Wire conformance](wire.md) | every runtime reproduces the wire contract byte for byte | yes: vectors current, claims proven | `<name>.claims.json` |
 | [Generator conformance](generators.md) | each generator's output, and the features it claims | yes: goldens match, claims proven | `<lang>-codegen.claims.json` |
-| [Fuzzing](fuzzing.md) | the reference's decoders are strict, canonical and panic-free; other runtimes match it on random inputs | yes: 60 s per target | `<lang>.fuzz.json` (nightly) |
+| [Fuzzing](fuzzing.md) | the reference's decoders are strict, canonical and panic-free; other runtimes match it on random inputs; the compiler's parsers never crash | yes: 60 s per target | `<name>.fuzz.json` |
 | [Benchmarks](benchmarks.md) | instruction counts of shared and per-repository benchmarks | yes: 1% limit plus the ledger | `<name>.bench.json` |
 | [Timings, size and coverage](timings.md) | compile time, CI time, artifact sizes, test coverage | no | `<name>.compile.json`, `.size.json`, `.coverage.json`; CI from the API |
 | [Reports and the Observatory](reports.md) | how reports are published, collected and compared | — | — |
@@ -55,8 +55,9 @@ flowchart LR
 | When (UTC) | What |
 | --- | --- |
 | every pull request | conformance, short fuzz, bench gate |
-| every push to a default branch | conformance, bench, size, coverage and compile reports published |
+| every push to a default branch | conformance, bench, size, coverage and compile reports published; long fuzz runs (runtime, core), published too |
 | 03:17 nightly | long fuzz and property runs (runtime), differential tests against the reference (comline-typescript) |
+| 03:47 nightly | long fuzz runs (core) |
 | 04:30 daily, and every few hours if a report has changed | Observatory rebuilt |
-| 06:00 daily | docs rebuilt, picking up the nightly fuzz reports |
+| 06:00 daily | docs rebuilt, picking up the latest bench and fuzz reports |
 | Mondays 07:45 | docs drift check of the Languages pages against conformance |
