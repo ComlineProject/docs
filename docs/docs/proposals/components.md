@@ -255,8 +255,32 @@ itself: where the engine lives does.
 
 Thin link-time optimization, with one codegen unit, takes the CLI without either
 from 16.6 to 15.0 MB stripped (6.1 MB gzipped). With the engine it isn't
-measured: the machine ran low on memory. Neither is how long generation takes
-under wasmtime compared with a linked generator.
+measured: the machine ran low on memory.
+
+## Speed
+
+`comline generation` from start to finish, the median of five runs, with the same
+generator compiled in and as a `.wasm`. Both write the same files. The small
+package is one schema, the large one 40 schemas and 13,000 lines.
+
+| Package | Language | Compiled in | `.wasm`, as today |
+|---|---|---|---|
+| Small | Rust | 0.03 s | 3.2 s |
+| Small | TypeScript | 0.04 s | 2.7 s |
+| Large | Rust | 0.8 s | 4.6 s |
+| Large | TypeScript | 0.8 s | 3.7 s |
+
+The CLI compiles the `.wasm` again on every run. The same requests, in a minimal
+program around each engine, show that this is most of the time:
+
+| Engine | Added to a program | Small, Rust | Large, Rust | Large, TypeScript |
+|---|---|---|---|---|
+| wasmtime, compiling each run (as today) | 11.4 MB | 3.07 s | 3.19 s | 2.35 s |
+| wasmtime, loading a precompiled file | 0.8 MB | 0.02 s | 0.31 s | 0.15 s |
+| wasmi, an interpreter | 1.5 MB | 0.13 s | 1.71 s | 0.98 s |
+
+These programs supply the seven system calls the generators use and enforce no
+time or memory limits, which a real host has to.
 
 ## Rollout
 
@@ -273,12 +297,18 @@ under wasmtime compared with a linked generator.
 
 ## Open questions
 
-1. **Where does the WASM engine live?**
-    - *In the CLI, as today:* one file, and 13 MB of it.
-    - *As a component:* a separate runner program the CLI calls. It's the one
-      component that differs per platform besides symbols, and a fresh install
-      needs it before it can generate.
-    - *A smaller interpreter:* less code and slower generation. Not measured.
+1. **Which WASM engine, and where does it live?** Proposed: wasmi, in the CLI,
+   with wasmtime as an optional component for those who want the speed.
+    - *wasmi in the CLI:* about a tenth of today's engine, no compile step, and
+      one `.wasm` for every platform. Generating a very large package takes a
+      second or two.
+    - *wasmtime, precompiled:* the fastest and the smallest to run. But the
+      precompiled file is native code for one platform and one wasmtime version,
+      and loading it trusts it completely. It has to be compiled on the user's
+      machine, which needs the 13 MB engine, or come signed from Comline, which
+      leaves out everyone else's generators.
+    - *wasmtime in the CLI, as today:* 13 MB, and seconds on every run unless the
+      compiled result is saved.
 2. **How does an old generator read a new IR format?** Either generators accept
    several formats, or the CLI converts back to the one a generator reads. The
    second keeps generators simple, but only works where nothing new is lost.
