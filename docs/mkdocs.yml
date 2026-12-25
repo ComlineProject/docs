@@ -35,6 +35,7 @@ nav:
     - Runtime:
       - 'guides/runtime/index.md'
       - Call systems & serialization: 'guides/runtime/call-system.md'
+      - Extensions: 'guides/runtime/extensions.md'
     
     - Documenting: 'guides/documenting.md'
 
@@ -48,6 +49,7 @@ nav:
     - Rust:
       - 'languages/rust/index.md'
       - Connections: 'languages/rust/connections.md'
+      - Extensions: 'languages/rust/extensions.md'
       - Lockstep client & server: 'languages/rust/client-and-server.md'
       - Envelope & format: 'languages/rust/envelope-and-format.md'
       - Sync, async & concurrency: 'languages/rust/concurrency.md'
@@ -56,6 +58,7 @@ nav:
     - TypeScript:
       - 'languages/typescript/index.md'
       - Connections: 'languages/typescript/connections.md'
+      - Extensions: 'languages/typescript/extensions.md'
       - Lockstep client & server: 'languages/typescript/client-and-server.md'
       - Envelope & format: 'languages/typescript/envelope-and-format.md'
 
