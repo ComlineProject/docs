@@ -280,7 +280,8 @@ addressed):
 
 - [IPC](ipc.md): interfaces between processes on one machine: IPC transports,
   typed handles (files, shared memory, endpoints to call or serve), the peer's
-  identity as the OS reports it, and peers that die. *draft.*
+  identity as the OS reports it, and peers that die. Proven first against
+  user-space drivers. *draft.*
 - [Comline for systems software](systems-software.md): drivers and kernel
   interfaces. User-space drivers first through IPC; then an exact-layout
   format and target constraints (no allocation, no floating point, no
