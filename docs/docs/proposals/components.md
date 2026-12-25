@@ -54,6 +54,8 @@ On 2026-12-26:
    [Proposal D's decision](codegen-architecture/target-language-plugins.md#the-decision)
    to keep them linked for speed.
 7. The command is `comline component`.
+8. Generators run in wasmi, an interpreter, inside the CLI. wasmtime becomes an
+   optional component, for speed ([The engine](#the-engine)).
 
 The rest of this page is proposed.
 
@@ -282,34 +284,41 @@ program around each engine, show that this is most of the time:
 These programs supply the seven system calls the generators use and enforce no
 time or memory limits, which a real host has to.
 
+## The engine
+
+| | For | Against |
+|---|---|---|
+| **wasmi in the CLI (decided)** | about an eighth of wasmtime's size, no compile step, one `.wasm` for every platform | a very large package takes a second or two |
+| wasmtime, precompiled | the fastest, and the smallest to run | the file is native code for one platform and one wasmtime version, and loading it trusts it completely |
+| wasmtime in the CLI, as today | nothing to change | 13 MB, and seconds on every run |
+
+A precompiled file has to be compiled on the user's machine, which needs the
+whole of wasmtime, or come signed from Comline, which leaves out everyone else's
+generators. That's why wasmtime is the optional component: installed, it compiles
+each generator once, on that machine, and keeps the result.
+
+The sandbox doesn't loosen: wasmi gets the same limits on time, memory and output,
+and the same absence of files, environment and network.
+
 ## Rollout
 
 1. **The CLI's release profile:** stripped binaries, with symbols files beside
    them in the release.
-2. **`Describe`:** answers for any IR format, and states the generator's version.
-3. **Generator releases:** each language repository publishes its `.wasm`,
+2. **wasmi in place of wasmtime** in the CLI, for the `.wasm` generators and
+   renderers it already runs.
+3. **`Describe`:** answers for any IR format, and states the generator's version.
+4. **Generator releases:** each language repository publishes its `.wasm`,
    symbols and source archive, signed as the
    [CLI's are to be](https://github.com/ComlineProject/cli/issues/146).
-4. **The store and the commands,** then the language server and the extension
+5. **The store and the commands,** then the language server and the extension
    reading it in place of linked generators.
-5. **The entry in `config.idp`,** with its IR format step.
-6. **Publishing rules and later proofs,** with the registry.
+6. **The entry in `config.idp`,** with its IR format step.
+7. **wasmtime as an optional component.**
+8. **Publishing rules and later proofs,** with the registry.
 
 ## Open questions
 
-1. **Which WASM engine, and where does it live?** Proposed: wasmi, in the CLI,
-   with wasmtime as an optional component for those who want the speed.
-    - *wasmi in the CLI:* about a tenth of today's engine, no compile step, and
-      one `.wasm` for every platform. Generating a very large package takes a
-      second or two.
-    - *wasmtime, precompiled:* the fastest and the smallest to run. But the
-      precompiled file is native code for one platform and one wasmtime version,
-      and loading it trusts it completely. It has to be compiled on the user's
-      machine, which needs the 13 MB engine, or come signed from Comline, which
-      leaves out everyone else's generators.
-    - *wasmtime in the CLI, as today:* 13 MB, and seconds on every run unless the
-      compiled result is saved.
-2. **How does an old generator read a new IR format?** Either generators accept
+1. **How does an old generator read a new IR format?** Either generators accept
    several formats, or the CLI converts back to the one a generator reads. The
    second keeps generators simple, but only works where nothing new is lost.
-3. **Do the CLI and the language server** later become managed the same way?
+2. **Do the CLI and the language server** later become managed the same way?
