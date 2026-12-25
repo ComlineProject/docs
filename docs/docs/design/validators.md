@@ -283,6 +283,10 @@ validate_on_decode = "collect"
 
 ### Decided
 
+> [Validator checks](../proposals/validator-checks.md) proposes that decoding
+> always stops at the first failure, and answers the `assert` question below.
+> Under discussion.
+
 - **Trigger point.** `validate()` is always emitted (4b) and the caller invokes
   it. Auto-running it on decode is opt-in via
   [`comline.toml`](#auto-validation-on-decode-4c), not the IDL — it's a codegen
