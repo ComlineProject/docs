@@ -48,6 +48,12 @@ On 2026-12-26:
    as `rustup` is to `cargo`, waits until there are release binaries.
 5. Released binaries are stripped. Their symbols aren't installed by default,
    and the offline and air-gapped routes must include them.
+6. The Rust and TypeScript generators stop being compiled into the CLI. They come
+   preinstalled as components, so there's one path for every generator and a
+   fresh install still generates offline. This revises
+   [Proposal D's decision](codegen-architecture/target-language-plugins.md#the-decision)
+   to keep them linked for speed.
+7. The command is `comline component`.
 
 The rest of this page is proposed.
 
@@ -106,8 +112,7 @@ it needs:
 | Language server | yes | never | never |
 | Editor extension | through the language server | through the CLI | never |
 
-The commands, with names still open: `comline component add`, `list`, `update`
-and `remove`.
+The commands: `comline component add`, `list`, `update` and `remove`.
 
 ## A package names its generators
 
@@ -274,13 +279,7 @@ under wasmtime compared with a linked generator.
       component that differs per platform besides symbols, and a fresh install
       needs it before it can generate.
     - *A smaller interpreter:* less code and slower generation. Not measured.
-2. **Do Rust and TypeScript stay compiled into the CLI?** Proposed: no. They come
-   preinstalled as components, so there's one path for every generator and a
-   fresh install still generates offline. This revises
-   [Proposal D's decision](codegen-architecture/target-language-plugins.md#the-decision)
-   to keep them linked for speed, so it waits for the timing above.
-3. **How does an old generator read a new IR format?** Either generators accept
+2. **How does an old generator read a new IR format?** Either generators accept
    several formats, or the CLI converts back to the one a generator reads. The
    second keeps generators simple, but only works where nothing new is lost.
-4. **Is `comline component` the right name,** and do the CLI and language server
-   later become managed the same way?
+3. **Do the CLI and the language server** later become managed the same way?
