@@ -191,6 +191,13 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
 [core#268](https://github.com/ComlineProject/core/issues/268). Built: a bare own-schema path as an error
 (core#285) and [qualified references](use-paths-and-groups/relative-use.md#qualified-references) (core#297).*
 
+#### [A name is a package and a path](use-paths-and-groups/package-and-path.md)
+
+What a compiled schema stores for a type in another schema: which package it's in, and the path inside that package,
+instead of one text whose first word can be either a folder or a dependency. A schema can then be named like a
+dependency, and what else the dependency graph holds never renames a package's schemas or stops its build. In generated
+code, inlined dependencies go under `deps`. *under discussion; two points agreed 2026-12-25, nothing built.*
+
 ### Connections
 
 - [Connections](connections.md): what a connection carries beyond one client
