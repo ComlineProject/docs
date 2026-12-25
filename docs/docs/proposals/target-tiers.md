@@ -82,13 +82,18 @@ runtime could break that no other target does:
 Later candidate: no floating-point unit (once generated code is `no_std`, as it
 decides whether `f32` and `f64` compile).
 
-Only targets for which Rust ships a prebuilt `core` qualify, so Tier 2 needs
-no nightly and no `build-std`. `armebv7r-none-eabi` and the like are Tier 3
-until then. AVR is the one exception `targets.yml` makes, for its 16-bit
-pointers: it's built on a pinned nightly, and with `alloc` only
-against a changed copy of `serde_core`
-([runtime#199](https://github.com/ComlineProject/runtime/issues/199)). Whether
-that counts as Tier 2 is [open](#open-questions).
+Only targets for which Rust ships a prebuilt `core` qualify, so they
+need no nightly and no `build-std`. `armebv7r-none-eabi` and the like are Tier 3
+until then.
+
+**AVR is the one exception** (decided 2026-12-26). It's Tier 2 because no other
+target has 16-bit pointers. `targets.yml` builds `core` for it on a pinned
+nightly, and its claim says what each feature set needs:
+
+| `avr-none` with | Needs |
+|---|---|
+| no features | nightly |
+| `alloc`, `alloc,jsonrpc` | nightly, and a copy of `serde_core` with one constant lowered ([runtime#199](https://github.com/ComlineProject/runtime/issues/199)) |
 
 ### Moving between tiers
 
@@ -136,7 +141,6 @@ target triple decides, not the consumer.
 
 ## Open questions
 
-- **Whether AVR is Tier 2,** when it needs nightly and a changed dependency.
 - **Who answers a red Tier 2 result,** and how long it may stay red.
 - **Whether release notes list Tier 2 results** at the release's commit.
 - **Generated code:** its Tier 2 set once comline-rust#83 lands, and whether
