@@ -17,9 +17,6 @@ Each language gets its own tree. Pick one from the tabs on the left.
 | [C](c/index.md) | incomplete | none | `@comline/runtime` |
 | Python, Lua, Luau, C | none yet | — | — |
 
-Python, Lua, Luau and C appear in example `config.idp` manifests and design
-sketches, but no `comline-codegen-*` crate exists for them today — there is
-nothing to generate and no runtime to link against.
 
 ## What each runtime speaks
 

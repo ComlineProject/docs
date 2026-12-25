@@ -23,8 +23,9 @@ comline-typescript/codegen/
 Two credible engines, both already viable here:
 
 - **Handlebars** — *already a dependency of `comline-core`*
-  (`utils/templating.rs`, used for `layout`), so it is already proven under
-  wasm. Runtime-loaded or `include_str!`-embedded; logic-light by design.
+  (`utils/templating.rs`), behind core's `compiler` feature. `layout` no
+  longer uses it: since cli#194 it takes plain `{{variable}}` placeholders,
+  rendered by `comline-codegen`. Runtime-loaded or `include_str!`-embedded; logic-light by design.
 - **Askama / Rinja** — compile-time templates that become Rust code. Type-checked
   against their context struct, zero runtime, smallest wasm footprint, and a
   broken template fails `cargo build` rather than a generation run.

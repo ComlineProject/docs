@@ -18,6 +18,10 @@ what follows from them for Comline's features. To write your own, see
   byte stream (TCP, a pipe) has none, so it **frames** them: a `u32`
   little-endian length, then the frame
   ([stream framing](../../conformance/wire.md#stream-framing)).
+- **Each frame at most once.** A transport may lose a frame, but never
+  delivers one twice. Comline takes every request it receives as a new call,
+  so a transport over a medium that duplicates or retransmits frames, such as
+  UDP, drops the copies itself.
 - **Intact bytes.** Comline checks that a frame decodes, not that it arrived
   unchanged. A corrupted frame that still decodes is accepted.
 - **A frame limit.** By default 16 MiB, the same in every runtime. Sending a
@@ -31,16 +35,18 @@ what follows from them for Comline's features. To write your own, see
 
 - **Replies are matched by request id.** A reply nobody waits on any more,
   because its call timed out or the reply came twice, is dropped as stale.
-- **Requests are not deduplicated.** A request that arrives twice runs twice
-  ([runtime#131](https://github.com/ComlineProject/runtime/issues/131)).
+- **Requests are not deduplicated.** Comline doesn't check a request's id
+  against those it has seen: that's the transport's job (above), since only
+  a transport over a duplicating medium needs it.
 - **Calls run at most once.** Comline never retries. A call that got no reply
   may or may not have run.
 - **Waiting is unbounded by default.** A call waits for its reply until the
   transport fails, unless the function has
   [`@timeout_ms`](../../../guides/idl/annotations.md). Rust honours it;
   TypeScript doesn't yet
-  ([comline-typescript#193](https://github.com/ComlineProject/comline-typescript/issues/193)). The handshake always waits without a limit
-  ([runtime#132](https://github.com/ComlineProject/runtime/issues/132)).
+  ([comline-typescript#193](https://github.com/ComlineProject/comline-typescript/issues/193)). The handshake has its own deadline,
+  after which it fails with `Timeout`: in Rust, 10 s on TCP and on an async
+  connection with a timer, and whatever a transport you write sets.
 - **The blocking driver nests calls**, and a reply has to answer the
   innermost call this side waits on. A reply is only sent after the frames it
   depends on, so a transport that reorders can't break that rule; what it can
@@ -63,11 +69,11 @@ what follows from them for Comline's features. To write your own, see
 
 | | In-memory | TCP | Local streams | UDP | WebSocket | HTTP |
 |---|---|---|---|---|---|---|
-| Handshake | yes | yes | yes | hangs if a frame is lost | yes | no connection to run it on |
+| Handshake | yes | yes | yes | times out if a frame is lost | yes | no connection to run it on |
 | Calls in both directions | yes | yes | yes | yes | yes | **no** |
 | One-way calls | delivered | delivered | delivered | may be lost unnoticed | delivered | delivered, with an empty response |
 | A lost reply | – | – | – | a timeout, or waits forever | – | a failed request |
-| A duplicated request | – | – | – | **runs twice** | – | – |
+| A duplicated request | – | – | – | dropped by the transport | – | – |
 
 "–" means the transport doesn't lose or duplicate frames, so the case doesn't
 arise.

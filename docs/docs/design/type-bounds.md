@@ -157,6 +157,9 @@ runtime core primitive is used only where measurement shows it's faster.
 
 ## Not part of this decision
 
+- **[Platforms](../proposals/platforms.md),** accepted on 2026-12-23, decides
+  which limit the build compares a worst case with: the largest message the
+  package promises to fit, or 4 MiB if it declares none.
 - **[Transports](../proposals/transports.md):** a separate draft; bounds work
   with envelopes and configured limits without it.
 - **C text** (`c_char`, `c_byte`) belongs to

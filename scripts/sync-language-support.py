@@ -3,13 +3,17 @@
 
 Two conformance suites feed the pages:
 
-- the code generators': generation holds the fixture corpus and a
-  generator-agnostic harness, and each generator runs it against its own
-  goldens and writes its own `features.json` at its repository root (see
-  `GENERATORS`). The two files have the same `features` list and one entry
-  each in `generators`; this joins them;
+- the code generators': the specification holds the catalog of features (its
+  `codegen.json`, see `CATALOG`), generation the fixture corpus and a
+  generator-agnostic harness, and each generator runs the harness against its
+  own goldens and writes its own `features.json` at its repository root (see
+  `GENERATORS`), a claims report with one subject; this joins them;
 - `ComlineProject/runtime`'s wire corpus (`runtime/conformance/`) checks every
-  runtime's claims; each runtime writes a report (see `RUNTIMES`).
+  runtime's claims; each runtime writes a report (see `RUNTIMES`), a claims
+  report with one subject.
+
+Both kinds of report are langsframew claims reports
+(`{ format: 1, subjects: [{ name, claims }] }`, specification 0.19).
 
 Each runtime's verification results sit next to its support table: the
 divergence classes a runtime is known to have from the reference
@@ -42,6 +46,7 @@ of its own is an error that names the page to add.
     python3 scripts/sync-language-support.py \\
         --generator rust=../comline-rust/features.json \\
         --generator typescript=../comline-typescript/features.json \\
+        --generator-features ../specification/codegen.json \\
         --runtime-features ../runtime/runtime/conformance/spec/features.json \\
         --runtime-report rust=../runtime/runtime/conformance/reports/rust.json \\
         --divergences typescript=../comline-typescript/runtime/known-divergences.json
@@ -86,6 +91,9 @@ GENERATORS = {
     "rust": ("comline-rust", "features.json"),
     "typescript": ("comline-typescript", "features.json"),
 }
+# The features every generator's claims are against, on the specification's
+# default branch: (repository, revision, path in it).
+CATALOG = ("specification", "HEAD", "codegen.json")
 
 # The wire corpus, and where each language's runtime writes its report:
 # (repository, path in it).
@@ -116,14 +124,20 @@ FUZZ = {
     "typescript": ("comline-typescript", REPORTS_BRANCH, "typescript.fuzz.json"),
 }
 REPORT_URL = "https://github.com/ComlineProject/{repo}/blob/{rev}/{path}"
-# Column titles and notes for a bench report's metrics (format 2).
+# Column titles for a bench report's metrics (format 2), and what each counts,
+# by runtime.
 BENCH_METRICS = {
     "instructions": "Instructions",
     "instructions-opt": "Instructions, optimized",
 }
 BENCH_METRIC_NOTES = {
-    "instructions": "instructions executed with the JIT's optimizing tier off: exact run to run, so they track the runtime's own changes.",
-    "instructions-opt": "the same after warm-up with the optimizing tier on: closest to real use, and what the ratio to Rust compares.",
+    "rust": {
+        "instructions": "instructions executed: deterministic, so they compare exactly.",
+    },
+    "typescript": {
+        "instructions": "instructions executed with the JIT's optimizing tier off: exact run to run, so they track the runtime's own changes.",
+        "instructions-opt": "the same after warm-up with the optimizing tier on: closest to real use, and what the ratio to Rust compares.",
+    },
 }
 VERIFY_NOTICE = (
     "<!-- Rendered from each runtime's verification reports by "
@@ -193,25 +207,27 @@ def fetch_report(repo: str, rev: str, path: str) -> dict | None:
     return None
 
 
-def join_generators(files: dict[str, dict]) -> dict:
-    """What generation's combined `features.json` used to be: the `features`
-    list every generator's file carries, and every file's `generators`, in
-    `GENERATORS` order. The files must agree on the features, or the
-    generators were proven against different corpora."""
-    first = next(iter(files))
+def only_subject(doc: dict, name: str, what: str) -> dict:
+    """The one subject of a claims report, which must be `name`."""
+    names = [subject["name"] for subject in doc["subjects"]]
+    if names != [name]:
+        sys.exit(f"error: {name}'s {what} should hold one subject, `{name}`, not {names}")
+    return doc["subjects"][0]
+
+
+def join_generators(catalog: dict, files: dict[str, dict]) -> dict:
+    """The catalog's features, and each generator's claims as its `support`,
+    in `GENERATORS` order."""
+    generators = []
     for name, doc in files.items():
-        if doc["features"] != files[first]["features"]:
-            sys.exit(
-                f"error: {name}'s features.json lists different features than {first}'s: "
-                "the generators were proven against different corpora"
-            )
-        names = [g["name"] for g in doc["generators"]]
-        if names != [name]:
-            sys.exit(f"error: {name}'s features.json should hold one generator, `{name}`, not {names}")
-    return {
-        "features": files[first]["features"],
-        "generators": [g for doc in files.values() for g in doc["generators"]],
-    }
+        subject = only_subject(doc, name, "features.json")
+        generators.append({"name": name, "version": subject["version"], "support": subject["claims"]})
+    return {"features": catalog["features"], "generators": generators}
+
+
+def runtime_report(name: str, doc: dict) -> dict:
+    """A runtime's claims as its `support`."""
+    return {"runtime": name, "support": only_subject(doc, name, "report")["claims"]}
 
 
 def link_issues(text: str) -> str:
@@ -352,9 +368,8 @@ def bench_table(name: str, report: dict | None) -> str:
         # Several metrics per bench: `{"<metric>": {"value", "spread"?}}`.
         names = sorted({m for b in report["benches"].values() for m in b})
         columns = [(m, BENCH_METRICS.get(m, f"`{m}`")) for m in names]
-        intro = f"{head}, from {file}. " + " ".join(
-            f"**{label}:** {BENCH_METRIC_NOTES[m]}" for m, label in columns if m in BENCH_METRIC_NOTES
-        )
+        notes = BENCH_METRIC_NOTES.get(name, {})
+        intro = f"{head}, from {file}. " + " ".join(f"**{label}:** {notes[m]}" for m, label in columns if m in notes)
     lines = [
         intro,
         "",
@@ -485,6 +500,7 @@ def main() -> int:
         default="main",
         help="revision of the generator repositories to fetch (default: main)",
     )
+    parser.add_argument("--generator-features", type=Path, help="read the specification's catalog, codegen.json, from here")
     parser.add_argument("--runtime-features", type=Path, help="read the wire corpus's features.json from here")
     parser.add_argument(
         "--runtime-report",
@@ -535,6 +551,7 @@ def main() -> int:
         return 0
 
     report = join_generators(
+        read_json(args.generator_features, *CATALOG),
         {
             name: read_json(
                 Path(local_generators[name]) if name in local_generators else None, repo, args.generator_rev, path
@@ -544,7 +561,9 @@ def main() -> int:
     )
     corpus = read_json(args.runtime_features, CORPUS[0], args.runtime_rev, CORPUS[1])
     runtimes = {
-        name: read_json(Path(local_reports[name]) if name in local_reports else None, repo, args.runtime_rev, path)
+        name: runtime_report(
+            name, read_json(Path(local_reports[name]) if name in local_reports else None, repo, args.runtime_rev, path)
+        )
         for name, (repo, path) in RUNTIMES.items()
     }
 

@@ -86,7 +86,7 @@ state has a home. It splits by how much Comline has to know:
 | | What | Defined by |
 |---|---|---|
 | **Identity and state** | A connection id the runtime assigns; peer information from the transport (address, TLS identity); typed user data attached to the connection (`conn.extensions().insert(Session { … })`, like `http::Extensions`). Handlers reach it through their connection handle. | The runtime |
-| **Interceptors** | Composable layers, in the style of tower, at two levels: **frames**, before decode and after encode (traffic inspection, byte counts, compression, logging), and **calls**, after decode (auth checks, rate limits, metrics, tracing). A layer passes a call on, rejects it, or delays it. | The runtime ships the hook points and perhaps a few common layers; policies like rate limiting are user or library code |
+| **Interceptors** | Composable layers, in the style of tower, at two levels: **frames**, before decode and after encode (compression changes the frames, so it's a negotiated transform instead, see [Secure channels](secure-channels.md#split-out-of-this-page)), and **calls**, after decode (auth checks, rate limits). A layer passes a call on, rejects it, or delays it. Read-only uses (traffic inspection, byte counts, logging, metrics, tracing) are [observers](observing-connections.md#observers-not-interceptors) instead. | The runtime ships the hook points and perhaps a few common layers; policies like rate limiting are user or library code |
 | **Declared policies** | Something like `@rate_limit` on a function, so consumers see the limit in the contract and generated clients can pace themselves | The schema. **Later and separate** ([core#128](https://github.com/ComlineProject/core/issues/128)) |
 
 - **This follows the extensibility principle** that transports and dispatchers
@@ -212,6 +212,10 @@ Not built yet:
 
 - Interceptors.
 - The `duplex` capability check.
+- Peer information from the transport (address, TLS identity). Transports
+  move only frames, so the application stores it in the connection's
+  extensions itself
+  ([Extensions](../guides/runtime/extensions.md#seeding-a-connection)).
 
 ## Open questions
 

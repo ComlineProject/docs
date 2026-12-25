@@ -47,10 +47,10 @@ feature, or a generator that gains one, comes with a schema that proves it.
 The proving schemas are named in each cell below.
 
 Runtimes are proven against a shared wire corpus in
-[`ComlineProject/runtime`](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance):
+[`ComlineProject/specification`](https://github.com/ComlineProject/specification):
 for each wire feature, examples of exact bytes and the input that produces
 them, plus bytes that must be refused. The Rust runtime is the reference that
-the examples are taken from; every other runtime vendors them at a pinned
+the examples are taken from, and every runtime vendors them at a pinned
 commit. A runtime's suite runs every example against it:
 
 - **supported**: every example encodes to its bytes and decodes back, and
@@ -85,6 +85,7 @@ commit. A runtime's suite runs every example against it:
 | nested namespaces <br><sub>`nested-namespaces`</sub> | ✅ supported | ✅ supported |
 | `lib` mode <br><sub>`lib-mode`</sub> | ✅ supported | ✅ supported |
 | `external_std` <br><sub>`external-std`</sub> | ✅ supported | ✅ supported |
+| linked dependencies <br><sub>`linked-dependencies`</sub> | ✅ supported | ❌ unsupported: a dependency is inlined: no npm package of its own to depend on yet ([generation#175](https://github.com/ComlineProject/generation/issues/175)) |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | ✅ supported | ⚪ ignored: no checks are generated to run on decode yet ([core#96](https://github.com/ComlineProject/core/issues/96)) |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | ✅ supported | ✅ supported |
 | no handshake <br><sub>`handshake-none`</sub> | ✅ supported | ✅ supported |

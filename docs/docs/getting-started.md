@@ -16,7 +16,7 @@ my-api/
 ├── comline.toml       # where generated code goes (all-commented by default)
 ├── src/
 │   └── main.ids      # a sample schema
-└── .gitignore        # ignores .comline/deps-cache/
+└── .gitignore        # ignores what store migrations set aside
 ```
 
 ```ids title="src/main.ids"

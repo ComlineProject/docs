@@ -5,9 +5,9 @@ reproduce, the case format and the ops protocol an implementation speaks to be
 tested. The guide to using it for your own encoding is
 [Wire](../../developer/extending/wire.md).
 
-The source of truth is the runtime's
-[`runtime/conformance/README.md`](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md)
-and the
+The source of truth is the
+[specification's README](https://github.com/ComlineProject/specification/blob/main/README.md),
+and for the ops protocol the
 [`comline-reference` README](https://github.com/ComlineProject/runtime/blob/main/runtime/reference/README.md#the-protocol).
 This page summarizes them and links there for the long tables. Where they
 differ, they win.
@@ -16,40 +16,47 @@ differ, they win.
 
 ```mermaid
 flowchart LR
-    ref["comline-runtime<br/>(the reference)"] -->|computes| vec["vectors/*.json<br/>profiles/*.json"]
-    vec -->|drift-checked| ci["runtime CI"]
-    vec -->|vendored at VECTORS_REV| ts["comline-typescript"]
-    vec --> cli["comline conformance --corpus"]
-    claims["support/&lt;lang&gt;.json"] --> proof["support proof"]
-    vec --> proof
-    proof --> report["reports/&lt;lang&gt;.json"]
+    spec["specification<br/>vectors/*.json<br/>profiles/*.json"] -->|vendored| rt["runtime<br/>(the reference)"]
+    spec -->|vendored| ts["comline-typescript"]
+    spec -->|"--corpus"| cli["comline conformance"]
+    rt --> proof["support proof"]
+    ts --> proof
+    claims["support claims"] --> proof
+    proof --> report["committed report"]
     report --> docs["docs: Languages"]
-    report --> obs["Observatory: wire matrix"]
+    proof -->|on each target| pub["reports branch<br/>&lt;lang&gt;.claims.json"]
+    pub --> obs["Observatory: wire matrix"]
 ```
 
-1. **The Rust runtime is the reference.** `runtime/conformance/src/lib.rs`
-   computes every case from `comline-runtime`. `vectors_are_current` fails
-   when `vectors/` differs, so a changed vector shows up in review as a
-   wire-protocol change. `CONFORMANCE_BLESS=1 cargo test -p comline-runtime-conformance`
-   rewrites them.
-2. **The file formats are specified in CUE** (`specs/*.cue`). The JSON
+1. **The specification leads.** The corpus is the
+   [specification](https://github.com/ComlineProject/specification)
+   repository: the wire features, each feature's vectors and the official
+   profiles. A wire change is a pull request there, which changes those files
+   and the [version](#version).
+2. **Each implementation keeps a copy,** at a commit it pins, and CI checks
+   that the copy is unedited. See [Vendoring](#vendoring).
+3. **The Rust runtime is the reference.** `runtime/conformance/src/lib.rs`
+   computes every case from `comline-runtime`, and `vectors_are_current` fails
+   when the result differs from the runtime's copy, so a change to the bytes
+   can't go unnoticed.
+   `CONFORMANCE_BLESS=1 cargo test -p comline-runtime-conformance` writes the
+   new bytes into the copy, to propose them to the specification. The runtime
+   then vendors the commit that merges. Only the `sizes-*` cases are written in
+   the specification itself, and the runtime proves them.
+4. **The file formats are specified in CUE** (`specs/*.cue`). The JSON
    Schemas in `specs/gen/` are generated from them, and every corpus file
-   names its schema in `$schema`. `specs/check.sh --check` regenerates the
-   schemas and vets every file in CI. What CUE can't express, `cargo test`
-   checks.
-3. **Each runtime claims support** per feature (`supported`, `partial` with
+   names its schema in `$schema`. In the specification's CI,
+   `specs/check.sh --check` regenerates the schemas and vets every file. What
+   CUE can't express, the runtime's `cargo test` checks.
+5. **Each runtime claims support** per feature (`supported`, `partial` with
    the failing cases named, or `unsupported`) and proves the claim against the
    vectors. The proof writes a report naming the cases behind each claim,
    which is drift-checked too. See [Support claims](#support-claims).
-4. **Other runtimes vendor the corpus** at a pinned commit.
-   comline-typescript keeps it in `runtime/test/conformance/` at
-   `VECTORS_REV`. `scripts/vendor-conformance.sh <rev>` takes a newer one,
-   and CI checks that the copy is unedited.
-5. **Implementations are driven over the [ops protocol](#the-ops-protocol)**
+6. **Implementations are driven over the [ops protocol](#the-ops-protocol)**
    by `comline conformance`: third-party wire entries with their own vectors, and
-   the official ones with `--corpus`. comline-typescript's CI runs its
-   conformance server this way.
-6. **Beyond the vectors,** the `comline-reference` binary answers any
+   the official ones with `--corpus` and a copy of the specification.
+   comline-typescript's CI runs its conformance server this way.
+7. **Beyond the vectors,** the `comline-reference` binary answers any
    question in the same encoding. comline-typescript's nightly property tests
    compare its runtime with the reference on random inputs, and
    [fuzzing](fuzzing.md) does the same for the reference itself. What they
@@ -57,65 +64,59 @@ flowchart LR
 
 ## Version
 
-**Spec version: `0.17`** (`runner::SPEC_VERSION`). It covers the case format
-(`vectors/*.json`, `profiles/*.json`), the ops, and the value and type
-encodings.
+The version is in the specification's
+[`VERSION`](https://github.com/ComlineProject/specification/blob/main/VERSION),
+and its
+[`CHANGELOG.md`](https://github.com/ComlineProject/specification/blob/main/CHANGELOG.md)
+says what each one changed. It covers the case format (`vectors/*.json`,
+`profiles/*.json`), the ops, and the value and type encodings.
 
 - While Comline is in its early days (0.x), a minor version of the spec may
   change anything, and the change is named in the pull request that makes it.
+- An implementation is at the version it vendors (in Rust,
+  `runner::SPEC_VERSION`), so two of them can be at different ones for a while.
 - The **ops protocol** keeps its own number, `protocol: 2` in a `version` reply.
   Under it, ops and reply fields are only ever added. Protocol 2 (spec 0.17)
   renamed protocol 1's envelope names.
 
-Changes, newest first (in full in the
-[runtime README](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md#the-spec-version-010)):
-
-- **0.17:** the envelope rename (core#341): framing is the envelope in facts,
-  fields and keys; the reply's envelope is the **outcome** (op and vectors
-  `outcome`); `datagram@N`, `comline@N` and `packed@1` are `comline.call@N`,
-  `comline.handshake@N` and `comline.packed@1`; the ops `comline2_*` are
-  `handshake2_*`; the umbrella is the **wire** (`wire_agreement`,
-  `wire_conformance`); the ops protocol is 2.
-- **0.11 to 0.16** are listed in the
-  [specification's changes](https://github.com/ComlineProject/specification#changes).
-- **0.10:** an envelope states `directions` (`both` or `one`). New cases
-  refuse a request read as a response and the other way round. `jsonrpc@1`
-  refuses a response with neither `result` nor `error`.
-- **0.9:** new op `peer_refusal`, which reads JSON-RPC's error with a `null`
-  `id`.
-- **0.8:** `jsonrpc@1` leaves `params` out of a request without any.
-- **0.7:** an envelope states `payload` (`opaque` or `json`) and a format states
-  `output` (`bytes` or `json`). New `"expect": "accept"`.
-- **0.6:** `calls` and `errors` facts must be shown by their cases, not just
-  named.
-- **0.5:** the corpus format is specified in `specs/`, and malformed inputs
-  and profiles are refused at load.
-- **0.4:** `comline.call@3` and `comline.handshake@2`, with the ops `handshake2_message` and
-  `handshake2_negotiate`.
-- **0.3:** bounds and `char`
-  ([core#98](https://github.com/ComlineProject/core/issues/98)).
-- **0.2:** handshake facts `schema_agreement` and `wire_agreement`, and the
-  op `handshake_check`.
-- **0.1:** the first published version.
-
 ## Files
+
+In the [specification](https://github.com/ComlineProject/specification):
 
 | File | Holds |
 | --- | --- |
-| `features.json` | the official wire features and their ids (runtime corpus only) |
+| `features.json` | the official wire features and their ids |
 | `vectors/<feature>.json` | `{"feature": "<feature>", "cases": [...]}`: one feature's cases |
-| `profiles/<name>.json` | one wire entry's [profile](../../developer/extending/wire.md#2-write-the-profile) |
-| `support/<lang>.json` | a runtime's claims, per feature |
-| `reports/<lang>.json` | the claims with the cases that prove each |
+| `profiles/<name>.json` | one official wire entry's [profile](../../developer/extending/wire.md#2-write-the-profile) |
+| `codegen.json` | the features a generator claims, for [generator conformance](generators.md) |
+| `compiler/cases/*.json` | cases for a compiler: packages, the guarantees they give up, and what a build must report |
 | `benches/*.json` | the shared [benchmark definitions](benchmarks.md#shared-definitions) |
+| `catalog/` | the names all of them share: guarantees, facts, features and the official wire entries. `features.json` and `codegen.json` are generated from it |
 | `specs/` | the CUE specs, and the JSON Schemas generated from them |
+
+A runtime's claims and its report are in its own repository: see
+[Support claims](#support-claims).
 
 **A package's vectors** sit beside its profile: the profile's path with `.json`
 replaced by `.vectors.json`. `profiles/lines.json` has
 `profiles/lines.vectors.json`. Every case in the file is run, and the profile's
-`proven_by` names cases in it. The official wire profiles keep a `vectors/`
-directory in the runtime instead; `comline conformance --corpus <dir>` runs
-that layout.
+`proven_by` names cases in it. The specification keeps the official ones by
+feature instead, in `vectors/`; `comline conformance --corpus <dir>` runs a copy
+of it.
+
+## Vendoring
+
+An implementation copies `features.json`, `vectors/` and `profiles/` at a
+commit it pins, so a change to the specification reaches it when it takes a
+newer one:
+
+| Repository | Copy | Pinned in | To take a newer one |
+| --- | --- | --- | --- |
+| runtime | `runtime/conformance/spec/`, the whole specification | `spec/REV` | `runtime/conformance/vendor-spec.sh <rev>` |
+| comline-typescript | `runtime/test/conformance/`, with `benches/` | `conformance/SPEC_REV` | `runtime/scripts/vendor-conformance.sh <rev>` |
+
+CI runs both scripts with `--check`, which fails when the copy differs from the
+pinned commit.
 
 ## A case
 
@@ -154,7 +155,7 @@ A case is one operation and the bytes it must produce:
 | `handshake` | `ir_hash`, `wire_format`, `envelope` (names, unhashed), `capabilities` | encode and decode |
 | `handshake_check` | one end's `ir_hash`, `wire_format`, `envelope`, `capabilities` | decode only: `bytes`, the peer's `comline.handshake@1` frame, is accepted (giving the input back) when the fingerprint, format and envelope agree, and refused when one differs |
 | `outcome` | `kind`: `ok` with `payload`, `err` with `id` and `body`, or `fault` | encode and decode |
-| `request` | `envelope`, `call_id`, `method`, `request_id`, `format`, `params`, and `one_way` when `true` | encode and decode |
+| `request` | `envelope`, `call_id`, `method`, `request_id`, `format`, `params`, `protocol` when the envelope names it, and `one_way` when `true` | encode and decode |
 | `response` | `envelope`, `request_id`, and an outcome's fields | encode and decode |
 | `peer_refusal` | `envelope` | decode only: `bytes` are the peer saying it couldn't read a request, without saying which |
 | `encode` | `format`, `value`, and `type` when its bounds matter | encode; a rejection's encode must fail |
@@ -163,9 +164,11 @@ A case is one operation and the bytes it must produce:
 | `handshake2_negotiate` | `step`, and as it needs `side`, `params`, `local`, `pending`; then `reply` and `result` | decode only: the peer's message, run through `step`, gives exactly `reply` and `result` |
 | `stream_prefix` | `len`, `max` | encode and decode the 4-byte length prefix of a `len`-byte frame under the limit `max` |
 | `stream_split` | `max`, `frames`, `rest`, `needed` | encode and decode a byte stream of `frames`, each behind its prefix, then `rest` |
+| `size` | `format`, `type`, `min`, `max` (`null` for no bound), `witnesses`, and `upper_bound` when `max` is only a bound | encode only: every witness's `value`, as `type`, gives exactly its `bytes` |
 
 An envelope is proven with `request` and `response` cases; a format with `encode`
-and `decode` cases.
+and `decode` cases, and the sizes it states with `size` cases
+([Sizes](https://github.com/ComlineProject/specification/blob/main/README.md#sizes)).
 
 A `decode` case's bytes were written by a *different* type from the one it
 reads into (a field more or fewer, another order, an extra variant, a wider
@@ -192,20 +195,22 @@ their own type descriptions: `{"bounded_string": {"max": N}}`,
 `{"bounded_array": {"of": T, "max": N}}`, and
 `{"recursive": {"max_depth": D, "of": T}}`, where the outermost value is
 level 1 and level D + 1 is refused. The full list is in the
-[runtime README](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md#the-corpus).
+[specification's README](https://github.com/ComlineProject/specification/blob/main/README.md#the-corpus).
 
 ### Stream framing
 
 A frame on a byte stream is `[len: u32 LE][len bytes]`. A runtime refuses a
-`len` over its limit, by default 16 MiB (16,777,216 bytes) in every runtime,
-and `len == max` is accepted. A transport that carries messages natively has
-no prefix. See [Transports](../wire/transports/index.md).
+`len` over its limit, and `len == max` is accepted. The default limit is 16 MiB
+(16,777,216 bytes) in every runtime, except where sizes are 16 bits (AVR): there
+it's 32,767 bytes. A transport that carries messages natively has no prefix. See
+[Transports](../wire/transports/index.md).
 
 ## How a case is judged
 
 - **A rejection** (`expect: "reject"`) asks to decode its `bytes`, which must
   fail. A `stream_prefix` rejection also asks to encode its input, which must
   fail. An `encode` rejection asks only to encode its input, which must fail.
+- **A `size` case** asks to `encode` each witness's value as its type.
 - **Any other case** asks to encode its input (unless it is a `decode`, a
   `handshake_check` or a `handshake2_negotiate`, or `expect: "accept"`) and to
   decode its `bytes` (unless it is a `name_hash` or an `encode`).
@@ -218,12 +223,13 @@ no prefix. See [Transports](../wire/transports/index.md).
   asked up front.
 - **A profile fact is proven** when every case it names passes and shows its
   value. A format's facts are shown by `decode` cases and exact `encode` cases.
-  An envelope's facts (`calls`, `directions`, `errors`, `payload`) are shown by
-  exact `request` and `response` cases and their refusals. A handshake's facts
-  are shown by `handshake_check` or `handshake2_negotiate` cases: one where the
-  peer agrees, accepted, and, for each thing the fact covers, one where the
-  peer differs in only that, refused. The exact rules per fact are in the
-  [runtime README](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/README.md#the-spec-version-010).
+  An envelope's facts (`calls`, `directions`, `errors`, `payload`, `protocol`)
+  are shown by exact `request` and `response` cases and their refusals. A
+  handshake's facts are shown by `handshake_check` or `handshake2_negotiate`
+  cases: one where the peer agrees, accepted, and, for each thing the fact
+  covers, one where the peer differs in only that, refused. The exact rules per
+  fact are in the
+  [specification's README](https://github.com/ComlineProject/specification/blob/main/README.md#the-spec).
 
 ## Support claims
 
@@ -238,14 +244,26 @@ Each runtime declares, per feature, one of these, with an optional `note` and
 
 A feature with no claim, or no cases, fails.
 
+- **A claim's level** says how far its evidence got: `passes` when every case
+  of the feature passes, and `fuzzed` when a fuzz target that covers it ran
+  clean as well. Every feature requires `passes` for now.
+- **A role** is for an implementation that answers for part of the wire only.
+  The C ABI's is `protocol-core`, which leaves the formats and their sizes to
+  its host, so those features don't apply to it.
+
 | Runtime | Claims | Report |
 | --- | --- | --- |
 | Rust | `runtime/conformance/support/rust.json` | `runtime/conformance/reports/rust.json` |
 | TypeScript | `runtime/conformance-support.json` | `runtime/conformance-report.json` |
 
-The reports are committed on each runtime's default branch. The
-[Languages](../languages/index.md) pages are rendered from them, and the
-[Observatory](reports.md) charts them as the `wire` matrix.
+The reports are committed on each runtime's default branch, and the
+[Languages](../languages/index.md) pages are rendered from them.
+
+The [Observatory](reports.md)'s `wire` matrix reads the `reports` branches
+instead. Every push to `main` measures the claims again on each target, and
+publishes them there as `rust.claims.json` and `typescript.claims.json`, with
+a column per target. The C ABI's are published the same way, as
+`c-abi.claims.json`.
 
 ## The ops protocol
 
@@ -261,7 +279,7 @@ A request:
 |   Field | Meaning |
 |   ---   |   ---   |
 | `id`    | any JSON value; echoed in the reply |
-| `op`    | a case op, or `check`, `version` or `session` |
+| `op`    | a case op other than `size` (its witnesses are asked with `encode`), or `check`, `version` or `session` |
 | `input` | the op's input, as a case states it |
 | `bytes` | optional, lowercase hex |
 
@@ -322,7 +340,7 @@ module provides:
 ## Running it
 
 ```
-comline conformance --impl "<command line>" [--wire <name>]... [--corpus <dir>] [--timeout <secs>]
+comline conformance --impl "<command line>" [--wire <name>]... [--corpus <dir>] [--timeout <secs>] [--json]
 ```
 
 The flags are described in the

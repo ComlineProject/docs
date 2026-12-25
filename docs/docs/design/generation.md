@@ -373,12 +373,19 @@ opt-in, for Rust:
   `comline_runtime`, a mapped encoding's) is refused.
 - **CLI.** `dependencies = "link"` (in `[generate]` or a target,
   `--dependencies`) turns it on. Each dependency is linked to the crate a
-  target's `dependency.<name>` names, or else `comline generation` generates
-  it: a `lib` crate of the dependency's working tree, under `deps/<package>/`
-  beside the package's own output, its own dependencies linked in the same
-  `deps/`, each package once. Two different packages of one crate name are
-  refused. The dependencies are generated after the package's own output, so
-  a generator that refuses linking leaves nothing half written.
+  target's `dependency.<name>` names; else, for a path dependency whose own
+  `comline.toml` generates a linkable crate, to that crate, checked against
+  its `.comline-generated.toml` (cli#189); or else `comline generation`
+  generates it: a `lib` crate of the dependency's working tree, under
+  `deps/<package>/` beside the package's own output, its own dependencies
+  linked in the same `deps/`, each package once. One package reached from two
+  directories is linked once when both generate the same files, and refused
+  otherwise (cli#190). A built version whose copy of a dependency isn't the
+  working tree's links a copy generated from the dependency's build with
+  those schemas, under `deps/<package>-<hash>/` and called by an alias
+  (`LinkedPackage.alias`, cli#192). The dependencies are generated after the
+  package's own output, so a generator that refuses linking leaves nothing
+  half written.
 
 On generation#175's questions, for this round:
 

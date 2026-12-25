@@ -199,9 +199,9 @@ Stable: a code is never renumbered or reused.
 
 In the Rust runtime, a refusal is `RuntimeError::Refused { reason, side }`
 on both ends. After a successful handshake, `Negotiated::check_call`
-returns `RuntimeError::Unavailable` for a call the peer can't take, either
-because it lacks the function or because the protocol was refused or isn't in
-the result. `Negotiated::accepts` says whether a protocol is in the result and
+returns `RuntimeError::Unavailable` for a call the peer can't take, with its
+`cause`: the peer lacks the function (`PeerLacks`), the protocol isn't in the
+result (`NotListed`), or it was refused (`Refused(reason)`). `Negotiated::accepts` says whether a protocol is in the result and
 not refused, and `Negotiated::check_provide` returns the same error for one a
 connection mustn't provide. `Hello::build(header, provided, called)` makes a
 Hello from the header and the two lists of protocols. In the TypeScript runtime
@@ -209,8 +209,8 @@ these are `Negotiated.accepts` and `checkProvide`, `buildHello` and `accepts`.
 
 ## Proven by
 
-The `handshake-2` vectors in the runtime's corpus
-([vectors](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance/spec/vectors)):
+The `handshake-2` vectors in the specification's corpus
+([vectors](https://github.com/ComlineProject/specification/tree/main/vectors)):
 
 - every message type, with byte-exact encodings and malformed variants;
 - every step of both exchanges under every parameter value;

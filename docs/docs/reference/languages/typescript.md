@@ -16,10 +16,10 @@ Generator `typescript#5.0`.
 
 | Feature | What it covers | State | Proven by |
 |---|---|---|---|
-| structs <br><sub>`structs`</sub> | `struct` declarations | ✅ supported | `primitives`, `optional_and_arrays`, `type_refs`, `protocol`, `shapes`, `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `unions`, `large_fixed_arrays_nested`, `lockstep`, `format_json`, `bounds`, `chars`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol` |
+| structs <br><sub>`structs`</sub> | `struct` declarations | ✅ supported | `primitives`, `optional_and_arrays`, `type_refs`, `protocol`, `shapes`, `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `unions`, `large_fixed_arrays_nested`, `lockstep`, `format_json`, `bounds`, `chars`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `dependency_imports` |
 | enums <br><sub>`enums`</sub> | `enum` declarations | ✅ supported | `enum_basic` |
-| optional fields <br><sub>`optional-fields`</sub> | fields marked `optional` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `large_fixed_arrays_nested`, `bounds` |
-| arrays <br><sub>`arrays`</sub> | variable-length arrays, `T[]` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `large_fixed_arrays_nested`, `lockstep`, `bounds` |
+| optional fields <br><sub>`optional-fields`</sub> | fields marked `optional` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `large_fixed_arrays_nested`, `bounds`, `dependency_imports` |
+| arrays <br><sub>`arrays`</sub> | variable-length arrays, `T[]` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `large_fixed_arrays_nested`, `lockstep`, `bounds`, `dependency_imports` |
 | fixed-length arrays <br><sub>`fixed-arrays`</sub> | fixed-length arrays, `T[N]` | 🟡 partial: rendered as `T[]`: the length isn't part of the type ([comline-typescript#184](https://github.com/ComlineProject/comline-typescript/issues/184)) | `shapes`, `large_fixed_arrays_nested` |
 | fixed arrays over 32 elements, nested <br><sub>`large-fixed-arrays-nested`</sub> | a `T[N]` with N over 32 anywhere but a field's own, non-optional type: inside another array, optional, an alias, an argument or a return | 🟡 partial: rendered as `T[]`: the length isn't part of the type ([comline-typescript#184](https://github.com/ComlineProject/comline-typescript/issues/184)) | `large_fixed_arrays_nested` |
 | unions <br><sub>`unions`</sub> | `union(A B ...)` types | ✅ supported | `unions` |
@@ -29,10 +29,11 @@ Generator `typescript#5.0`.
 | errors <br><sub>`errors`</sub> | `error` declarations | ✅ supported | `protocol`, `error_shapes`, `lockstep`, `format_json` |
 | functions that throw <br><sub>`throws`</sub> | functions declared with `! Error` | ✅ supported | `protocol`, `error_shapes`, `lockstep`, `format_json` |
 | validators <br><sub>`validators`</sub> | `@validators` on fields and type aliases, checked in generated code | ⚪ ignored: the types are generated; the checks aren't run yet ([core#96](https://github.com/ComlineProject/core/issues/96)) | `validators`, `validators_on_decode` |
-| imports between schemas <br><sub>`imports`</sub> | `use` of another schema's declarations | ✅ supported | `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols` |
-| nested namespaces <br><sub>`nested-namespaces`</sub> | schemas in subdirectories (`chat::admin`) | ✅ supported | `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `connections_subset` |
+| imports between schemas <br><sub>`imports`</sub> | `use` of another schema's declarations | ✅ supported | `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols`, `dependency_imports` |
+| nested namespaces <br><sub>`nested-namespaces`</sub> | schemas in subdirectories (`chat::admin`) | ✅ supported | `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `connections_subset`, `dependency_imports` |
 | `lib` mode <br><sub>`lib-mode`</sub> | `--mode lib`: a buildable package, not bare source files | ✅ supported | `nested_namespace`, `external_std` |
 | `external_std` <br><sub>`external-std`</sub> | `[generate] external_std`: `std` referenced as its own package | ✅ supported | `external_std` |
+| linked dependencies <br><sub>`linked-dependencies`</sub> | `[generate] dependencies = "link"`: each dependency referenced as its own package, not inlined | ❌ unsupported: a dependency is inlined: no npm package of its own to depend on yet ([generation#175](https://github.com/ComlineProject/generation/issues/175)) | `linked_dependency` |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | `[generate] validate_on_decode`: decoding runs the checks | ⚪ ignored: no checks are generated to run on decode yet ([core#96](https://github.com/ComlineProject/core/issues/96)) | `validators_on_decode` |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | `@envelope = "jsonrpc"` (or as the package default) | ✅ supported | `envelope_jsonrpc`, `connections_jsonrpc` |
 | no handshake <br><sub>`handshake-none`</sub> | `@handshake = "none"` (or as the package default) | ✅ supported | `handshake_none` |
@@ -51,7 +52,7 @@ Generator `typescript#5.0`.
 ## Runtime
 
 What the [`@comline/runtime`](https://github.com/ComlineProject/comline-typescript/tree/main/runtime) runtime speaks on the wire, proven against the
-shared [wire corpus](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance):
+shared [wire corpus](https://github.com/ComlineProject/specification):
 byte-exact examples of the handshake, the outcomes, each envelope and each
 wire format. The claims are in [`conformance-support.json`](https://github.com/ComlineProject/comline-typescript/blob/main/runtime/conformance-support.json).
 
@@ -69,7 +70,7 @@ Runtime `typescript`.
 | comline.call@2 envelope <br><sub>`envelope-call2`</sub> | the comline.call envelope with a request/reply kind and a protocol number, for calls in both directions and several protocols on one connection | ✅ supported | [16 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/envelope-call2.json) |
 | comline.call@3 envelope <br><sub>`envelope-call3`</sub> | the comline.call envelope that addresses a call by its protocol's and function's wire numbers, both varints (calls = by_id); replies as comline.call@2 | ✅ supported | [19 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/envelope-call3.json) |
 | comline.handshake@2 handshake <br><sub>`handshake-2`</sub> | the compatibility-checking handshake: its hello, answer and verdict messages, and its negotiation steps under every parameter, with every refusal reason | ❌ unsupported: Handshake2 runs on the Comline core (ABI 0.3), whose C and Node replays in the runtime repo prove these vectors; this harness doesn't drive the core's steps itself yet (specification#25) | — |
-| stream framing <br><sub>`stream`</sub> | frames on a byte stream (TCP, a pipe): each behind a u32 little-endian length prefix, refused over the limit, by default 16 MiB (16777216 bytes) in every runtime | ❌ unsupported: no length-prefixed framing or frame limit yet: the transports are message-oriented ([comline-typescript#80](https://github.com/ComlineProject/comline-typescript/issues/80)) | — |
+| stream framing <br><sub>`stream`</sub> | frames on a byte stream (TCP, a pipe): each behind a u32 little-endian length prefix, refused over the limit, by default 16 MiB (16777216 bytes) in every runtime, or 32767 bytes where a size is 16 bits | ❌ unsupported: no length-prefixed framing or frame limit yet: the transports are message-oriented ([comline-typescript#80](https://github.com/ComlineProject/comline-typescript/issues/80)) | — |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | JSON-RPC 2.0 requests and responses, a fault as -32603 | ✅ supported | [62 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/envelope-jsonrpc.json) |
 | JSON wire format <br><sub>`format-json`</sub> | values as UTF-8 JSON: a struct as an object | 🟡 partial: decoding doesn't check enum variants or integer ranges ([comline-typescript#57](https://github.com/ComlineProject/comline-typescript/issues/57)) <br>fails: `format-json/decode-unknown-variant`, `format-json/decode-wider-integer-overflow` | [94 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/format-json.json) |
 | MessagePack wire format <br><sub>`format-msgpack`</sub> | values as MessagePack: a struct as an array | ❌ unsupported: JSON and comline.packed@1 ship ([comline-typescript#182](https://github.com/ComlineProject/comline-typescript/issues/182)) | — |
@@ -122,24 +123,25 @@ Where `typescript` and the reference are known to answer differently, from [`kno
 
 ### Benchmarks
 
-Instruction counts for the shared workloads of the runtime's conformance
-corpus, under the same ids as Rust's, each the median of five runs, in two
-tiers: with the JIT's optimizing tier off (exact, so it tracks this runtime's
-own changes) and on, after warm-up (closest to real use, and what the ratio to
-Rust compares). Every push to `main` publishes `typescript.bench.json` on the
+Instruction counts for the
+[shared workloads](../conformance/benchmarks.md#shared-definitions), under the
+same ids as Rust's, each the median of up to five runs, in two tiers: with the
+JIT's optimizing tier off (exact, so it tracks this runtime's own changes) and
+on, after warm-up (closest to real use). Every push to `main` that changes
+what's measured publishes `typescript.bench.json` on the
 [`reports`](https://github.com/ComlineProject/comline-typescript/tree/reports)
 branch. The latest, fetched when this site was built:
 
 --8<-- "_generated/reports/typescript.bench.md"
 
-Every published run, and the ratio to Rust per workload:
+Every published run, and the ratio to Rust per workload in both tiers:
 [Observatory → Benchmarks](https://comlineproject.github.io/observatory/bench/typescript-bench/)
-and [ratio to Rust](https://comlineproject.github.io/observatory/ratio/).
+and [ratio to Rust](https://comlineproject.github.io/observatory/ratio/runtimes/).
 
 ### Conformance
 
 comline-typescript's nightly workflow (03:17 UTC) installs `comline-reference`
-at the corpus's `VECTORS_REV` and runs its property tests
+at the runtime commit in `runtime/core/CORE_REV` and runs its property tests
 (`runtime/test/prop/`) against it at many more runs than a pull request's.
 Connection logic is compared through the `session` op. A failure opens or
 comments on an issue. Coverage-guided fuzzing (Jazzer.js) isn't set up yet.

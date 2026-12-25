@@ -16,10 +16,10 @@ Generator `rust#1.85.0`.
 
 | Feature | What it covers | State | Proven by |
 |---|---|---|---|
-| structs <br><sub>`structs`</sub> | `struct` declarations | ✅ supported | `primitives`, `optional_and_arrays`, `type_refs`, `protocol`, `shapes`, `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `lockstep`, `format_json`, `format_msgpack`, `bounds`, `chars`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol` |
+| structs <br><sub>`structs`</sub> | `struct` declarations | ✅ supported | `primitives`, `optional_and_arrays`, `type_refs`, `protocol`, `shapes`, `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `lockstep`, `format_json`, `format_msgpack`, `bounds`, `chars`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `dependency_imports`, `linked_dependency` |
 | enums <br><sub>`enums`</sub> | `enum` declarations | ✅ supported | `enum_basic` |
-| optional fields <br><sub>`optional-fields`</sub> | fields marked `optional` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `bounds` |
-| arrays <br><sub>`arrays`</sub> | variable-length arrays, `T[]` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `lockstep`, `bounds` |
+| optional fields <br><sub>`optional-fields`</sub> | fields marked `optional` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `bounds`, `dependency_imports`, `linked_dependency` |
+| arrays <br><sub>`arrays`</sub> | variable-length arrays, `T[]` | ✅ supported | `optional_and_arrays`, `type_refs`, `shapes`, `cross_schema`, `validators`, `validators_on_decode`, `lockstep`, `bounds`, `dependency_imports`, `linked_dependency` |
 | fixed-length arrays <br><sub>`fixed-arrays`</sub> | fixed-length arrays, `T[N]` | ✅ supported | `shapes` |
 | fixed arrays over 32 elements, nested <br><sub>`large-fixed-arrays-nested`</sub> | a `T[N]` with N over 32 anywhere but a field's own, non-optional type: inside another array, optional, an alias, an argument or a return | ❌ unsupported: a fixed array over 32 elements renders only as a struct or error field's own, non-optional type (serde's derive stops at 32) ([comline-rust#146](https://github.com/ComlineProject/comline-rust/issues/146)) | `large_fixed_arrays_nested` |
 | unions <br><sub>`unions`</sub> | `union(A B ...)` types | ❌ unsupported: Rust has no anonymous sum type to render one as ([comline-rust#51](https://github.com/ComlineProject/comline-rust/issues/51)) | `unions` |
@@ -29,10 +29,11 @@ Generator `rust#1.85.0`.
 | errors <br><sub>`errors`</sub> | `error` declarations | ✅ supported | `protocol`, `error_shapes`, `lockstep`, `format_json`, `format_msgpack` |
 | functions that throw <br><sub>`throws`</sub> | functions declared with `! Error` | ✅ supported | `protocol`, `error_shapes`, `lockstep`, `format_json`, `format_msgpack` |
 | validators <br><sub>`validators`</sub> | `@validators` on fields and type aliases, checked in generated code | ✅ supported | `validators`, `validators_on_decode` |
-| imports between schemas <br><sub>`imports`</sub> | `use` of another schema's declarations | ✅ supported | `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols` |
-| nested namespaces <br><sub>`nested-namespaces`</sub> | schemas in subdirectories (`chat::admin`) | ✅ supported | `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `connections_subset` |
-| `lib` mode <br><sub>`lib-mode`</sub> | `--mode lib`: a buildable package, not bare source files | ✅ supported | `nested_namespace`, `external_std` |
+| imports between schemas <br><sub>`imports`</sub> | `use` of another schema's declarations | ✅ supported | `cross_schema`, `import_alias`, `import_glob`, `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols`, `dependency_imports`, `linked_dependency` |
+| nested namespaces <br><sub>`nested-namespaces`</sub> | schemas in subdirectories (`chat::admin`) | ✅ supported | `nested_namespace`, `external_std`, `validators`, `validators_on_decode`, `dependency_protocol`, `dependency_and_own_protocols`, `nested_protocol`, `connections_subset`, `dependency_imports`, `linked_dependency` |
+| `lib` mode <br><sub>`lib-mode`</sub> | `--mode lib`: a buildable package, not bare source files | ✅ supported | `nested_namespace`, `external_std`, `linked_dependency` |
 | `external_std` <br><sub>`external-std`</sub> | `[generate] external_std`: `std` referenced as its own package | ✅ supported | `external_std` |
+| linked dependencies <br><sub>`linked-dependencies`</sub> | `[generate] dependencies = "link"`: each dependency referenced as its own package, not inlined | ✅ supported | `linked_dependency` |
 | `validate_on_decode` <br><sub>`validate-on-decode`</sub> | `[generate] validate_on_decode`: decoding runs the checks | ✅ supported | `validators_on_decode` |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | `@envelope = "jsonrpc"` (or as the package default) | ✅ supported | `envelope_jsonrpc`, `connections_jsonrpc` |
 | no handshake <br><sub>`handshake-none`</sub> | `@handshake = "none"` (or as the package default) | ✅ supported | `handshake_none` |
@@ -51,7 +52,7 @@ Generator `rust#1.85.0`.
 ## Runtime
 
 What the [`comline-runtime`](https://github.com/ComlineProject/runtime) runtime speaks on the wire, proven against the
-shared [wire corpus](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance):
+shared [wire corpus](https://github.com/ComlineProject/specification):
 byte-exact examples of the handshake, the outcomes, each envelope and each
 wire format. The claims are in [`rust.json`](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/support/rust.json).
 
@@ -69,7 +70,7 @@ Runtime `rust`.
 | comline.call@2 envelope <br><sub>`envelope-call2`</sub> | the comline.call envelope with a request/reply kind and a protocol number, for calls in both directions and several protocols on one connection | ✅ supported | [16 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/envelope-call2.json) |
 | comline.call@3 envelope <br><sub>`envelope-call3`</sub> | the comline.call envelope that addresses a call by its protocol's and function's wire numbers, both varints (calls = by_id); replies as comline.call@2 | ✅ supported | [19 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/envelope-call3.json) |
 | comline.handshake@2 handshake <br><sub>`handshake-2`</sub> | the compatibility-checking handshake: its hello, answer and verdict messages, and its negotiation steps under every parameter, with every refusal reason | ✅ supported | [76 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/handshake-2.json) |
-| stream framing <br><sub>`stream`</sub> | frames on a byte stream (TCP, a pipe): each behind a u32 little-endian length prefix, refused over the limit, by default 16 MiB (16777216 bytes) in every runtime | ✅ supported | [24 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/stream.json) |
+| stream framing <br><sub>`stream`</sub> | frames on a byte stream (TCP, a pipe): each behind a u32 little-endian length prefix, refused over the limit, by default 16 MiB (16777216 bytes) in every runtime, or 32767 bytes where a size is 16 bits | ✅ supported | [24 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/stream.json) |
 | JSON-RPC envelope <br><sub>`envelope-jsonrpc`</sub> | JSON-RPC 2.0 requests and responses, a fault as -32603 | ✅ supported | [62 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/envelope-jsonrpc.json) |
 | JSON wire format <br><sub>`format-json`</sub> | values as UTF-8 JSON: a struct as an object | ✅ supported | [96 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/format-json.json) |
 | MessagePack wire format <br><sub>`format-msgpack`</sub> | values as MessagePack: a struct as an array | ✅ supported | [98 cases](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/spec/vectors/format-msgpack.json) |
@@ -88,24 +89,26 @@ are compared against (see [Verification](../../proposals/shared-runtime-core/ver
 
 ### Fuzzing and properties
 
-- Seven [`cargo-fuzz`](https://github.com/ComlineProject/runtime/tree/main/runtime/fuzz)
+- Nine [`cargo-fuzz`](https://github.com/ComlineProject/runtime/tree/main/runtime/fuzz)
   targets: `decode_no_panic`, `packed_canonical`, `envelope_decode`,
-  `seed_vs_derive` and `stream_split`, and, for the
-  [C ABI](c-abi.md), `ffi_feed` and `ffi_vs_core`.
+  `seed_vs_derive`, `stream_split` and `sizes_vs_core`, and, for the
+  [C ABI](c-abi.md), `ffi_feed`, `ffi_vs_core` and `ffi_handshake2`. What each
+  checks is under [Fuzzing](../conformance/fuzzing.md#targets).
 - [Property tests](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/tests/properties.rs)
   (`proptest`) over random types and values, run with `cargo test`.
-- CI runs each target for a minute on every pull request, and for ten minutes
-  nightly with the property tests at 100,000 cases. A nightly failure opens an
-  issue. Each finding becomes a `found-*` vector, so every runtime checks it.
+- CI runs each target for a minute on every pull request. On every push to
+  `main` and nightly it runs each for ten minutes, with the property tests at
+  100,000 cases, and a failure there opens an issue. Each finding becomes a
+  `found-*` vector, so every runtime checks it.
 
-The nightly run publishes its results as `rust.fuzz.json` on the runtime's
+Every push to `main` publishes its results as `rust.fuzz.json` on the runtime's
 [`reports`](https://github.com/ComlineProject/runtime/tree/reports) branch
 (format: [the fuzz README](https://github.com/ComlineProject/runtime/blob/main/runtime/fuzz/README.md#the-report)).
 The latest, fetched when this site was built:
 
 --8<-- "_generated/reports/rust.fuzz.md"
 
-Every nightly run since the first, charted and comparable between any two
+Every published run since the first, charted and comparable between any two
 runs: [Observatory → Fuzzing](https://comlineproject.github.io/observatory/fuzz/runtime-fuzz/).
 
 ### Divergences

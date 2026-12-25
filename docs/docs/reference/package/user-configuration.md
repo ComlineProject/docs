@@ -16,10 +16,10 @@ Defaults for every target.
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `out` | string (path) | `"generated"` | Output root, relative to `comline.toml`. |
-| `layout` | string (template) | `"{{language}}/{{namespace}}.{{ext}}"` | Path of each generated file under `out`. Handlebars, strict. |
+| `layout` | string (template) | `"{{language}}/{{namespace}}.{{ext}}"` | Path of each generated file under `out`, with `{{variable}}` placeholders; an unknown variable or any other `{{...}}` is an error — see [Layout templates](../../guides/codegen/generating-code.md#layout-templates). |
 | `mode` | `"code"` \| `"lib"` \| `"dylib"` | `"code"` | Emit form. `code` and `lib` are implemented for `rust` and `typescript`; `dylib` is planned — see [Library generation](../../guides/codegen/library-generation.md). |
 | `package_versions` | `"latest"` \| `"all"` \| list | `"latest"` | Which package versions to emit — see [below](#package_versions). |
-| `external_std` | bool | on in `lib`, off in `code` | Reference `std` as its own package instead of inlining it — see [below](#external_std). |
+| `external_std` | bool | on in `lib`, and in `code` with `dependencies = "link"`; off otherwise | Reference `std` as its own package instead of inlining it — see [below](#external_std). |
 | `dependencies` | `"inline"` \| `"link"` | `"inline"` | Generate the package's dependencies into its own output, or link each as a package of its own — see [below](#dependencies). |
 | `validate_on_decode` | `"collect"` \| `"first"` \| `{ off = "why" }` | `"collect"` | Whether decoding a value runs its [`@validators`](../../guides/idl/validator.md); off is a give-up with its reason — see [below](#validate_on_decode). |
 | `async` | bool | `false` | Generate protocols on a connection for an async driver — see [below](#async). |
@@ -47,7 +47,8 @@ declare is an error. To generate *fewer* than the package declares, use
 | `timeout` | integer (seconds) | With `generator` only: how long each call to it may take. At least 1; default 60. |
 | `wire` | table | Per-target mapping, over `[generate]`'s, name by name. |
 | `flatten` | bool | `lib`/`dylib` only, target-only (no `[generate]` default): write the crate straight into `out` instead of `out/<language>/`. See [below](#flatten). |
-| `dependency.<name>` | table | Target-only: an existing package to link the dependency `<name>` to, instead of generating one. See [below](#dependencies). |
+| `package_name` | string | `lib`/`dylib` only, target-only: the generated package's name, instead of the package's own. See [below](#package_name). |
+| `dependency.<name>` | table | Target-only: how the dependency `<name>` is linked, to [an existing package](#dependencies) or as [a file configuring it](#configuring-a-dependency) says. |
 
 ```toml
 [generate]
@@ -118,6 +119,42 @@ Only set this when the target's `out` is exclusively its own — flattening a
 shared `out` across more than one `lib` target reintroduces the collision
 the default layout avoids.
 
+### `package_name`
+
+A `lib` target's package (a crate's `name`, a `package.json`'s `name`) is
+named after the package: its `config.idp` name, with `::` as `-`.
+`package_name` names it something else:
+
+```toml
+[[generate.target]]
+language     = "rust"
+mode         = "lib"
+async        = true
+package_name = "shared-types-async"
+```
+
+Set it when two `comline.toml` files generate one package with different
+settings and both copies are built together. Cargo holds one package per name
+and version in a workspace or a lockfile, so two `shared-types 0.1.0` crates
+refuse to resolve side by side, even when a consumer renames one with
+`package = "…"`. Copies that are never built together don't need it.
+
+The name is lowercase letters, digits, `-` and `_`, starting with a letter,
+so that every generator can use it. It's target-only, with no `[generate]`
+default, because one name across several languages is rarely what's meant.
+In `code` mode there's no package to name, so `comline generation` warns that
+the setting is ignored.
+
+A package that links this one chooses between such files by
+[naming one](#configuring-a-dependency).
+
+A package that [links](#dependencies) a path dependency's own crate reads the
+name from the file configuring the dependency: its own `comline.toml`, or the
+one named for it. A crate you point at with
+`dependency.<name>` names its package with `package`, as any crate whose name
+isn't the dependency's does. A crate generated for a dependency under `deps/`
+keeps the dependency's own name, whatever its `package_name`.
+
 ### `external_std`
 
 Comline's standard library is implicitly available to every package, so
@@ -134,6 +171,13 @@ It defaults to on in `lib` mode — a buildable package should depend on std
 rather than vendor it — and off in `code` mode, which has no manifest to
 declare a dependency in. In `code` mode with it on, the generated file names
 what to install in a comment at the top.
+
+With [`dependencies = "link"`](#dependencies) it defaults to on in `code` mode
+too: the linked crates are `lib` crates referencing `comline_std`, and the
+package shares their types, `std`'s among them. Its files already name each
+linked crate to add in a comment; `comline_std` is one more. Set it off and the
+run is refused, naming the difference, as a package and a crate it links
+can't hold two copies of `std`.
 
 `--external-std` and `--no-external-std` override it for one run.
 
@@ -157,16 +201,54 @@ them.
 Linking is Rust only for now; the TypeScript generator refuses it
 ([generation#175](https://github.com/ComlineProject/generation/issues/175)).
 
-Linked, `comline generation` generates each dependency's crate itself, as a
-`lib` crate of the dependency's working tree, under `deps/` beside the
-package's own: `out/rust/deps/<package>/` for a `lib` target. A dependency's
-own dependencies are linked the same way, in the same `deps/`, each package
-once. The package's `Cargo.toml` depends on each by path:
+Linked, each dependency is one of three crates, in this order:
 
-```toml
-[dependencies]
-shared = { path = "deps/shared" }
-```
+1. **The crate you give it**, from the target's `dependency.<name>` (below).
+2. **A path dependency's own crate**, when its own `comline.toml`, or the file
+   [named for it](#configuring-a-dependency), has a target for the
+   language that a package can link: `mode = "lib"`, `dependencies = "link"`,
+   and the latest version only. Two such targets in that file are refused,
+   naming each, as the package's code is generated against only one of them:
+   keep one, and move the others to files of their own. The package links the
+   crate where that target generates it, so every package that depends on it
+   shares one crate:
+
+   ```toml
+   [dependencies]
+   shared = { path = "../../../shared/generated/rust" }
+   ```
+
+   That crate isn't generated again; it's checked against the
+   `.comline-generated.toml` its own generation wrote beside it. A crate that
+   hasn't been generated, has a file edited since, or was generated from
+   schemas that have changed since stops the run, naming the dependency and
+   what to do: run `comline generation` in the dependency's directory (with
+   `--config` for a file named for it), or pass `--generate-deps` to generate
+   it again, in place, in the same run.
+3. **Otherwise, a crate generated for it**, as a `lib` crate of the
+   dependency's working tree, under `deps/` beside the package's own:
+   `out/rust/deps/<package>/` for a `lib` target. A path dependency without a
+   target of its own gets a warning: its copy's types won't match another
+   package's copy. A dependency's own dependencies are linked the same way, in
+   the same `deps/`, each package once. The package's `Cargo.toml` depends on
+   each by path:
+
+   ```toml
+   [dependencies]
+   shared = { path = "deps/shared" }
+   ```
+
+A copy under `deps/` that an earlier run left and this one doesn't generate
+(say, of a dependency that now links its own crate) is removed when its
+`.comline-generated.toml` says nothing in it changed since; an edited one is
+left, with a warning. `--dry-run` lists what would be removed.
+
+The same package reached from two directories (one dependency's `shared` by
+path, another's from a vendored copy) is generated once when both generate
+the same files byte for byte, and refused when they don't: one crate name
+can't be two crates. A crate two of the package's own dependency names reach
+is called by the first of them, as a manifest can't depend on one package
+under two names.
 
 To link a dependency to a crate you already have instead, point at it from the
 target, by the dependency's name, with `path` (relative to `comline.toml`) or
@@ -195,6 +277,105 @@ In `code` mode there's no manifest to add the dependency to: the generated
 file names it in a comment at the top, as it does for `comline_std`.
 
 `--dependencies link` (or `inline`) overrides it for one run.
+
+With [`package_versions`](#package_versions) selecting built versions, each
+version links the dependency it was built against. A version whose copy of a
+dependency has the working tree's schemas links the crate above. An older one
+links a copy of the dependency as its build with those schemas had it (its
+version and wire numbers too), generated under `deps/<package>-<hash>/`, where
+`<hash>` is 8 hex digits of a hash of what it generates. Its code calls it by a
+name of its own, which a `code` mode file's comment gives:
+
+```toml
+shared_4b18f385 = { package = "shared-4b18f385", path = "generated/rust/deps/shared-4b18f385" }
+```
+
+Versions built against the same build of a dependency share one copy. When no
+build in the dependency's history has the schemas an older version was built
+against (it was never built, or it's a git checkout without its
+`.comline/`), that version is refused; generate it with `inline`. So is an
+older version with another copy of a dependency linked to a crate you give it,
+which can only be one of them.
+
+### Configuring a dependency
+
+A package can be generated in more than one way, say a plain crate and an
+`async` one under another [`package_name`](#package_name). Each is a separate
+package, and a package that [links](#dependencies) it is generated against
+one of them: its types are that one's, and another's don't fit, as Rust takes
+two crates' `Point` for two types.
+
+The two also have to agree on what shapes those types: the generator, the
+language version where it changes the output, [`async`](#async),
+[`external_std`](#external_std), [`validate_on_decode`](#validate_on_decode),
+and the [`wire`](#wire) mappings the dependency's protocols use. A run where
+they differ is refused, naming each difference. So an `async` package needs
+an `async` crate of every dependency it links.
+
+The package that links a dependency says how it's configured: its target names
+a file.
+
+```toml
+# app/comline.toml
+[[generate.target]]
+language     = "rust"
+mode         = "lib"
+dependencies = "link"
+async        = true
+
+[generate.target.dependency.shared]
+config = "../shared/comline.async.toml"
+```
+
+```toml
+# shared/comline.async.toml
+[[generate.target]]
+language     = "rust"
+mode         = "lib"
+dependencies = "link"
+async        = true
+out          = "generated/async"
+package_name = "shared-async"
+```
+
+The file is a `comline.toml` under another name. `comline generation --config
+comline.async.toml` in `shared` generates the crate it describes, and `app`
+links that one:
+
+```toml
+[dependencies]
+shared = { package = "shared-async", path = "../../../shared/generated/async/rust" }
+```
+
+- **The path** is relative to the `comline.toml` it's written in. `config`
+  can't be set beside `path` or `git`, which link a package that's there
+  already.
+- **For one run**, pass `--dependency-config
+  shared=../shared/comline.async.toml`. That path is relative to the current
+  directory, and the flag goes over whatever the target says about the
+  dependency.
+- **The file can be anywhere**, in your own tree for example. It says which
+  package it configures with `package = "../shared"` at the top, or
+  `package = { git = "…", commit = "…" }`. With no `package`, a file beside a
+  `config.idp` configures that package, and any other the dependency it's
+  named for. A file configuring another package is refused.
+
+With no file named for it, a path dependency is configured by its own
+`comline.toml`. A git dependency gets the defaults: only its schemas and
+`config.idp` are pinned, so its `comline.toml` isn't read.
+
+A generation links one configuration of each package, across the whole
+dependency graph. So a target can name a file for a dependency of its
+dependencies too, and what it names holds everywhere. When a path dependency's
+crate was generated with another configuration of a package they share, the run
+is refused, as the two crates would use two crates of that package:
+
+```text
+dependency `shared`'s crate links `base` configured by `/work/base/comline.async.toml`, and this generation links it configured by its comline.toml ...
+```
+
+Name the same file in both. A crate given with `path` or `git` is linked as it
+is: it and the packages under it aren't checked.
 
 ### `validate_on_decode`
 
@@ -316,7 +497,9 @@ links = { std = "https://example.com/std" }
 Anything but `"latest"` reads the content-addressable store, so the project must
 have been built at least once. Selecting more than one version **requires**
 `{{package_version}}` in `layout` — otherwise every version writes to the same
-paths. Old schemas are emitted with the *current* generator.
+paths. Linked, each version links the dependency it was built against (see
+[`dependencies`](#dependencies)). Old schemas are emitted with the *current*
+generator.
 
 ```toml
 [generate]
@@ -352,6 +535,8 @@ built-in defaults → [generate] → [[generate.target]] → COMLINE_GENERATE_* 
   Empty values are ignored.
 - `--out` / `--layout` / `--mode` / `--dependencies` — apply to **one** target
   and need `--target` when more than one is configured.
+- `--dependency-config <dependency>=<file>` — over the target's
+  `dependency.<name>`, dependency by dependency, for the whole generation.
 
 ## Editor support
 

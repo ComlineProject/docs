@@ -73,3 +73,5 @@ serve(Tcp::new(stream), Services { chat: ChatImpl })?;
 - **[Lockstep `comline.call@1`](client-and-server.md)**: one protocol per transport.
 - **[Envelope & format](envelope-and-format.md)**: choosing a format and envelope.
 - **[Sync, async & concurrency](concurrency.md)**: threads and async code.
+- **[Application state](application-state.md)**: state on providers, many
+  protocols, and calling the peer from anywhere over a blocking connection.
