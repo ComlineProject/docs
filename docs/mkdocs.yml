@@ -231,6 +231,7 @@ nav:
     - Secure channels: 'proposals/secure-channels.md'
     - Observing connections: 'proposals/observing-connections.md'
     - Sharing a blocking connection: 'proposals/shared-blocking-connection.md'
+    - Cancellation, limits and handles: 'proposals/cancellation-limits-handles.md'
     - Envelopes: 'proposals/envelopes.md'
     - 'Named connections':
       - 'proposals/named-connections/index.md'
