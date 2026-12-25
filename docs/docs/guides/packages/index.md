@@ -116,6 +116,9 @@ decides where the package comes from:
 | Git | `version`, `uri`, `commit` (optional `hash`) | fetched once per pin into the [shared cache](#the-shared-cache), using the `git` binary |
 | Registry | `version`, `uri` (optional `hash`, `signature`) | **not supported yet** — there's no registry server, so `comline check` / `build` reject it |
 
+An entry has one source: a key of another one, such as `uri` next to `path`,
+or a key a dependency doesn't take, fails `comline check` and `comline build`.
+
 ```mermaid
 flowchart LR
     E["config.idp<br/>dependencies"] -->|path| L["../shared-types"]
