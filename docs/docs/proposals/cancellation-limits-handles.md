@@ -2,7 +2,10 @@
 
 Status: **under discussion** · Builds on [Connections](connections.md),
 [`comline.call@4`](dependency-protocols/comline.call@4.md) and [IPC](ipc.md) ·
-Would amend `comline.call@4`, which is accepted but not implemented
+Amends `comline.call@4`, which is accepted but not implemented (decided
+2026-12-26) · Also decided 2026-12-26: one-way requests
+[over the limit](#3-limits-on-unanswered-calls), and
+[signalling handlers](#4-telling-the-handler)
 
 **The question:** what has to change in how a call travels, before Comline
 runs over IPC transports? Some of it changes the wire format or public
@@ -50,6 +53,7 @@ timeout reported as an I/O error
 `comline.call@4` says any other frame kind is malformed and ends the connection,
 and that any change to it is `comline.call@5`. Since nobody has implemented it,
 changing it now breaks nothing.
+**Decided 2026-12-26:** it gains the cancel frame and the fault reasons.
 
 ## 1. Cancelling a call
 
@@ -124,8 +128,8 @@ L2 leaves two cases with nobody to tell:
   Past a second, fixed limit on unwritten bytes, the connection ends.
 - **A one-way request over the limit** can't be refused, since it gets no reply.
   Dropping it silently would break what a reliable transport promises: a lost
-  `release(buffer)` leaks a buffer, and neither end knows. Recommended: end the
-  connection, so that the loss is seen.
+  `release(buffer)` leaks a buffer, and neither end knows. **Decided 2026-12-26:**
+  the connection ends, so that the loss is seen.
 
 **This side's own queue** has a limit too. A call or notification past it returns
 `RuntimeError::Busy`, which exists today for a connection with no room for more
@@ -154,7 +158,7 @@ mean the same: nobody is waiting for the answer.
 | | Option | Trade-off |
 |---|---|---|
 | **S1** | drop the handler's future, as many async servers do | nothing to write, but the handler stops at whichever `await` it had reached, perhaps with a device half set up |
-| **S2** | a signal the handler may use | **recommended.** The handler decides how to stop. One that ignores it runs to its end |
+| **S2** | a signal the handler may use | **decided 2026-12-26.** The handler decides how to stop. One that ignores it runs to its end |
 
 S2 keeps what
 [runtime#146](https://github.com/ComlineProject/runtime/issues/146) established:
@@ -231,8 +235,6 @@ byte stream without handles, and shouldn't be called `unix-stream@1`.
 ## Open
 
 - **The default limits,** and whether the number and the bytes are both needed.
-- **A one-way request over the limit:** ending the connection, as recommended,
-  or dropping it and telling only an observer.
 - **Whether every timeout sends a cancel,** or only when asked.
 - **`jsonrpc@1`:** whether it gets reasons and cancelling.
 - **How other languages express the handle type,** starting with TypeScript, where
