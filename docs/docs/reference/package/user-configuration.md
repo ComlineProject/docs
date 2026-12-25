@@ -48,7 +48,7 @@ declare is an error. To generate *fewer* than the package declares, use
 | `wire` | table | Per-target mapping, over `[generate]`'s, name by name. |
 | `flatten` | bool | `lib`/`dylib` only, target-only (no `[generate]` default): write the crate straight into `out` instead of `out/<language>/`. See [below](#flatten). |
 | `package_name` | string | `lib`/`dylib` only, target-only: the generated package's name, instead of the package's own. See [below](#package_name). |
-| `dependency.<name>` | table | Target-only: an existing package to link the dependency `<name>` to, instead of generating one. See [below](#dependencies). |
+| `dependency.<name>` | table | Target-only: how the dependency `<name>` is linked, to [an existing package](#dependencies) or as [a file configuring it](#configuring-a-dependency) says. |
 
 ```toml
 [generate]
@@ -145,8 +145,12 @@ default, because one name across several languages is rarely what's meant.
 In `code` mode there's no package to name, so `comline generation` warns that
 the setting is ignored.
 
+A package that links this one chooses between such files by
+[naming one](#configuring-a-dependency).
+
 A package that [links](#dependencies) a path dependency's own crate reads the
-name from the dependency's `comline.toml`. A crate you point at with
+name from the file configuring the dependency: its own `comline.toml`, or the
+one named for it. A crate you point at with
 `dependency.<name>` names its package with `package`, as any crate whose name
 isn't the dependency's does. A crate generated for a dependency under `deps/`
 keeps the dependency's own name, whatever its `package_name`.
@@ -200,9 +204,12 @@ Linking is Rust only for now; the TypeScript generator refuses it
 Linked, each dependency is one of three crates, in this order:
 
 1. **The crate you give it**, from the target's `dependency.<name>` (below).
-2. **A path dependency's own crate**, when its own `comline.toml` has a target
-   for the language that a package can link: `mode = "lib"`,
-   `dependencies = "link"`, and the latest version only. The package links the
+2. **A path dependency's own crate**, when its own `comline.toml`, or the file
+   [named for it](#configuring-a-dependency), has a target for the
+   language that a package can link: `mode = "lib"`, `dependencies = "link"`,
+   and the latest version only. Two such targets in that file are refused,
+   naming each, as the package's code is generated against only one of them:
+   keep one, and move the others to files of their own. The package links the
    crate where that target generates it, so every package that depends on it
    shares one crate:
 
@@ -215,8 +222,9 @@ Linked, each dependency is one of three crates, in this order:
    `.comline-generated.toml` its own generation wrote beside it. A crate that
    hasn't been generated, has a file edited since, or was generated from
    schemas that have changed since stops the run, naming the dependency and
-   what to do: run `comline generation` in the dependency's directory, or
-   pass `--generate-deps` to generate it again, in place, in the same run.
+   what to do: run `comline generation` in the dependency's directory (with
+   `--config` for a file named for it), or pass `--generate-deps` to generate
+   it again, in place, in the same run.
 3. **Otherwise, a crate generated for it**, as a `lib` crate of the
    dependency's working tree, under `deps/` beside the package's own:
    `out/rust/deps/<package>/` for a `lib` target. A path dependency without a
@@ -288,6 +296,86 @@ against (it was never built, or it's a git checkout without its
 `.comline/`), that version is refused; generate it with `inline`. So is an
 older version with another copy of a dependency linked to a crate you give it,
 which can only be one of them.
+
+### Configuring a dependency
+
+A package can be generated in more than one way, say a plain crate and an
+`async` one under another [`package_name`](#package_name). Each is a separate
+package, and a package that [links](#dependencies) it is generated against
+one of them: its types are that one's, and another's don't fit, as Rust takes
+two crates' `Point` for two types.
+
+The two also have to agree on what shapes those types: the generator, the
+language version where it changes the output, [`async`](#async),
+[`external_std`](#external_std), [`validate_on_decode`](#validate_on_decode),
+and the [`wire`](#wire) mappings the dependency's protocols use. A run where
+they differ is refused, naming each difference. So an `async` package needs
+an `async` crate of every dependency it links.
+
+The package that links a dependency says how it's configured: its target names
+a file.
+
+```toml
+# app/comline.toml
+[[generate.target]]
+language     = "rust"
+mode         = "lib"
+dependencies = "link"
+async        = true
+
+[generate.target.dependency.shared]
+config = "../shared/comline.async.toml"
+```
+
+```toml
+# shared/comline.async.toml
+[[generate.target]]
+language     = "rust"
+mode         = "lib"
+dependencies = "link"
+async        = true
+out          = "generated/async"
+package_name = "shared-async"
+```
+
+The file is a `comline.toml` under another name. `comline generation --config
+comline.async.toml` in `shared` generates the crate it describes, and `app`
+links that one:
+
+```toml
+[dependencies]
+shared = { package = "shared-async", path = "../../../shared/generated/async/rust" }
+```
+
+- **The path** is relative to the `comline.toml` it's written in. `config`
+  can't be set beside `path` or `git`, which link a package that's there
+  already.
+- **For one run**, pass `--dependency-config
+  shared=../shared/comline.async.toml`. That path is relative to the current
+  directory, and the flag goes over whatever the target says about the
+  dependency.
+- **The file can be anywhere**, in your own tree for example. It says which
+  package it configures with `package = "../shared"` at the top, or
+  `package = { git = "…", commit = "…" }`. With no `package`, a file beside a
+  `config.idp` configures that package, and any other the dependency it's
+  named for. A file configuring another package is refused.
+
+With no file named for it, a path dependency is configured by its own
+`comline.toml`. A git dependency gets the defaults: only its schemas and
+`config.idp` are pinned, so its `comline.toml` isn't read.
+
+A generation links one configuration of each package, across the whole
+dependency graph. So a target can name a file for a dependency of its
+dependencies too, and what it names holds everywhere. When a path dependency's
+crate was generated with another configuration of a package they share, the run
+is refused, as the two crates would use two crates of that package:
+
+```text
+dependency `shared`'s crate links `base` configured by `/work/base/comline.async.toml`, and this generation links it configured by its comline.toml ...
+```
+
+Name the same file in both. A crate given with `path` or `git` is linked as it
+is: it and the packages under it aren't checked.
 
 ### `validate_on_decode`
 
@@ -447,6 +535,8 @@ built-in defaults → [generate] → [[generate.target]] → COMLINE_GENERATE_* 
   Empty values are ignored.
 - `--out` / `--layout` / `--mode` / `--dependencies` — apply to **one** target
   and need `--target` when more than one is configured.
+- `--dependency-config <dependency>=<file>` — over the target's
+  `dependency.<name>`, dependency by dependency, for the whole generation.
 
 ## Editor support
 

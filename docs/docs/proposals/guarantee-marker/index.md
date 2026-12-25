@@ -8,6 +8,12 @@
 > it. *Unverified* says what's missing, verification by Comline, without
 > colliding with validators "checking". A, B and D are rejected; each page
 > says why.
+>
+> **Decided 2026-12-23:** [Proposal E](waives-one-marker.md) keeps how C works and
+> renames the marker to `@waives`, A's word, since a guarantee can be given up
+> with everything about it known. A waiver written right on a type also lifts a
+> default maximum there. Neither is built yet, so the marker is still
+> `@unverified` ([core#370](https://github.com/ComlineProject/core/issues/370)).
 
 **The question.** An extension can leave one of Comline's guarantees between
 peers unestablished, and the author then vouches for what replaces it. The
@@ -36,6 +42,7 @@ so they can be read side by side. Tracked in
 | [Proposal B](assumes.md) | `@assumes(schema_agreement = "…")` | names what the author assumes holds in place of Comline's check | rejected: same, and its direction can be misread |
 | [Proposal C](unverified.md) | `@unverified = "…"` | one marker; core works out which guarantees are affected | **implemented**, with the acceptance recording the set |
 | [Proposal D](unchecked.md) | `@unchecked = "…"` | the original name, kept | rejected: says neither who nor what, and collides with validation |
+| [Proposal E](waives-one-marker.md) | `@waives = "…"` | C under A's word, for what the author does; it can lift a default maximum | **accepted**, not built yet |
 
 ## Two choices, not one
 

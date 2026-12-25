@@ -12,8 +12,12 @@
     },
     "DependencyPackage": {
       "additionalProperties": false,
-      "description": "A package a linked dependency is found in, rather than one generated for\nit: a directory, or a git repository at a revision.",
+      "description": "How a linked dependency is linked: to a package it's found in, rather\nthan one generated for it (a directory, or a git repository at a\nrevision), or to the one a file configuring it generates.",
       "properties": {
+        "config": {
+          "description": "A `comline.toml`-shaped file configuring the dependency, relative to\nthis one: the dependency is generated as that file says, and linked\nto what it generates. Its `package`, when set, is the dependency.\nAlone: the package comes from the file.",
+          "type": "string"
+        },
         "git": {
           "description": "Its git repository; needs `rev`.",
           "type": "string"
@@ -247,20 +251,25 @@
           "$ref": "#/definitions/PackageTable"
         }
       ],
-      "description": "Where the package a `comline.toml` configures is: `package = \"../api\"`,\nor `package = { path = \"../api\" }`, the form a git or registry source\nwill be added to."
+      "description": "Where the package a `comline.toml` configures is: `package = \"../api\"`,\n`package = { path = \"../api\" }`, or a commit of a git repository holding\nit at its root, `package = { git = \"<uri>\", commit = \"<sha>\" }`. A\nregistry source will be added to the table."
     },
     "PackageTable": {
       "additionalProperties": false,
-      "description": "`package = { ... }`.",
+      "description": "`package = { ... }`: `path`, or `git` with `commit`.",
       "properties": {
+        "commit": {
+          "description": "The commit of `git`: its full SHA.",
+          "type": "string"
+        },
+        "git": {
+          "description": "A git repository holding the package at its root, fetched into the\nshared cache at `commit`.",
+          "type": "string"
+        },
         "path": {
           "description": "Its directory, relative to `comline.toml`.",
           "type": "string"
         }
       },
-      "required": [
-        "path"
-      ],
       "type": "object"
     },
     "Target": {
@@ -283,7 +292,7 @@
           "additionalProperties": {
             "$ref": "#/definitions/DependencyPackage"
           },
-          "description": "An existing package to link a dependency to, instead of generating\none, by the name config.idp gives the dependency:\n`[generate.target.dependency.shared] path = \"../shared-rs\"`. Only\nread when the target links its dependencies.",
+          "description": "How a dependency is linked, by the name config.idp gives it: to an\nexisting package instead of one generated for it\n(`[generate.target.dependency.shared] path = \"../shared-rs\"`), or to\nthe one a file configuring it generates (`config =\n\"../shared-async.toml\"`). Only read when the target links its\ndependencies, and only in the file a run starts from: it holds for\nevery package in the dependency graph.",
           "type": "object"
         },
         "external_std": {

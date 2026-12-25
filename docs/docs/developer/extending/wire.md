@@ -92,7 +92,7 @@ The facts are what the version comparison reads, so a profile is fixed for its
 version: changing a fact means a new `@n`. The comparison rules themselves are
 still a [proposal](../../proposals/schema-compatibility.md#wire-profiles).
 For the official profiles, see the
-[runtime's `profiles/`](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance/profiles).
+[specification's `profiles/`](https://github.com/ComlineProject/specification/tree/main/profiles).
 
 ## 3. Writing vectors
 
@@ -151,8 +151,9 @@ exits with `1`. The flags, limits and report are in the
 - `comline conformance` runs every wire entry the package declares. An entry
   with no vectors file is an error, so name the ones you mean with
   `--wire`.
-- The official wire profiles are proven in the runtime's corpus. Run them with
-  `--corpus <runtime>/runtime/conformance`.
+- The official wire profiles are proven by the specification's corpus. Run them
+  with `--corpus <dir>`, where `<dir>` is a checkout of the
+  [specification](https://github.com/ComlineProject/specification).
 
 ### Shipping no vectors
 

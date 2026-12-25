@@ -40,15 +40,18 @@ that against a transport's limit at build is tracked in
   retrying could run it twice. Retry only calls that are safe to repeat.
 - **One-way calls** are lost unnoticed. That suits telemetry, not commands.
 - **Errors and faults** travel in replies, so a lost one is a timeout too.
-- **The handshake waits without a limit**, so one lost handshake frame hangs
-  `connect` and `accept` ([runtime#132](https://github.com/ComlineProject/runtime/issues/132)). Until that's fixed, bound
-  the handshake yourself, for example with a timeout around the async
-  `connect`.
+- **A lost handshake frame** fails `connect` or `accept` with `Timeout` once
+  the handshake's deadline passes, so give the transport one: a blocking
+  transport returns it from `handshake_timeout`, and an async connection
+  takes it from its builder, given a timer. Then connect again.
 
 ## Duplicates and reordering
 
-- **A duplicated request runs twice**, since requests aren't deduplicated by
-  request id ([runtime#131](https://github.com/ComlineProject/runtime/issues/131)).
+- **A duplicated request has to be dropped by the transport.** Every
+  transport delivers each frame at most once, and Comline takes every request
+  as a new call, so a UDP transport numbers its datagrams and drops a number
+  it has already delivered, keeping a window of recent ones since they can
+  arrive out of order.
 - **A duplicated or late reply is dropped** as stale.
 - **Reordering** can't overtake a reply with what it depends on, but two
   independent requests, such as one-way calls, may be handled in the opposite
@@ -77,4 +80,5 @@ authentication; the runtime doesn't ship it.
 
 None ships. A `Transport` over `std::net::UdpSocket` sends each frame as one
 datagram, sets `max_frame` to the budget, and gives `recv_timeout` a read
-timeout. Through the C ABI, open the connection with `stream = 0`.
+timeout. It also numbers its datagrams to drop duplicates (above), which a
+bare socket doesn't. Through the C ABI, open the connection with `stream = 0`.

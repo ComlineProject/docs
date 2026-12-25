@@ -13,7 +13,7 @@ locally or in a job that installs the CLI first.
     python3 scripts/check-cli-drift.py            # check, exit 1 on drift
     python3 scripts/check-cli-drift.py --verbose  # also list what matched
 
-Flags every command inherits (`--path`, `--verbose`, `--quiet`, `--plain`) are
+Flags every command inherits (`--path`, `--config`, `--verbose`, `--quiet`, `--plain`) are
 documented once in their own table rather than repeated per command, so they
 are checked once globally and ignored per command. `--help` / `--version` are
 clap's own and never documented.
@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DOCS_PAGE = ROOT / "docs/docs/reference/tools/cli/index.md"
 
 # Inherited by every subcommand; documented once under "Global flags".
-GLOBAL_FLAGS = {"--path", "--verbose", "--quiet", "--plain"}
+GLOBAL_FLAGS = {"--path", "--config", "--verbose", "--quiet", "--plain"}
 # clap's own, never documented.
 IGNORED_FLAGS = {"--help", "--version"}
 # Real commands that are not part of the documented surface.
@@ -54,18 +54,26 @@ def run_help(args: list[str]) -> str:
     return result.stdout
 
 
+# Headings in a help text that don't list commands.
+NOT_COMMAND_HEADINGS = {"Options:", "Arguments:"}
+
+
 def parse_commands(help_text: str) -> set[str]:
-    """Pull command names out of the top-level help's `Commands:` block."""
+    """Pull command names out of a help text's command blocks: clap's
+    `Commands:`, or the headings the top-level help groups them under
+    (`Package:`, `Config:`, ...; cli#205)."""
     commands = set()
     in_block = False
     for line in help_text.splitlines():
-        if line.startswith("Commands:"):
+        if re.fullmatch(r"[A-Z][A-Za-z ]*:", line.rstrip()) and line.rstrip() not in NOT_COMMAND_HEADINGS:
             in_block = True
             continue
         if in_block:
-            # The block ends at the next unindented line (e.g. `Options:`).
+            # A block ends at the next unindented line (another heading, or
+            # `Options:`).
             if line.strip() and not line.startswith(" "):
-                break
+                in_block = False
+                continue
             if match := re.match(r"\s+([a-z][a-z0-9-]*)\s{2,}\S", line):
                 commands.add(match.group(1))
     return commands - IGNORED_COMMANDS

@@ -17,9 +17,8 @@ with differences that suit a schema package. They are collected in
 ├── FORMAT_VERSION          the IR format stamp, e.g. 3
 ├── objects/
 │   └── ab/cdef…            one file per object, named by its hash
-├── refs/
-│   └── heads/main          the hash of the newest commit
-└── deps-cache/             fetched git dependencies (not part of the store)
+└── refs/
+    └── heads/main          the hash of the newest commit
 ```
 
 ```mermaid
@@ -28,10 +27,8 @@ flowchart LR
     C --> F["FORMAT_VERSION"]
     C --> O["objects/"]
     C --> R["refs/heads/main"]
-    C --> D["deps-cache/"]
     O --> H["ab/cdef…<br/>one file per object"]
     R -. "hash of" .-> H
-    D -. "not committed" .-> X["ignored by git"]
 ```
 
 | Path | Contents |
@@ -39,21 +36,17 @@ flowchart LR
 | `objects/<xx>/<rest>` | One object. The 64 hex characters of its hash are split: the first two name the directory, the other 62 name the file. The file holds the object's bytes, LZ4-compressed. |
 | `refs/heads/main` | The hash of the newest commit, as 64 hex characters. Updated at the end of every build and release. It is the only ref. |
 | `FORMAT_VERSION` | The [IR format stamp](#the-ir-format-stamp) as a decimal number. |
-| `deps-cache/` | Git dependencies fetched by `comline deps add` and by builds. A cache, not history. |
 
 ### What to commit
 
-Commit `.comline/`, except `deps-cache/`. The store is the package's version
-history, and nothing else holds it: there is no `publish` step yet. A clone
-without `.comline/` starts over with no recorded versions, at `0.1.0-dev.1`.
+Commit `.comline/`. The store is the package's version history, and nothing
+else holds it: there is no `publish` step yet. A clone without `.comline/`
+starts over with no recorded versions, at `0.1.0-dev.1`.
 
-`deps-cache/` is different. It is a checkout that can be fetched again from the
-`uri` and `commit` pinned in `config.idp`. The `.gitignore` that `comline new`
-writes ignores only that directory:
-
-```sh
-.comline/deps-cache/
-```
+Git dependencies aren't fetched into it: they go to the
+[shared cache](../packages/index.md#the-shared-cache), outside the package. A
+`.comline/deps-cache/` left from before is no longer read, and
+`comline store prune` removes it.
 
 `comline generation clean` never touches `.comline/`. `comline reset` deletes the whole
 directory, history included, behind a typed confirmation or `--force`. See

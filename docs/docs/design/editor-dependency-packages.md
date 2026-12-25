@@ -33,11 +33,13 @@ From core#50 (`core/src/package/deps.rs`):
   `use`.
 - **Where the sources come from:**
     - `Path`: relative to the consuming package's root.
-    - `Git`: cloned by the `git` binary into
-      `<package>/.comline/deps-cache/<blake3("{uri}#{commit}")>`, once per pin.
+    - `Git`: fetched by the `git` binary into the shared cache (core#346),
+      `<cache>/git/checkouts/<blake3("{uri}#{commit}")>`, once per pin.
     - `Registry`: rejected.
-- **Direct dependencies only.** The consumer sees the dependency's own `src/`
-  (`glob_schema_sources`), not the dependency's dependencies.
+- **Their dependencies come too** (core#345): each package in the graph is one
+  module, under the consumer's name for it or else the first name it's
+  declared by, and the consumer can't `use` one it doesn't declare. The editor
+  indexes the declared dependencies only.
 - **Until core#59, a `use` that matched no schema was trusted, not reported.**
   When no schema had the namespace, the `use` lowered to a raw
   `FrozenUnit::Import` and the validator registered its last segment as a bare
@@ -60,7 +62,7 @@ On the workspace scan (language-server#25), and whenever a `config.idp` changes
    behind the `deps` feature, and wasm-safe.
 2. Locate each dependency's sources:
     - **`Path`**: `<package>/<path>/src/**/*.ids`.
-    - **`Git`**: the CLI's cache checkout, `.comline/deps-cache/<key>/src`, which
+    - **`Git`**: the shared cache's checkout, `<cache>/git/checkouts/<key>/src`, which
       exists once `comline check` or `build` has run. If it's missing, show a
       diagnostic on the entry in `config.idp` and on each `use` naming the
       dependency: "`shared_types` isn't fetched yet — run `comline check`". The
