@@ -248,9 +248,10 @@ The engine (wasmtime) is 13 MB of the stripped CLI, and the two generators
 together 1.4 MB. Making the generators components doesn't shrink the CLI by
 itself: where the engine lives does.
 
-Link-time optimization isn't measured: the machine ran out of memory for it.
-Neither is how long generation takes under wasmtime compared with a linked
-generator.
+Thin link-time optimization, with one codegen unit, takes the CLI without either
+from 16.6 to 15.0 MB stripped (6.1 MB gzipped). With the engine it isn't
+measured: the machine ran low on memory. Neither is how long generation takes
+under wasmtime compared with a linked generator.
 
 ## Rollout
 
