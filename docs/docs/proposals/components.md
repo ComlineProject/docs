@@ -318,7 +318,14 @@ and the same absence of files, environment and network.
 
 ## Open questions
 
-1. **How does an old generator read a new IR format?** Either generators accept
-   several formats, or the CLI converts back to the one a generator reads. The
-   second keeps generators simple, but only works where nothing new is lost.
+1. **How does an old generator read a new IR format?** Proposed: the CLI converts
+   the request back to the format the generator reads.
+    - Every [migration step](ir-migrations/steps.md) already has a tested reverse,
+      written to check migrations. Using it to feed a generator needs its own
+      tests.
+    - Schemas that use nothing new convert, and the old generator works as
+      before. What the old format can't express is refused by name, never
+      dropped.
+    - The alternative, generators that each accept several formats, puts that
+      work on everyone who writes one.
 2. **Do the CLI and the language server** later become managed the same way?
