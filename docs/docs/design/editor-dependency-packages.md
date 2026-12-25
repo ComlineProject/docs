@@ -12,12 +12,12 @@ doesn't exist. The language server never fetches anything itself.
 | Piece | State |
 |---|---|
 | `dependencies` block in `config.idp` (`Path` / `Git` / `Registry`) | ✅ parsed (core#50) |
-| `Path` + `Git` resolution, hash check, CAS vendoring | ✅ `comline-core`'s opt-in `deps` feature (core#50); the CLI enables it, so `comline check` / `build` resolve dependencies |
+| `Path` + `Git` resolution, hash check, CAS vendoring | ✅ `comline-core`'s opt-in `deps` feature (core#50); the CLI enables it, so `comline package check` / `build` resolve dependencies |
 | `Registry` dependencies | parsed, then rejected: there's no registry server yet (`package-registry` is on hold) |
 | `comline deps add` | ✅ resolves the dependency, then writes its entry with `hash` pinned (cli#40) |
 | Editor: `use` of a local schema | ✅ resolved across the whole package, open or not (language-server#22–#25) |
 | Editor: `use` of a dependency | ✅ resolved for path dependencies and fetched git pins; hover, go-to-definition, completion work into them (language-server#26) |
-| Unresolved imports | ✅ rejected by `comline check` / `build` (core#59, cli#38) and reported by the editor with a "did you mean" quick fix (language-server#26) |
+| Unresolved imports | ✅ rejected by `comline package check` / `build` (core#59, cli#38) and reported by the editor with a "did you mean" quick fix (language-server#26) |
 | Editor: completion for `use` paths | ✅ namespaces, dependencies, declarations, `*` / `{…}` (language-server#27) |
 | `std::` | ✅ embedded in core and merged into a build when imported (core#62, cli#42); the editor resolves it too (language-server#28) |
 | [Packages guide](../guides/packages/index.md) | ✅ updated alongside this record (it still said dependencies weren't implemented) |
@@ -44,7 +44,7 @@ From core#50 (`core/src/package/deps.rs`):
   When no schema had the namespace, the `use` lowered to a raw
   `FrozenUnit::Import` and the validator registered its last segment as a bare
   name. That covered `std::collections::HashMap` (std schemas aren't merged into
-  builds), but also `use shard_types::foo::X` with a typo: `comline build`
+  builds), but also `use shard_types::foo::X` with a typo: `comline package build`
   accepted it without a word. A glob or whole-namespace `use` of an unknown
   namespace failed only as "Unknown type" at each use site. Builds now reject
   all of these (decision 1 below). `std::` paths stayed trusted until core#62
@@ -63,9 +63,9 @@ On the workspace scan (language-server#25), and whenever a `config.idp` changes
 2. Locate each dependency's sources:
     - **`Path`**: `<package>/<path>/src/**/*.ids`.
     - **`Git`**: the shared cache's checkout, `<cache>/git/checkouts/<key>/src`, which
-      exists once `comline check` or `build` has run. If it's missing, show a
+      exists once `comline package check` or `build` has run. If it's missing, show a
       diagnostic on the entry in `config.idp` and on each `use` naming the
-      dependency: "`shared_types` isn't fetched yet — run `comline check`". The
+      dependency: "`shared_types` isn't fetched yet — run `comline package check`". The
       editor never clones: that would mean network access, credentials and a `git`
       binary, from inside an editor process.
     - **`Registry`**: the same message the build gives ("registry dependencies
@@ -106,7 +106,7 @@ On top of that:
   closest name. This replaces the benefit of the doubt that globs and
   whole-namespace imports still get when their target exists nowhere (the known
   gap noted in language-server#25).
-- **The build agrees.** `comline build` and `check` reject an unresolved import
+- **The build agrees.** `comline package build` and `check` reject an unresolved import
   too (decided below), so the editor and the build say the same thing: both
   report it as an error. `std::` was exempt in both until core#62 made std
   resolvable; it's checked the same way now.
@@ -135,7 +135,7 @@ Key completion and hover for dependency entries already exist client-side
 - a `Registry` source.
 
 Checking the declared `hash` needs a full compile of the dependency. That stays
-with `comline check`.
+with `comline package check`.
 
 ### 5. `comline deps add`
 
@@ -180,7 +180,7 @@ waits for a registry.
 
 ## Decisions (2026-10-04)
 
-1. **Unresolved imports are rejected.** `comline build` and `check` fail on a
+1. **Unresolved imports are rejected.** `comline package build` and `check` fail on a
    `use` that matches no schema of the package or its dependencies, including a
    named item the target schema doesn't declare. `std::` was exempt until std
    became resolvable (core#62); it's checked like any other path now.

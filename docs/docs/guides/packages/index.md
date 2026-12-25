@@ -74,7 +74,7 @@ that says nothing gets. The values are strings, quoted.
   the default then applies to the other protocols only.
 
 - **A target has to support the format.** TypeScript has no MessagePack codec
-  yet, so `comline build` refuses `msgpack@1` in a package that declares
+  yet, so `comline package build` refuses `msgpack@1` in a package that declares
   TypeScript.
 
 These used to be the consumer's choice, in `comline.toml`'s `default_envelope`.
@@ -114,7 +114,10 @@ decides where the package comes from:
 | --- | --- | --- |
 | Path | `path` (optional `hash`) | relative to this package's directory |
 | Git | `version`, `uri`, `commit` (optional `hash`) | fetched once per pin into the [shared cache](#the-shared-cache), using the `git` binary |
-| Registry | `version`, `uri` (optional `hash`, `signature`) | **not supported yet** — there's no registry server, so `comline check` / `build` reject it |
+| Registry | `version`, `uri` (optional `hash`, `signature`) | **not supported yet** — there's no registry server, so `comline package check` / `build` reject it |
+
+An entry has one source: a key of another one, such as `uri` next to `path`,
+or a key a dependency doesn't take, fails `comline package check` and `comline package build`.
 
 ```mermaid
 flowchart LR
@@ -123,10 +126,10 @@ flowchart LR
     L --> C["compiled under<br/>its own settings"]
     G --> C
     C -->|"hash checked"| U["your schemas<br/>use shared_types::…"]
-    C -->|"comline build"| V[("vendored into<br/>the version")]
+    C -->|"comline package build"| V[("vendored into<br/>the version")]
 ```
 
-`comline check` and `comline build` resolve every dependency, then compile it
+`comline package check` and `comline package build` resolve every dependency, then compile it
 like any other package. Your package uses that compile as it is: a
 dependency's schemas aren't compiled again under your settings, its own
 package defaults (such as its `handshake`) stay with them, and its warnings
@@ -168,7 +171,7 @@ reports git's own error.
   bump.
 
 - **In the editor.** The language server reads the same `dependencies` block,
-  but never fetches anything. A path dependency, or a git pin `comline check`
+  but never fetches anything. A path dependency, or a git pin `comline package check`
   has already fetched, is indexed under its name: hover, go-to-definition and
   completion reach into it, and an import that matches nothing gets the build's
   error. A pin that isn't fetched yet gets a warning on its entry in
@@ -207,7 +210,7 @@ everything in it is fetched again when it's next needed.
 
 ## CAS (`.comline/`)
 
-After the first `comline build`, a `.comline/` directory holds the
+After the first `comline package build`, a `.comline/` directory holds the
 [content-addressable store](../ir/cas.md) (`objects/`) and the version ref
 (`refs/heads/main`). It is the authoritative, append-only history of the
 package's versions, and the only copy of it — nothing pushes it anywhere yet.
@@ -217,8 +220,9 @@ recorded versions. [Git dependencies](#dependencies) aren't fetched into it,
 but into the [shared cache](#the-shared-cache).
 
 !!! warning
-    `comline reset` deletes `.comline/` (behind a confirmation). `comline generation clean`
-    does not — see [Versioning rules](../../reference/versioning.md#history-model).
+    `comline store reset` starts a new version history: it asks first, then
+    moves `.comline/` aside to a backup, which `comline store prune` deletes.
+    `comline generation clean` doesn't touch it. See [Versioning rules](../../reference/versioning.md#history-model).
 
 ## Publishing
 

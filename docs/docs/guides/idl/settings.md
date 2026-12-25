@@ -211,7 +211,7 @@ struct Post {
 A forbidden annotation or validator reference is always a **hard build
 error** naming the annotation/validator and the exact key that forbade it —
 there is no `severity = "warn"` escape hatch. This also surfaces live in the
-language server, not just at `comline check`/`build` time.
+language server, not just at `comline package check`/`build` time.
 
 ```
 error: annotation '@envelope' is forbidden here by 'annotations.envelope.allowed = false'

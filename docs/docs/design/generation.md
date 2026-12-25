@@ -24,7 +24,7 @@ meanings.
 
 | Term | Input → output | `comline.toml` `mode` | Runs where |
 |---|---|---|---|
-| **code generation** (*codegen*) | frozen IR → **source text** in a target language — `struct`/`enum` types, a trait/interface per protocol | `"code"` | the consumer's build, via `comline generate` |
+| **code generation** (*codegen*) | frozen IR → **source text** in a target language — `struct`/`enum` types, a trait/interface per protocol | `"code"` | the consumer's build, via `comline generation` |
 | **library generation** (*libgen*) | IR + generated source → **a loadable library**: the package manifest (`Cargo.toml` / `pyproject.toml` / `.rockspec`), an FFI wrapper, build glue (`cbindgen.toml`, …), and — for `dylib` — the compiled artifact | `"lib"` / `"dylib"` | same |
 | **runtime** | *nothing* — it is hand-written, not generated. Transport, call envelope, routing. | — | run time, linked by the generated library |
 
@@ -146,7 +146,7 @@ Landed — `core` `b2739a4` (#41), `cli` `eb69a60` (#16).
     `generate.rs` / `clean.rs`.
 11. Behaviour delta — `generation`'s `find_generator` is version-exact (only
     `"1.70.0"` registered); `core`'s ignored the version. All fixtures and
-    `comline new` use `rust#1.70.0`, so no test churn.
+    `comline package new` use `rust#1.70.0`, so no test churn.
 
 ### G2 — libgen, then languages
 
@@ -291,7 +291,7 @@ the languages no longer share a repo, so the CLI composes N repos.
 generators in separate repos the CLI is the composition root:
 
 - it depends on the `comline-<lang>` generator crates it enables, **behind cargo
-  features** — `comline generate` built with only `--features rust` never
+  features** — `comline generation` built with only `--features rust` never
   compiles the TypeScript or Python generator or their deps;
 - it builds the `Registry` at startup from the enabled crates;
 - a third party ships `comline-elixir` from their own repo and a build opts in
@@ -513,7 +513,7 @@ Settled with it:
 - **Paths.** `layout` places the single `code` file; a `lib` crate goes under
   `<out>/<language>/` and the crate's insides (`Cargo.toml`, `src/…`) are the
   generator's. (`layout`-driven `lib` root is a follow-up.)
-- **No file "kind" tag** — `comline clean` can ask the generator "what paths
+- **No file "kind" tag** — `comline generation clean` can ask the generator "what paths
   would you write?" rather than tag each file. `clean.rs` is unchanged so far;
   its "dedicated `out` dir → remove wholesale" branch covers the common `lib`
   config.

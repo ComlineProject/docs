@@ -403,7 +403,7 @@ Cargo's convention:
   every later change breaking for Rust consumers.
 - **Reaching 1.0 is the author's decision,** never a side effect of a build. A
   dedicated command ([cli#82](https://github.com/ComlineProject/cli/issues/82),
-  say `comline release 1.0`) explains what it commits to before doing it:
+  say `comline package release 1.0`) explains what it commits to before doing it:
   - from then on a breaking change is a major bump, and peers and consumers
     rely on that;
   - what the package exposes, in summary: its protocols, the formats and
@@ -420,7 +420,7 @@ Cargo's convention:
 
 > **Built** ([core#133](https://github.com/ComlineProject/core/pull/133),
 > [cli#90](https://github.com/ComlineProject/cli/pull/90)): builds carry
-> `X.Y.Z-dev.N`, the release they lead to; `comline release` with `--raise`
+> `X.Y.Z-dev.N`, the release they lead to; `comline package release` with `--raise`
 > and `1.0`. Not yet: `--lower` (how consumers accept a package-wide loss of
 > version honesty is open) and assigning `@id`s at 1.0 (core#127).
 
@@ -432,11 +432,11 @@ or changesets in JS projects:
 
 - **A build** still records history, under a pre-release version such as
   `1.3.0-dev.4`, derived from the bump computed since the last release.
-- **`comline release`** creates the version. It takes the **highest bump
+- **`comline package release`** creates the version. It takes the **highest bump
   computed since the last release**, plus any raise or lower with its reason.
   The release record stores the computed bump, the applied one, the reason,
   and the changes behind it.
-- **`comline release 1.0`** ([cli#82](https://github.com/ComlineProject/cli/issues/82))
+- **`comline package release 1.0`** ([cli#82](https://github.com/ComlineProject/cli/issues/82))
   is one use of the same command.
 - **Consumers and the handshake only see releases.** A pre-release tag never
   equals a release, so two developers' local builds can't be mistaken for one.
@@ -454,7 +454,7 @@ handled differently:
 - **The computed bump is a floor.** Raising and lowering happen at
   [release](#builds-and-releases).
 - **Raising it is always allowed, with a mandatory reason,** recorded in the
-  store and shown in `comline diff` and history. At worst it costs churn: a
+  store and shown in `comline store diff` and history. At worst it costs churn: a
   consumer's version range may stop picking the release up. It never breaks
   anyone unexpectedly. Raising to major asks for confirmation interactively,
   and needs an explicit flag in CI.
@@ -462,7 +462,7 @@ handled differently:
   It's [giving up version honesty](extensibility.md#giving-up-a-guarantee):
   off by default, with a reason, and accepted by consumers. A naive author
   can't do it by accident. It's a decision about one release, so it's made
-  there (`comline release --lower minor --reason "…"`) and stored on the
+  there (`comline package release --lower minor --reason "…"`) and stored on the
   release record, not in `config.idp`.
 - **A raise the computed bump already reaches** is recorded as covered, and
   its reason is kept as a note.
@@ -485,7 +485,7 @@ versioning.allow = "major" | "minor" | "patch"   # default "major"
 ```
 
 A build whose computed bump goes above it fails and lists the changes
-responsible. `comline build --deny major` overrides it for one run
+responsible. `comline package build --deny major` overrides it for one run
 ([cli#80](https://github.com/ComlineProject/cli/issues/80)).
 
 ## Dependencies
@@ -541,7 +541,7 @@ Points to weigh:
   re-blessed vectors. comline-typescript's vendored copy follows.
 - **generation**, **comline-rust** and **comline-typescript:** the declared
   formats reach generated code.
-- **cli:** `comline release`, including `1.0` and raising or lowering a bump
+- **cli:** `comline package release`, including `1.0` and raising or lowering a bump
   with a reason ([cli#82](https://github.com/ComlineProject/cli/issues/82)),
   and `build --deny`.
 - **cli:** reporting the full set of changes and the bump in `build` and `diff`

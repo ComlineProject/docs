@@ -4,7 +4,7 @@ Status: **rejected** (2026-11-14) as a default, see [verdict](#verdict); an
 explicit opt-in re-export may come back ·
 See the [section overview](index.md) for the question all three answer
 
-**The idea:** at `comline build` and `comline release`, the consumer's history
+**The idea:** at `comline package build` and `comline package release`, the consumer's history
 numbers each dependency protocol on its connection in the consumer's own
 space. It uses the same rules as the consumer's own protocols: the next free
 number when the protocol is first added, bound at release, and retired if

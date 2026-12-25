@@ -7,7 +7,7 @@
 
 - The numbers are the **wire numbers** core gives each protocol and
   function (core#127): unique in their scope, binding from `comline
-  release`, and never reused once retired. Reordering or inserting
+  package release`, and never reused once retired. Reordering or inserting
   functions doesn't move them, so the profile states `calls = by_id`.
 - A reply is byte for byte a `comline.call@2` reply.
 - It's meant for [`comline.handshake@2`](../handshakes/comline.handshake@2.md), which checks

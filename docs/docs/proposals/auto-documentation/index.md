@@ -34,9 +34,9 @@ modules.
 
 ## Why the CAS makes this more than a doc generator
 
-Versioning is not hand-maintained: every `comline build` freezes an immutable
+Versioning is not hand-maintained: every `comline package build` freezes an immutable
 version into `.comline/`, the bump is derived from the schema change itself, and
-[`comline diff`](../../reference/tools/cli/index.md) already reports what changed between two
+[`comline store diff`](../../reference/tools/cli/index.md) already reports what changed between two
 frozen versions. A documentation tool built on top of that can do what a
 conventional one cannot:
 
@@ -86,7 +86,7 @@ These were open questions until 2026-11-01. The rationale is in
       mkdocs/zensical sites. Rendering [`std`](../../guides/idl/use.md#the-standard-library)
       onto this site proves it.
 - **History: any version, and a changelog.** Any frozen version can be
-  documented. The changelog comes from the same analysis as `comline diff`.
+  documented. The changelog comes from the same analysis as `comline store diff`.
   Per-unit "since" markers (when a field appeared, when a signature last
   changed) come later.
 - **Visibility: everything is documented.** There is no way to hide a unit and

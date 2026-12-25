@@ -70,7 +70,7 @@ The build reports it as `import::bare-own-schema-path`, with:
 - **context:** ``an absolute path starts with `std` or a dependency's name; 'types' is neither``
 - **help:** ``write `package::types::{User, Post}`: a package's own schemas are reached as `package::...`, `parent::...` or `self::...` ``
 
-`comline check` and `comline build` fail on it. The diagnostic carries a quick
+`comline package check` and `comline package build` fail on it. The diagnostic carries a quick
 fix, titled ``Write `package::types::{User, Post}` ``, that inserts `package::` at
 the start of the path. The language server doesn't offer it yet
 ([language-server#122](https://github.com/ComlineProject/language-server/issues/122)),
@@ -251,7 +251,7 @@ Aliases apply to single-item and whole-namespace imports, not to `{ ... }` or
 
 ## When nothing matches
 
-`comline check` and `comline build` reject a `use` that matches no schema of the
+`comline package check` and `comline package build` reject a `use` that matches no schema of the
 package or of its [dependencies](../packages/index.md#dependencies), naming the
 closest match when there is one:
 

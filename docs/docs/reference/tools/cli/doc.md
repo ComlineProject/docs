@@ -7,7 +7,7 @@ comline doc open [<format>] [--out <dir>]
 
 `comline doc` writes a package's documentation for every version: each
 release, each dev build, and the unreleased working state when it differs from
-the last build. Like `comline check`, it writes nothing to `.comline/`. For a
+the last build. Like `comline package check`, it writes nothing to `.comline/`. For a
 walkthrough, see [Documenting your schemas](../../../guides/documenting.md).
 
 ## Flags
@@ -76,7 +76,7 @@ docs/api/
 - The working tree appears as `unreleased` only when its schemas or headers
   differ from the last build. With nothing built, it is the only version.
 - Each version carries the changelog from the version before it in the list
-  (a step), computed by core with the same rules as `comline diff`. The first
+  (a step), computed by core with the same rules as `comline store diff`. The first
   version has none.
 - A release also carries everything since the previous release, compared
   directly between the two built versions, and its changelog page shows that
@@ -269,4 +269,4 @@ or the renderer refuses or fails. `2` when `--version` or `--changelog-from` is
 given and the project was never built, or when `.comline/` was written in
 another IR format: `comline doc` checks the store's
 [IR format stamp](../../../guides/ir/cas.md#the-ir-format-stamp) before reading any
-built version, and `comline build` rebuilds the store in the current format.
+built version, and `comline store status` says how to bring the store to the current one.

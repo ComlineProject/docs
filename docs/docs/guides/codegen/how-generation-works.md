@@ -60,12 +60,12 @@ CLI. The CLI is the one place they all meet, which is why it's called the
 
 ### 1. Compile the package
 
-The CLI compiles your package exactly as `comline build` does: it reads
+The CLI compiles your package exactly as `comline package build` does: it reads
 `config.idp`, every schema, and your dependencies (and `std`), checks them, and
 produces the IR. Any schema error stops the run here, before any generator is
 involved.
 
-Unlike `comline build`, generation **freezes nothing** and writes nothing to
+Unlike `comline package build`, generation **freezes nothing** and writes nothing to
 `.comline/`. You can run it as often as you like.
 
 ### 2. Work out the targets

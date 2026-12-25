@@ -12,7 +12,7 @@ already supports.
 ## Shape
 
 ```
-comline build  ->  frozen IR  ->  translate  ->  Smithy JSON AST
+comline package build  ->  frozen IR  ->  translate  ->  Smithy JSON AST
                                                       |
                                         smithy-typescript, smithy-rs,
                                         smithy-python, smithy-kotlin,
@@ -56,7 +56,7 @@ a protocol in Comline's sense.
   client, dispatcher and `serve` helper — which is the larger and more
   valuable half of what the current generators do.
 - **The toolchain is fatal to current constraints.** Smithy's codegen is
-  JVM/Gradle. That ends the single-binary `comline generate`, and it ends the
+  JVM/Gradle. That ends the single-binary `comline generation`, and it ends the
   wasm playground outright — the one hard constraint in
   [the overview](index.md#one-constraint-narrows-the-field). Comline's own
   compiler would become a schema translator bolted onto a Java build.

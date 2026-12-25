@@ -65,15 +65,15 @@ Semver for a user's schema package means nothing until a break is defined.
   ([core#119](https://github.com/ComlineProject/core/issues/119)), applying
   the rules of the wire entries a package declares
   ([core#117](https://github.com/ComlineProject/core/issues/117)).
-- `comline diff` and `comline build` report every change that matters
+- `comline store diff` and `comline package build` report every change that matters
   ([cli#80](https://github.com/ComlineProject/cli/issues/80)), and no false
   breaks ([core#110](https://github.com/ComlineProject/core/issues/110),
   **built** 2026-11-01). Both now print own, dependency and config changes and
   the bump. What's left is `--json` output, and failing a build on a break
-  through `versioning.allow` and `comline build --deny`.
-- `comline release` can make 1.0 and raise or lower a bump with a reason
+  through `versioning.allow` and `comline package build --deny`.
+- `comline package release` can make 1.0 and raise or lower a bump with a reason
   ([cli#82](https://github.com/ComlineProject/cli/issues/82)).
-  `comline release`, `comline release 1.0` and `--raise` with a reason are
+  `comline package release`, `comline package release 1.0` and `--raise` with a reason are
   **built**. What's left is `--lower`, and showing why a bump is what it is in
   `build` and `diff`. Requiring `@id` before 1.0 was dropped: wire numbers come
   from the package's history, so there are no ids to assign at release.

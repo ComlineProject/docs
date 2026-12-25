@@ -212,6 +212,10 @@ Not built yet:
 
 - Interceptors.
 - The `duplex` capability check.
+- Peer information from the transport (address, TLS identity). Transports
+  move only frames, so the application stores it in the connection's
+  extensions itself
+  ([Extensions](../guides/runtime/extensions.md#seeding-a-connection)).
 
 ## Open questions
 

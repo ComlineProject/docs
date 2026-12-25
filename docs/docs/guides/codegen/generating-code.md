@@ -12,7 +12,7 @@ Code generation is configured across two files with two different owners:
 | File | Owner | In version control | Purpose |
 | ---  |  ---  |        ---         |  ---    |
 | `config.idp` | the **package author** | committed, frozen into every published version | declares *what languages* the package can be generated as |
-| `comline.toml` | the **consumer** (whoever runs `generate`) | committed, never frozen | says *where* generated code goes, in what layout, for which versions |
+| `comline.toml` | the **consumer** (whoever runs `comline generation`) | committed, never frozen | says *where* generated code goes, in what layout, for which versions |
 
 `config.idp` never contains an output path — where your bindings land is your
 call, not the package author's, so it lives in `comline.toml`.
@@ -101,12 +101,12 @@ rust#1.85.0  (1.85.0 or later; verified up to 1.99, and newer toolchains build i
 typescript#5.0  (5.0 or later; verified up to 5.9)
 ```
 
-`comline new` scaffolds the floor, which is the widest promise a package can
+`comline package new` scaffolds the floor, which is the widest promise a package can
 make.
 
-### `comline build` proves every declaration
+### `comline package build` proves every declaration
 
-A declared version is a promise consumers rely on, so `comline build` checks
+A declared version is a promise consumers rely on, so `comline package build` checks
 each `code_generation.languages` entry before it freezes a version. Any of
 these fails the build, and nothing is frozen:
 
@@ -191,7 +191,7 @@ Values are written as they are, without escaping.
 
 - **`"latest"`** (default) — the working tree. No `.comline/` read. Here
   `{{package_version}}` is the last committed version (empty if you've never run
-  `comline build`).
+  `comline package build`).
 - **`"all"`** — every committed version in the project's history.
 - **`["0.3.0", "0.4.0"]`** — specific versions (or commit hashes).
 
@@ -226,7 +226,7 @@ idiomatic output for a past schema shape.
 comline generation [--target <lang>] [--out <dir>] [--layout <tpl>] [--mode <m>] [--dry-run] [--list] [--watch]
 ```
 
-`generate` validates the project and writes the code. Unlike `comline build` it
+`comline generation` validates the project and writes the code. Unlike `comline package build` it
 does **not** freeze a version or write to `.comline/` — it is safe to run
 repeatedly and from CI.
 
@@ -259,7 +259,7 @@ whether anything is written, the second how it is reported.
 
 `comline generation clean` removes the generated output (the whole `out` directory when it
 is a dedicated one, e.g. `generated/`). It leaves `.comline/` alone —
-`comline reset` is the command that discards the version history.
+`comline store reset` is the command that starts a new version history.
 
 ## What generated code looks like
 
@@ -391,7 +391,8 @@ for it.
 
 ## Gotchas
 
-- `generate` never changes the package version. Only `build` does.
+- `comline generation` never changes the package version. Only `comline package
+  build` and `comline package release` do.
 - The default layout writes under `generated/`. Older CLI versions wrote flat
   into the project root; set `out = "."` and `layout = "{{namespace}}.{{ext}}"`
   for that.

@@ -4,7 +4,7 @@ A protocol on the lockstep `comline.call@1` envelope (`@envelope = "comline.call
 client and a server: the client sends a request and reads the next frame as its
 reply, one protocol per transport. This page is only that case. Every other
 protocol runs on a [connection](connections.md), the default, with its own
-`serve` and `connect`; [What you use](index.md#what-you-use) says which is
+`serve` and `connect`; [Other cases](index.md#other-cases) says which is
 which. This page assumes a schema like [Protocols](../../guides/idl/protocol.md)'s
 `Mail` example has been generated to Rust:
 
@@ -196,6 +196,11 @@ thread per connection is the obvious idiom here, not something the
 runtime enforces — nothing stops you from `serve_one` in a loop you drive
 yourself (an event loop, a single thread multiplexing several
 transports) instead.
+
+Handlers don't get the peer, and there are no extensions. To keep what you
+know about a client, such as its address, make its provider when you accept
+it and keep the values in its fields
+([Extensions](extensions.md#lockstep-servers)).
 
 ## Error handling, two layers
 

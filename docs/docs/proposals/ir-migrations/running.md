@@ -26,7 +26,7 @@ old store through an in-memory migration, because that changes nothing on disk.
 | stamps or refs in conflict because Git merged stores in different formats | an error ([see Git](#git)) | the same |
 
 Reading an old store needs no write because a migration is a pure function: a read command can run the chain on the
-versions it needs and drop the result. That makes `comline diff`, `doc --version` and `generate` work on a store nobody
+versions it needs and drop the result. That makes `comline store diff`, `doc --version` and `generate` work on a store nobody
 has migrated yet, at the cost of the memory and time of the chain, which a cache can hide.
 
 Today's behaviors of deleting an older store and of deleting a newer one are both gone. Binaries from before this
@@ -100,7 +100,7 @@ it** with `comline store prune`, which removes a backup only when the store that
 verify`. Nothing deletes one on its own, after a time or a number of builds. `comline store status` lists them.
 
 It is a **sibling** and not a directory inside `.comline/`: `.comline/` is committed to Git, while a sibling shows in
-`git status` as untracked, so it is visible and nobody commits it without choosing to. `comline new` can add it to the
+`git status` as untracked, so it is visible and nobody commits it without choosing to. `comline package new` can add it to the
 `.gitignore` it already writes for `deps-cache/`; a migration never edits anyone's files. Objects the migration didn't
 change are hard links, so a backup costs little.
 
@@ -116,7 +116,7 @@ a store with merged formats and a migration in progress (decided 2026-11-28, cor
   nothing proceeds without it. Without a terminal it needs `--force`.
 - No other command resets. `build` on such a store stops and names this one.
 
-(`comline reset`, which deletes `.comline/` outright behind a typed confirmation, is today's command and unchanged.)
+(The command it replaced, `comline reset`, deleted `.comline/` outright behind a typed confirmation.)
 
 ## Checking first
 
@@ -151,7 +151,7 @@ Only the touchpoints are named here.
 | `comline store prune` | Removes verified backups, when the user runs it. |
 | `comline store reset` | [Moves a store with no path aside](#reset), on the user's confirmation. |
 | `comline store replay` | *Proposed:* [rebuild from Git](steps.md#what-cannot-be-migrated). |
-| `comline build`, `comline release` | **Stop** when the store is older, and name `comline store migrate` or `reset`; on a terminal they ask whether to run the migration, and do nothing without a yes. They never change a store on their own. |
+| `comline package build`, `comline package release` | **Stop** when the store is older, and name `comline store migrate` or `reset`; on a terminal they ask whether to run the migration, and do nothing without a yes. They never change a store on their own. |
 
 There is no flag or variable that makes a command migrate or reset by itself: a machine that must migrate runs
 `comline store migrate`.

@@ -1,6 +1,6 @@
 # IR freezing & the version state
 
-`comline build` lowers each schema to its
+`comline package build` lowers each schema to its
 [Intermediate Representation](../guides/ir/index.md) and **freezes** it: the IR
 units are written into the project's
 [content-addressable store](../guides/ir/cas.md) at `.comline/`, as one immutable
@@ -36,14 +36,15 @@ A *component* is any part of a schema that declares something:
 `comline clean` used to delete `.comline/` outright, together with generated
 code — one unguarded verb over two very different things: regenerable output and
 the irreplaceable version history (nothing else holds it; there is no `publish`
-yet). Landed in `ComlineProject/cli` #15:
+yet). `ComlineProject/cli` #15 split it in two, under these names today:
 
-- **`comline clean`** — removes only generated code. `.comline/` is never
+- **`comline generation clean`** — removes only generated code. `.comline/` is never
   touched.
-- **`comline reset`** — deletes `.comline/` *and* generated code. On a terminal
-  it shows how many versions will be lost and requires typing `reset`; without a
-  terminal it refuses (exit `2`) unless `--force`. `--dry-run` on either lists
-  without deleting.
+- **`comline store reset`** — starts a new version history. It moves `.comline/`
+  aside to `.comline.format-N.bak/` and deletes nothing: the backup stays until
+  `comline store prune`. On a terminal it asks first; without one it refuses
+  (exit `2`) unless `--force`. It used to delete `.comline/` outright, see
+  [Reset](../proposals/ir-migrations/running.md#reset).
 
 ## Reproducibility
 
