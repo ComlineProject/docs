@@ -4,7 +4,7 @@ A protocol on the lockstep `comline.call@1` envelope (`@envelope = "comline.call
 client and a server: the client sends a request and reads the next frame as its
 reply, one protocol per transport. This page is only that case. Every other
 protocol runs on a [connection](connections.md), the default, with its own
-`serve` and `connect`; [What you use](index.md#what-you-use) says which is
+`serve` and `connect`; [Other cases](index.md#other-cases) says which is
 which. This page assumes a schema like [Protocols](../../guides/idl/protocol.md)'s
 `Mail` example has been generated to Rust:
 
