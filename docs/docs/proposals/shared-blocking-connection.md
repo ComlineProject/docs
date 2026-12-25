@@ -45,12 +45,12 @@ Checked against `runtime` `main` @ `7fefd61`:
   from any task, and `<Proto>AsyncSender::new(&handle)`
   ([Sharing one connection](../languages/rust/connections.md#sharing-one-connection-across-the-app)).
   comline-rust#143 proposes generating the wrapper around it.
-- **The blocking `Tcp` stalls every call by about 80 ms**
-  ([runtime#134](https://github.com/ComlineProject/runtime/issues/134)). It
-  writes each frame as two `write_all` calls and never sets `TCP_NODELAY`, so
-  Nagle's algorithm waits on the peer's 40 ms delayed ACK, once each way. Every
-  option below runs at about 12 calls/s until that is fixed
-  ([Performance](#performance)).
+- **The blocking `Tcp` used to stall every call by about 80 ms**
+  ([runtime#134](https://github.com/ComlineProject/runtime/issues/134), fixed
+  2026-12-19). It wrote each frame as two `write_all` calls and never set
+  `TCP_NODELAY`, so Nagle's algorithm waited on the peer's 40 ms delayed ACK,
+  once each way. It now sets `TCP_NODELAY` and writes a frame at once, so the
+  options below aren't held back by it ([Performance](#performance)).
 
 ## Three parts
 
@@ -176,7 +176,7 @@ outright that a `Connection` is `!Send`, not only where to go instead.
 
 ## Performance
 
-Measured on `3d0c1b3` over localhost TCP: `count()` in a loop, 40,000 calls,
+Measured on `3d0c1b3`, before that fix, over localhost TCP: `count()` in a loop, 40,000 calls,
 median of 3 runs, client and server sharing 4 cores. Calls per second, with the
 median latency in brackets:
 
@@ -186,9 +186,11 @@ median latency in brackets:
 | 4 | 21,100 (166 µs) | 20,300 (176 µs) | 67,700 (45 µs) | 69,900 (44 µs) |
 | 16 | 19,600 (737 µs) | 19,600 (736 µs) | 72,700 (168 µs) | 99,600 (125 µs) |
 
-All blocking columns set `TCP_NODELAY` on both ends. With the defaults, every
-blocking variant runs at **12 calls/s (82 ms a call)**, against 26,000 for the
-async driver's tokio `Tcp` (runtime#134). Peak client memory was 3.5–4.8 MB
+All blocking columns set `TCP_NODELAY` by hand on both ends, which the runtime's
+`Tcp` does itself since the fix. Without it, every blocking variant ran at
+**12 calls/s (82 ms a call)**, against 26,000 for the async driver's tokio `Tcp`
+(runtime#134). The table hasn't been measured again since, and writing a frame at
+once may raise the blocking columns. Peak client memory was 3.5–4.8 MB
 blocking and 4.4–5.6 MB async.
 
 - **Closures cost nothing over the enum.** Part 3 is free.
