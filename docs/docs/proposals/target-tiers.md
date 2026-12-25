@@ -19,12 +19,18 @@ release pipeline depend on every target.
   `x86_64-unknown-linux-gnu`, builds `no_std` with `alloc` and with
   `alloc,jsonrpc` for `wasm32-unknown-unknown`, and builds and tests the FFI
   crate on Windows, macOS (arm64) and Linux arm64.
-- **Nothing else is checked, and nothing says which targets are supported.**
-- **That has already let a bug through.** With `alloc`, the runtime doesn't
-  compile without atomic read-modify-write
+- **Two report-only workflows go further,** on every push to `main`:
+    - `targets.yml` (since 2026-12-23,
+      [runtime#141](https://github.com/ComlineProject/runtime/issues/141)) builds
+      the feature sets below on `thumbv6m`, `riscv32imc`, `thumbv7em`, `s390x`
+      and AVR.
+    - `reports.yml` runs the conformance vectors on `s390x`, `powerpc`, `armv5te`,
+      `i586` and `wasm32-wasip1`, under emulation where it's needed.
+- **Nothing says which targets are supported,** or what those results promise.
+- **Checking only the gating set has already let a bug through.** With `alloc`,
+  the runtime didn't compile without atomic read-modify-write
   ([runtime#140](https://github.com/ComlineProject/runtime/issues/140)).
-  `wasm32` has atomics, so CI couldn't notice. Checked 2026-12-15 on the
-  pinned 1.99.1:
+  `wasm32` has atomics, so CI couldn't notice. On 2026-12-15, with 1.99.1:
 
   | Target | Lacks | none | `alloc` | `alloc,jsonrpc` |
   |---|---|---|---|---|
@@ -32,6 +38,10 @@ release pipeline depend on every target.
   | `thumbv6m-none-eabi` | atomic read-modify-write | ok | **fails** | **fails** |
   | `riscv32imc-unknown-none-elf` | atomic read-modify-write | ok | **fails** | **fails** |
   | `s390x-unknown-linux-gnu` | little-endian byte order | ok | ok | ok |
+
+  Fixed 2026-12-23: all of them build. On the two without atomic
+  read-modify-write, `alloc` needs the application to say how to do one, with a
+  feature of `portable-atomic`.
 
 - **Generated code isn't `no_std` yet**
   ([comline-rust#83](https://github.com/ComlineProject/comline-rust/issues/83)),
@@ -48,8 +58,9 @@ Modelled on [Rust's platform support](https://doc.rust-lang.org/rustc/platform-s
 | **3** | None | Not checked | Nothing |
 
 - **A claim is a target and a feature set,** not a target alone:
-  `thumbv6m-none-eabi` is fine with no features and not with `alloc`. Each
-  tier lists the feature sets it checks per target.
+  `thumbv6m-none-eabi` builds as it is with no features, and with `alloc` only
+  once the application picks a `portable-atomic` feature. Each tier lists the
+  feature sets it checks per target, and what they need.
 - **Tier 2 is proven, not promised.** Its results are public (the
   [Observatory](project-dashboard.md)), so a user can see that a target was
   checked and when it last passed. It never holds back a release.
@@ -66,13 +77,18 @@ runtime could break that no other target does:
 | Atomic read-modify-write | `thumbv6m-none-eabi`, `riscv32imc-unknown-none-elf` (one Arm, one RISC-V) |
 | An OS (with atomics) | `thumbv7em-none-eabi` |
 | Little-endian byte order | `s390x-unknown-linux-gnu` |
+| 32-bit or wider pointers | `avr-none` |
 
-Later candidates: 16-bit pointers, and no floating-point unit (once generated
-code is `no_std`, as it decides whether `f32` and `f64` compile).
+Later candidate: no floating-point unit (once generated code is `no_std`, as it
+decides whether `f32` and `f64` compile).
 
 Only targets for which Rust ships a prebuilt `core` qualify, so Tier 2 needs
 no nightly and no `build-std`. `armebv7r-none-eabi` and the like are Tier 3
-until then.
+until then. AVR is the one exception `targets.yml` makes, for its 16-bit
+pointers: it's built on a pinned nightly, and with `alloc` only
+against a changed copy of `serde_core`
+([runtime#199](https://github.com/ComlineProject/runtime/issues/199)). Whether
+that counts as Tier 2 is [open](#open-questions).
 
 ### Moving between tiers
 
@@ -95,14 +111,13 @@ Three levels, cheapest first:
    (QEMU for the microcontrollers, `qemu-user` for `s390x`). The only level
    that proves byte order end to end.
 
-**Proposed:** start at 1
-([runtime#141](https://github.com/ComlineProject/runtime/issues/141)), add 2
-for the microcontrollers, and 3 for `s390x` first, where byte order matters
-most.
+**Where it is:** `targets.yml` does 1, and `reports.yml` does 3 for `s390x`, where
+byte order matters most, and for the four others it lists. **Proposed next:** 2,
+for the microcontrollers.
 
 ## Reporting
 
-- **Now:** Tier 2 as its own workflow (`targets.yml`). The Observatory's
+- **Now:** Tier 2 builds in a workflow of their own (`targets.yml`). The Observatory's
   `runtime-ci` source reads every workflow on `main`, so it gets a pass and
   fail history with no change to the Observatory.
 - **If that isn't enough:** a report kind per target and feature set, shown
@@ -121,6 +136,7 @@ target triple decides, not the consumer.
 
 ## Open questions
 
+- **Whether AVR is Tier 2,** when it needs nightly and a changed dependency.
 - **Who answers a red Tier 2 result,** and how long it may stay red.
 - **Whether release notes list Tier 2 results** at the release's commit.
 - **Generated code:** its Tier 2 set once comline-rust#83 lands, and whether
@@ -132,10 +148,9 @@ target triple decides, not the consumer.
 
 ## What it touches
 
-- **Runtime:** the fix for
+- **Runtime:** linking a binary per microcontroller target. The fix for
   [runtime#140](https://github.com/ComlineProject/runtime/issues/140) and the
-  Tier 2 workflow
-  ([runtime#141](https://github.com/ComlineProject/runtime/issues/141)).
+  Tier 2 workflow are in.
 - **Generators:** a Tier 2 set for generated code, after comline-rust#83.
 - **Observatory:** nothing at first; a report kind if the verdict isn't enough.
 - **Docs:** a reference page listing each tier's targets and feature sets, once
