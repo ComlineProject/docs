@@ -75,7 +75,7 @@ formatting.
 language repo, one at a time — the same cross-repo coordination this layout was
 meant to avoid, just moved from the runtime side to the codegen side.
 
-**The CLI depends on a crate from every language repo.** `comline generate` has
+**The CLI depends on a crate from every language repo.** `comline generation` has
 to know about all of them, so the CLI pulls N generator crates from N repos, and
 a release of any one of them can move the CLI's lockfile.
 

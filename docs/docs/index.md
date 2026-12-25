@@ -16,7 +16,7 @@ same family as [Protocol Buffers](https://protobuf.dev/),
 
 ```mermaid
 flowchart LR
-    S["schema<br/>.ids files"] --> C["comline build<br/>check and freeze"]
+    S["schema<br/>.ids files"] --> C["comline package build<br/>check and freeze"]
     C --> V[("version history<br/>.comline/")]
     C --> G["comline generation"]
     G --> R["Rust code"]
@@ -36,7 +36,7 @@ package enforces on itself ([settings](./guides/idl/settings.md)).
 
 ### [Versions you don't write by hand](./reference/versioning.md)
 
-`comline build` compiles the schemas into a frozen
+`comline package build` compiles the schemas into a frozen
 [intermediate representation](./guides/ir/index.md) and stores it in
 `.comline/`, an append-only history. The version number follows from what
 changed since the last release, so a breaking change can't ship as a patch.

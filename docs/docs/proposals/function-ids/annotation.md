@@ -32,7 +32,7 @@ protocol LoginServerbound {
 
   | Value | Effect |
   |---|---|
-  | `write` | `comline build` gives every function without `@id` the next free id, **writes `@id` into the source**, and prints what it wrote |
+  | `write` | `comline package build` gives every function without `@id` the next free id, **writes `@id` into the source**, and prints what it wrote |
   | `require` | a function without `@id` is a build error; packet envelopes imply this |
   | `off` | ids are optional; comline.call falls back to position, as today |
 
@@ -47,7 +47,7 @@ protocol LoginServerbound {
 
   - **For comline.call, ids are tied to stabilisation.** During `0.x`, reordering is
     breaking but only a minor bump, and nothing edits sources unasked. When
-    `comline release 1.0`
+    `comline package release 1.0`
     ([cli#82](https://github.com/ComlineProject/cli/issues/82)) stabilises the
     package, it assigns ids to every function, writes them into the source,
     and switches the setting to `write`. From then on new functions get ids on

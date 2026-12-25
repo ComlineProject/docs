@@ -401,7 +401,7 @@ Some cases aren't on a protocol:
   ```
 
 - **Lowering a bump:** a decision about one release, made with
-  `comline release --lower … --reason "…"` and stored on the release record
+  `comline package release --lower … --reason "…"` and stored on the release record
   ([Builds and releases](schema-compatibility.md#builds-and-releases)), not in
   `config.idp`.
 - **A consumer's acceptance,** under the dependency in its own `config.idp`:

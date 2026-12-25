@@ -25,7 +25,7 @@ All four are in scope:
 |---|---|---|
 | **core** (dependencies) | A `Git` dependency is fetched by the system `git` into a per-package `.comline/deps-cache/`. `Registry` sources exist in the config (with `hash` and `signature`) but nothing resolves them. | Pins are exact commits, and a checkout is reused. A mode that never fetches exists, which the language server uses. A declared `hash` (blake3 of the dependency's compiled content) is checked; without one, core warns and trusts the fetch. |
 | **cli** | `check`, `add` and `build` fetch through core. It installs only with `cargo install --path .`: no release binaries, checksums or signatures. | Generators are built in, or local executables and `.wasm` files: nothing is downloaded. |
-| **language server** | None. | It never fetches, and says "isn't fetched yet — run `comline check`". |
+| **language server** | None. | It never fetches, and says "isn't fetched yet — run `comline package check`". |
 | **generated code** | Rust depends on `comline-runtime` by a git rev; TypeScript on `@comline/runtime` from npm. | Otherwise self-contained. |
 | **runtime** | None beyond the peer it's given. | Fits air-gapped deployment as it is. |
 | **specification** | The vendoring scripts clone from GitHub, only when a developer runs them. | Copies are committed, pinned and checked. |

@@ -163,7 +163,7 @@ type GeneratorFn = fn(&GenRequest) -> Result<Vec<GeneratedFile>>;
 
 This is the crisp part of the boundary. See
 [Generator output contract](generation.md#generator-output-contract) for the
-history and the settled edges (paths, `comline clean`, no file-kind tag).
+history and the settled edges (paths, `comline generation clean`, no file-kind tag).
 
 ## 4 — Core-runtime API and the generated protocol
 
@@ -223,7 +223,7 @@ Still open, to fix as part of this design:
 
 ### 4.2 — The generated protocol
 
-*Built for Rust — `comline-codegen-rust`'s `code` / `lib` output ([comline-rust#2](https://github.com/ComlineProject/comline-rust/pull/2)); a `tests/compiles.rs` generates a protocol crate and `cargo build`s it against `comline-runtime`. The full pipeline is exercised end to end in `cli` ([cli#24](https://github.com/ComlineProject/cli/pull/24)): a `.comline` schema → the real `comline generate` binary → the crate compiled against `comline-runtime` → a `ChatClient` ⇆ `ChatDispatcher` round-trip over `duplex()` (request/response, a typed raised error, a one-way notify).*
+*Built for Rust — `comline-codegen-rust`'s `code` / `lib` output ([comline-rust#2](https://github.com/ComlineProject/comline-rust/pull/2)); a `tests/compiles.rs` generates a protocol crate and `cargo build`s it against `comline-runtime`. The full pipeline is exercised end to end in `cli` ([cli#24](https://github.com/ComlineProject/cli/pull/24)): a `.comline` schema → the real `comline generation` binary → the crate compiled against `comline-runtime` → a `ChatClient` ⇆ `ChatDispatcher` round-trip over `duplex()` (request/response, a typed raised error, a one-way notify).*
 
 - **Borrowed str args** ([comline-rust#3](https://github.com/ComlineProject/comline-rust/pull/3)) — a `str` arg decodes borrowed: `<Proto><Fn>Params<'a> { #[serde(borrow)] name: &'a str }`, trait/client take `&str`. Array-of-string args, nested struct args and all return/data types are still owned (threading `<'a>` through the data types forces an owned/borrowed split on returns).
 - **One-way** ([comline-rust#4](https://github.com/ComlineProject/comline-rust/pull/4) + [runtime#6](https://github.com/ComlineProject/runtime/pull/6)) — `_return: None` generates fire-and-forget: trait method `fn f(&self, …);` (no `Result`, no error enum), the dispatcher writes no `Envelope`, the client method is `-> Result<(), RuntimeError>` over `Client::notify`. `_return: Some(KindValue::Unit)` stays request/response with an empty ack.
@@ -528,7 +528,7 @@ order; a stateful protocol declares `ordered`, a throughput-oriented one opts
 into concurrent.
 
 Optionally, a `default_wire = "msgpack"` hint in the package — advisory, for
-tooling and `comline new`, not a constraint.
+tooling and `comline package new`, not a constraint.
 
 This wants its own design pass before `comline-rust`, and it adds a config
 `FrozenUnit` on the §2 side.

@@ -32,7 +32,7 @@ keyed by it. The rules for IR follow from that.
 
 - **Migrate on read, never rewrite what is published.** A published archive is addressed by its hash, and perhaps
   signed. Rewriting it is making another artifact. A consumer that meets an archive whose store is in an older
-  format reads it through an in-memory migration, as `comline diff` reads an old local store. Its result, if cached, is
+  format reads it through an in-memory migration, as `comline store diff` reads an old local store. Its result, if cached, is
   cached beside the archive and keyed by the archive's hash and the target format.
 - **An archive says its format outside its payload,** in its manifest, so that a consumer can refuse a newer one
   without decoding it, with the same error as a local store: the format, and the comline that reads it.

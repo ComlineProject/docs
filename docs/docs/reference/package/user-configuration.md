@@ -543,7 +543,7 @@ built-in defaults → [generate] → [[generate.target]] → COMLINE_GENERATE_* 
 `comline.toml` has a JSON Schema, served at
 `https://comlineproject.github.io/docs/schemas/comline-toml/0.x.json`. With it an
 editor completes keys, checks values, and shows each key's description on hover.
-`comline new` writes the pointer as the first line of the file:
+`comline package new` writes the pointer as the first line of the file:
 
 ```toml
 #:schema https://comlineproject.github.io/docs/schemas/comline-toml/0.x.json

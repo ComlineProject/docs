@@ -7,7 +7,7 @@ TypeScript not yet (4d)
 A **validator** is a named, parameterised check attached to a
 [struct](../guides/idl/structure.md) or [error](../guides/idl/error.md) field, or
 to a `type` alias. The declaration, its `validate` block, and the `@validators`
-annotation parse, freeze into structured IR, and are checked at `comline build`
+annotation parse, freeze into structured IR, and are checked at `comline package build`
 time — unknown validator, bad keyword arg, undeclared `params.*` reference all
 fail the build. Generated Rust runs them; the user guide's
 [validators page](../guides/idl/validator.md#in-generated-code) describes what
@@ -81,7 +81,7 @@ struct Message {
 1. **Well-formedness (compile time).** Done (core#37–40): `@validators` names a
    real validator, keyword args are real properties with matching literal types,
    `validate` blocks reference only `value.*` / declared `params.*`. Gated on
-   `comline build`.
+   `comline package build`.
 2. **The actual check (run time).** `StringBounds(min_chars = 3)` on a field runs
    when a message is decoded — emitted into generated code / enforced by the
    [runtime](../guides/runtime/index.md), the layer that does serialization.
@@ -296,7 +296,7 @@ validate_on_decode = "collect"
   dependencies, so there isn't one. Either way codegen must emit **panic-safe**
   checks — an assert that indexes past what an earlier assert guards has to
   evaluate to *failure*, not crash.
-- **Unsupported `value` accessor.** A `comline build` error at the validator,
+- **Unsupported `value` accessor.** A `comline package build` error at the validator,
   checked against its `for` targets (see the
   [accessor table](#proposed-generated-shape-rust)). `length` is an attribute
   of the types that have one; on a type that doesn't, the schema never

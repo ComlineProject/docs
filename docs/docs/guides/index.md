@@ -13,14 +13,14 @@ flowchart LR
     IDS --> P
     P --> I["resolve imports<br/>and dependencies"]
     I --> V["validate"]
-    V -->|"comline build"| F["freeze"]
+    V -->|"comline package build"| F["freeze"]
     F --> CAS[(".comline/<br/>version history")]
     V -->|"comline generation"| G["generate"]
     TOML["comline.toml<br/>where code goes"] --> G
     G --> OUT["generated/"]
 ```
 
-`comline check` stops after validating. `comline build` freezes a version;
+`comline package check` stops after validating. `comline package build` freezes a version;
 `comline generation` writes code without freezing anything.
 
 ## 1. Write a schema
@@ -29,7 +29,7 @@ A package is a directory with a manifest (`config.idp`) and one or more `.ids`
 [schema](idl/index.md) files under `src/`:
 
 ```
-comline new my-api      # scaffold config.idp + comline.toml + src/main.ids
+comline package new my-api      # scaffold config.idp + comline.toml + src/main.ids
 ```
 
 A schema declares [structs](idl/structure.md), [enums](idl/enum.md),
@@ -41,14 +41,14 @@ how they're checked and generated.
 
 ## 2. Check and build
 
-`comline check` parses, resolves imports and validates. `comline build` does
+`comline package check` parses, resolves imports and validates. `comline package build` does
 that and then **freezes** the result into an
 [intermediate representation](ir/index.md), stored in the
 [content-addressable store](ir/cas.md) under `.comline/` as a new commit in an
 append-only chain.
 
 Each build is a pre-release version leading to the next release;
-`comline release` creates that version, bumped by the largest change since the
+`comline package release` creates that version, bumped by the largest change since the
 last one. See [Versioning rules](../reference/versioning.md).
 
 ## 3. [Generate code](codegen/generating-code.md)

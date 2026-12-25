@@ -79,7 +79,7 @@ the other target options, such as `timeout`.
 
 !!! tip "A new language"
     This is the way in for a language the CLI has no built-in generator for.
-    `comline generation` works, but `comline build` refuses a package that
+    `comline generation` works, but `comline package build` refuses a package that
     declares a language its own build can't check. Keep the default
     `package_versions = "latest"`, which generates from the working tree and
     needs no build.

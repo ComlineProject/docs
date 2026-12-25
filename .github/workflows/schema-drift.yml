@@ -1,7 +1,7 @@
 name: Schema drift
 
 # `docs/docs/schemas/comline-toml/0.x.json` is served on the site as the
-# `comline.toml` JSON Schema, which `comline new` points a `#:schema` line at.
+# `comline.toml` JSON Schema, which `comline package new` points a `#:schema` line at.
 # It is a copy: generation derives it from `comline_codegen::config`.
 # `docs/docs/schemas/doc-model/1.json` is the documentation model's schema,
 # a copy of core's `schemas/doc-model.json`. This checks both copies still

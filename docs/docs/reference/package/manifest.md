@@ -54,16 +54,16 @@ settings = {
 | Key | Value | Details |
 |---|---|---|
 | `congregation` | the package's name | Renaming it is fine: `id` is what identifies the package. |
-| `id` | 32 lowercase hex digits, random | The package's identity. `comline new` writes it, and `comline build` adds one to a package without it. A copy of the package must change it. Changing it is a major change. See [Compatibility facts](../versioning.md#compatibility-facts). |
+| `id` | 32 lowercase hex digits, random | The package's identity. `comline package new` writes it, and `comline package build` adds one to a package without it. A copy of the package must change it. Changing it is a major change. See [Compatibility facts](../versioning.md#compatibility-facts). |
 | `specification_version` | an integer: `1`, the only edition so far | **Required.** The [edition](../versioning.md#editions) of the schema language the files are written in. Leaving it out, or naming an edition this Comline doesn't know, is an error with a fix that `comline fix` applies. |
-| `code_generation` | `{ languages = { <language>#<version> = {} ... } }` | The languages the package can be generated as, each with the oldest toolchain its output must build on. `comline build` proves each one. See [Language versions](../../guides/codegen/generating-code.md#language-versions). |
+| `code_generation` | `{ languages = { <language>#<version> = {} ... } }` | The languages the package can be generated as, each with the oldest toolchain its output must build on. `comline package build` proves each one. See [Language versions](../../guides/codegen/generating-code.md#language-versions). |
 | `wire` | `{ format = "..." envelope = "..." handshake = "..." declares = { ... } }`, every key optional | Everything about the wire, in one place. `format` and `envelope` are what every protocol uses unless it says otherwise: defaults `comline.packed@1` and `comline.call@3` ([Wire defaults](../../guides/packages/index.md#wire-defaults)). `handshake` is what a protocol with no `@handshake` runs before its first call: `"comline.handshake@1"`, `"comline.handshake@2"` or `"none"`, or `{ name = "comline.handshake@2" scope = "package" }` to set [its parameters](../wire/handshakes/comline.handshake@2.md#parameters); default `comline.handshake@2`, or `comline.handshake@1` in a package whose protocols aren't all on `comline.call@3` ([Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee)). `declares` is the formats, envelopes and handshakes this package defines, by name ([Wire](../../developer/extending/wire.md)). |
 | `dependencies` | a dictionary of entries by name | Other packages this one imports, from a path or a git commit, each optionally pinned by `hash`, and what it accepts of their [`@unverified`](../../guides/idl/protocol.md#giving-up-a-guarantee) protocols ([`accept_unverified`](#accepting-a-dependencys-unverified-protocols)). See [Dependencies](../../guides/packages/index.md#dependencies). |
 | `settings` | a dictionary, or `<dependency>::settings::<Preset>` | The package-wide authoring policy every schema starts from. See [Settings](../../guides/idl/settings.md). |
 | `publish_registries` | a dictionary of registries by name | Where the package can be published. Planned; see [Publishing](../../guides/packages/index.md#publishing). |
 
 An unknown key, a value of the wrong kind, or a dependency that doesn't
-resolve fails `comline check` and `comline build`, and the editor reports it
+resolve fails `comline package check` and `comline package build`, and the editor reports it
 as you type.
 
 ## Accepting a dependency's `@unverified` protocols
@@ -133,7 +133,7 @@ What the build does with it:
 
 ## What's frozen, and what changes the version
 
-`comline build` lowers the manifest to IR units and stores them with every
+`comline package build` lowers the manifest to IR units and stores them with every
 version, so a version carries its own declarations. A change to the manifest
 counts like a schema change; the rules are in
 [Manifest changes](../versioning.md#manifest-configidp-changes).

@@ -279,7 +279,7 @@ beside the schema files.
 - **The envelope and handshake** follow the package: JSON-RPC connections use
   `JsonRpcEnvelope`, and `@handshake = "none"` skips the handshake. If the
   connection protocols disagree on either, there is no single connection to
-  set up, so these helpers aren't generated and `comline generate` warns why.
+  set up, so these helpers aren't generated and `comline generation` warns why.
 
 ### Per-protocol helpers
 
@@ -325,7 +325,7 @@ In the order it would be built:
 5. **cli**:
    - `default_envelope` becomes an error;
    - the format reaches the generators;
-   - `comline new` writes a commented `wire` entry.
+   - `comline package new` writes a commented `wire` entry.
 6. **simulator** and **playground**: `comline.call@2` frames, the resolved
    envelope read from the IR, and `comline.packed@1` among the formats (the default),
    encoded from the schema's types.

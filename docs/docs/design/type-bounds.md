@@ -116,7 +116,7 @@ receivers. Adopting a maximum is breaking too, accepted before 1.0.
 - **Enforced by default.** `validate_on_decode` defaults to `collect`; turning it
   off is an explicit give-up with a reason, `validate_on_decode = { off = "why" }`
   in `comline.toml`. A bare `"off"` is refused, and the give-up shows in
-  `comline generate` and `comline inspect`.
+  `comline generation` and `comline inspect`.
 - **std gains** `NonEmpty`, `MinChars`, `MinItems` and `IntRange`.
   `StringBounds.max_chars` defaults to `u32::MAX`, then is deprecated.
 - **Generators build the std minimum validators into the decoder,** at a

@@ -153,9 +153,9 @@ and stays reserved because codes are never reused.
 - **Every package needs an `id`.** `comline.handshake@3` identifies each package by its
   id, and a dependency built without one can't join.
 - **Releases only, for releases.** Numbers are
-  [bound at release](../../reference/versioning.md#number). `comline generate`
+  [bound at release](../../reference/versioning.md#number). `comline generation`
   takes a dependency's numbers from its pinned version, and warns when that
-  version is a pre-release. `comline release` refuses a dependency at a
+  version is a pre-release. `comline package release` refuses a dependency at a
   pre-release version whose protocols are on its connection, because
   [consumers only see releases](../schema-compatibility.md#builds-and-releases).
 

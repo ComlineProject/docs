@@ -6,12 +6,12 @@ comline inspect [--json]
 
 `comline inspect` shows what each protocol speaks on the wire and which
 [guarantees](../../../guides/idl/protocol.md#giving-up-a-guarantee) it keeps. Like
-`comline check`, it compiles the package and writes nothing to `.comline/`.
+`comline package check`, it compiles the package and writes nothing to `.comline/`.
 
 It reads the latest build's facts from `.comline/`, so it first checks the
 store's [IR format stamp](../../../guides/ir/cas.md#the-ir-format-stamp). A store
 written in another IR format is refused, exiting `2`, with a hint to run
-`comline build`, which rebuilds it in the current format. A project never built
+`comline store migrate` or `comline store reset`. A project never built
 has no store to check, and shows no facts.
 
 ## What it shows
@@ -42,7 +42,7 @@ A dependency's protocol shows its own package's defaults, not yours.
 
 ### Why a guarantee is given up
 
-The causes are core's, the same ones `comline check` reports:
+The causes are core's, the same ones `comline package check` reports:
 
 - `handshake `none``: no handshake, so neither agreement is checked.
 - `handshake `<name>` doesn't establish it`: the handshake's profile doesn't
@@ -61,7 +61,7 @@ A consumer accepts what a dependency's `@unverified` protocol gives up under
 that dependency in its own `config.idp` (`accept_unverified`). So:
 
 - For a **dependency's** protocol, you're the consumer. It shows
-  `accepted by <your package>`, or `not accepted`, which `comline check`
+  `accepted by <your package>`, or `not accepted`, which `comline package check`
   refuses.
 - For your **own** protocols, the consumers are other packages, which this
   one can't see. It shows that acceptance is up to each consumer.
@@ -178,5 +178,5 @@ from disk for it, so it reflects the last save.
 
 A dependency's compatibility facts aren't shown: they belong to its own
 package. Comparing the facts of two packages or versions is left to
-`comline diff` and to the handshake
+`comline store diff` and to the handshake
 ([runtime#15](https://github.com/ComlineProject/runtime/issues/15)).

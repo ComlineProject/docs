@@ -8,24 +8,24 @@ lives in the [content-addressable store](../guides/ir/cas.md).
 
 **Builds** record history; **releases** are the versions consumers see.
 
-- **`comline build`** compares the schemas against the last *release* and
+- **`comline package build`** compares the schemas against the last *release* and
   records a build under a pre-release version: the release it leads to, plus
   a count of builds since the last release. After `0.1.0`, a build adding a
   feature is `0.1.1-dev.1`; a breaking change in the next build makes it
   `0.2.0-dev.2`. The build reports the next release and what calls for it.
   Changes that cancel out between releases cancel out in the bump too. A build
   that changes nothing adds no commit.
-- **`comline release`** builds, then creates the version from the **highest
+- **`comline package release`** builds, then creates the version from the **highest
   bump since the last release**. It records the computed bump, the applied
   one and any reason with the release. The first release is `0.1.0`.
 - **`--raise <level> --reason "…"`** releases a higher bump than the schema
   shows, for a behaviour change it can't express. A raise the changes already
   reach is recorded as covered, its reason kept as a note. The bump is never
   lowered.
-- **`comline release 1.0`** makes a `0.x` package stable, after saying what
+- **`comline package release 1.0`** makes a `0.x` package stable, after saying what
   that commits to.
 
-`comline diff <old> <new>` runs the same comparison between any two stored
+`comline store diff <old> <new>` runs the same comparison between any two stored
 versions, builds or releases, on demand.
 
 ## Before 1.0
@@ -190,7 +190,7 @@ version — but only the parts that describe the schema API:
 | `PublishRegistry` | any | **none** — publish metadata |
 | `Namespace` | changed | **not a bump** — renaming the package is a new package |
 
-`comline build` and `comline diff` print every change: the package's own,
+`comline package build` and `comline store diff` print every change: the package's own,
 each dependency's within reach, the config's, and the bump they call for.
 
 ## Editions
@@ -201,7 +201,7 @@ are written in: `specification_version = 1`. Edition 1 is the language at
 
 - **Every package names one.** Leaving it out, or naming an edition this
   Comline doesn't know, is an error (`edition::missing`, `edition::unknown`)
-  pointing at the line, with a fix. `comline new` writes the newest.
+  pointing at the line, with a fix. `comline package new` writes the newest.
 - **A change that would break schemas already written ships in a new
   edition:** a keyword or type renamed or removed, a default changed. A
   package keeps its edition's behaviour until it moves.
@@ -285,10 +285,10 @@ version's facts, never in the schema.
   re-added item gets a new number. A renamed protocol keeps its number.
 - **Generated without a build.** `comline generation` takes the numbers from
   the last build when the schemas haven't changed since. Otherwise it works
-  them out as the next `comline build` would, against the last release and
+  them out as the next `comline package build` would, against the last release and
   every retired number, and writes nothing. A package that was never built
   generates too. Like a build's, those numbers are provisional until
-  `comline release`.
+  `comline package release`.
 
 **`@id = N`** (decimal, 0 to 65535) on a protocol or a function writes its
 number out. It's optional: Comline numbers everything anyway.
@@ -319,7 +319,7 @@ a `0.x` minor release, so a line names a `0.x.0` version.
   the line `0.2.0`.
 - Both are computed against the last release, not build by build, so a
   change a later build undoes doesn't count.
-- If `comline release` makes a different version than the builds led to (a
+- If `comline package release` makes a different version than the builds led to (a
   raised bump, or `release 1.0`), the facts are renamed to the version
   released. A raise isn't a break, so it moves no line, but a function added
   since the last release gets the raised version as its since.
@@ -390,8 +390,9 @@ reproducible.
 
 Nothing else holds this history — there is no `publish` yet — so losing
 `.comline/` means the next build starts over at `0.1.0-dev.1`, with no undo.
-`comline generation clean` leaves it alone; only **`comline reset`** deletes it, behind a
-typed confirmation (or `--force`). See
+`comline generation clean` leaves it alone. **`comline store reset`** starts a
+new history, after a confirmation (or `--force`): it moves `.comline/` aside to
+`.comline.format-N.bak/`, and only `comline store prune` deletes that backup. See
 [the `clean` / `reset` split](../design/ir-generation.md#the-clean-reset-split).
 
 ## Design notes

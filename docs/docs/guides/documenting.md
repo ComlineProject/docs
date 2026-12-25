@@ -57,14 +57,14 @@ docs/api/markdown/
 └── unreleased/     # the working tree, when it differs from the last build
 ```
 
-Before the first `comline build`, `unreleased/` is the only version. Each
+Before the first `comline package build`, `unreleased/` is the only version. Each
 version's folder has these pages:
 
 | File | What's on it |
 |  --- |      ---     |
 | `index.md` | The package's name and version, its `config.idp` header, a table of its modules, and a table of its dependencies. |
 | `<module>.md` | One per schema (`types::user` is `types/user.md`): its header, a table of what it declares, then each declaration with its docs, annotations, fields, arguments, variants, and each protocol's wire summary, the same table the editor's hover and `comline inspect` show. |
-| `changelog.md` | What changed, as `comline diff` reports it: each change's severity and a short title, then the old and new IDL lines as a `diff` block. A release shows everything since the previous release; a dev build what changed since the build before it, with a link to everything since the last release. |
+| `changelog.md` | What changed, as `comline store diff` reports it: each change's severity and a short title, then the old and new IDL lines as a `diff` block. A release shows everything since the previous release; a dev build what changed since the build before it, with a link to everything since the last release. |
 | `nav.yml` | The pages as a `nav` list for mkdocs or zensical. |
 
 Every declaration has an anchor, its name in lowercase (`api.md#order`), and a
@@ -121,7 +121,7 @@ before the first release.
   differ. Tick two to see what changed between them, grouped by declaration and
   labelled major, minor or patch. Tick more to see a grid of every declaration
   and member, with its type or signature in each version. The labels are the
-  same ones `comline diff` gives, computed when the docs are rendered.
+  same ones `comline store diff` gives, computed when the docs are rendered.
 
 Nothing loads from the network: the stylesheet, the search index and the
 version data are files in the folder, and every link is relative. To make HTML
@@ -133,7 +133,7 @@ the default, or to write several formats in one run, list them under `[doc]` in
 formats = ["html", "markdown"]
 ```
 
-The site is generated, so a new project's `.gitignore` (from `comline new`)
+The site is generated, so a new project's `.gitignore` (from `comline package new`)
 leaves out `docs/api/html/`.
 
 ### Dependencies

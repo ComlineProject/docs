@@ -209,7 +209,7 @@ protocol Events {
   (`chat.Events/message`). Each side looks a method up among the protocols
   it provides.
 - **Bare names have to be unique on each side.** Two JSON-RPC protocols one
-  side provides, both with a `send`, can't be told apart, and `comline build`
+  side provides, both with a `send`, can't be told apart, and `comline package build`
   refuses them. Qualify either.
 - **A one-way call is a JSON-RPC notification:** it has no `id`, and nothing
   is sent back.
@@ -279,11 +279,11 @@ Take three packages: `c`'s protocol `Orders` takes an `Order` whose `blob` is an
 `Upload` of `b`, whose `data` is a `Blob` of `a`, and `a`'s `Blob` is a `u8[]`
 with no maximum. `c` marks `Orders` `@unverified`, and a package depending on
 `c` has accepted that. Then `b`'s `Upload` gains a `thumb`, also a `Blob`.
-`comline check` stops, although `bounded_size` was accepted, because a new chain
+`comline package check` stops, although `bounded_size` was accepted, because a new chain
 reaches the cause; `comline deps accept` shows both chains and writes them:
 
 ```
-$ comline check
+$ comline package check
 error validation failed:
 
 dependency 'c':

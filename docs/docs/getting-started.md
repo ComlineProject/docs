@@ -4,7 +4,7 @@
 ## Create a project
 
 ```shell
-comline new my-api
+comline package new my-api
 cd my-api
 ```
 
@@ -42,12 +42,12 @@ characters. To set one for the whole package instead, see
 ## Build
 
 ```shell
-comline build
+comline package build
 ```
 
 This compiles and validates the schemas, then freezes the result as a build,
 `0.1.0-dev.1`, in a content-addressable store under `.comline/`. Builds lead up
-to a release; when you want a version consumers see, run `comline release`
+to a release; when you want a version consumers see, run `comline package release`
 (the first is `0.1.0`), and later releases
 [take the bump automatically](reference/versioning.md) from the largest change
 since the last one.
@@ -55,7 +55,7 @@ since the last one.
 Validate without freezing — safe for editors and pre-commit hooks:
 
 ```shell
-comline check
+comline package check
 ```
 
 ## Generate code

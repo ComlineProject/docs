@@ -132,7 +132,7 @@ migration is not a rebuild, and a version that was released as `0.4.0` was.
 ### The first build after a migration
 
 A migrated head lacks what the current core knows, so a fresh build of the unchanged working tree differs from it,
-by exactly the unknowns. Without care, the first `comline build` makes a commit, with a bump of at least a patch, to
+by exactly the unknowns. Without care, the first `comline package build` makes a commit, with a bump of at least a patch, to
 say that nothing changed.
 
 **Proposed:** the build's "same as before" test compares **modulo unknown**: if the working tree equals the head at

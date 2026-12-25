@@ -4,7 +4,7 @@
 - `comline.toml`: `comline_codegen::config` is the source of truth; generation
   derives `schemas/comline-toml.json` from it and drift-checks that file there.
   This repo serves a copy at `/schemas/comline-toml/0.x.json`, because
-  `comline new` writes that URL into a fresh `comline.toml` as a `#:schema`
+  `comline package new` writes that URL into a fresh `comline.toml` as a `#:schema`
   line.
 - The documentation model: core's `comline_core::doc` derives
   `schemas/doc-model.json` (its `$id` is this site's

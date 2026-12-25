@@ -191,7 +191,7 @@ An official generator:
   the playground;
 - **is compiled into the CLI** behind a `gen-<lang>` cargo feature, which
   means the CLI checks a package's declared versions against it at
-  `comline build`.
+  `comline package build`.
 
 How a new language is accepted as official isn't written down yet. Until it
 is, start with a [proposal](../../proposals/index.md). A generator already

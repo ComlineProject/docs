@@ -85,7 +85,7 @@ which is now what puts a consumer's output in the consumer's tree.
 
 ### Generation never builds the package
 
-In Comline, `comline build` doesn't produce a compile artifact. It freezes
+In Comline, `comline package build` doesn't produce a compile artifact. It freezes
 the package: compiles it, decides the version bump, and appends a commit to
 `.comline/`, the package's authoritative history. Building creates versions,
 so only the author builds:
@@ -106,7 +106,7 @@ package's `.comline/` and don't write to it. A package that has never been
 built has no past versions, and asking for one is an error:
 
 ```text
-error: `../api` has no committed versions: run `comline build` there first
+error: `../api` has no committed versions: run `comline package build` there first
 ```
 
 Caching a compiled package by content hash would be a valid optimisation
@@ -189,16 +189,16 @@ way it reads a path package.
 - **`--config <file>`** reads a given file instead, so one directory can hold
   several (`comline.client.toml`, `comline.server.toml`), as CI sometimes
   needs. It conflicts with `--path`.
-- `comline clean` removes what the file's targets wrote. It now has to read
+- `comline generation clean` removes what the file's targets wrote. It now has to read
   the named package's `config.idp`, for the declared languages, rather than
   the file's own directory.
 - `comline doc` and `comline inspect` follow `package` the same way.
-- `comline build`, `comline reset` and everything else that writes a
+- `comline package build`, `comline store reset` and everything else that writes a
   package's history keep working on the package directory only. Run in a
   consumer's directory, they say so:
 
 ```text
-error: `client/` is not a package: its comline.toml generates `../api`; run `comline build` in `../api`
+error: `client/` is not a package: its comline.toml generates `../api`; run `comline package build` in `../api`
 ```
 
 - With neither file found, the commands that read `comline.toml` say both

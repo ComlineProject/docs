@@ -17,7 +17,7 @@ schema.
   with an error naming every place the schema uses it, rather than generated
   approximately.
 - **A version is a promise.** `rust#1.85.0` means the output builds on Rust
-  1.85.0 and every newer toolchain, and `comline build` checks the promise
+  1.85.0 and every newer toolchain, and `comline package build` checks the promise
   before a version is frozen.
 - **The wire doesn't depend on the language.** Code generated for different
   languages, or different language versions, talks to each other.
