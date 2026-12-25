@@ -302,6 +302,9 @@ profiles; the rule itself is written against the property, as above.
 | change the fields | as for fields | the body is encoded like a struct |
 | change the message | patch | rendered client-side, never sent |
 
+[Errors](errors.md#what-a-change-means) proposes variants with fixed numbers,
+which would replace these rows.
+
 ### Constants, aliases and validators
 
 | Change | Bump | Why |

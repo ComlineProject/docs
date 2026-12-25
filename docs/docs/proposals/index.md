@@ -207,6 +207,11 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   returns, and quiet calls (errors only) as a future form; which each envelope
   and transport supports, checked at build, and `()` only as a return.
   ***accepted***, not implemented.
+- [Errors](errors.md): an error lists its variants, and a function raises at most
+  one error, instead of a list of errors with one failure each. The message is
+  optional text for whoever reads a log, never sent. Errors and variants get
+  fixed numbers, so a small device logs a few bytes and a tool adds the words.
+  *under discussion; the outline agreed 2026-12-24, nothing built.*
 - [Transports](transports.md): optional transport declarations, by a schema's
   author and its consumer, with profiles stating each transport's largest
   message and whether it loses, reorders or duplicates; a "transport fit"
