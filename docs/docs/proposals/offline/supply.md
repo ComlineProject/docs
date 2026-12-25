@@ -153,6 +153,9 @@ published packages.
   since it checks with one public key and no network. GitHub artifact
   attestations (sigstore) are added on top, for provenance when checking from
   a connected machine.
+- **Debug symbols and source:** every tool and generator travels with its symbols
+  and a source archive, since a sealed network can't fetch them later. See
+  [Components](../components.md#on-the-offline-routes).
 - **Reproducible builds:** anyone can rebuild an artifact from source and
   compare bytes, as comline-typescript already does for its wasm core.
 - **An SBOM per release**, for sealed environments' audits, as **CycloneDX

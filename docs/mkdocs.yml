@@ -274,6 +274,7 @@ nav:
       - 'proposals/offline/index.md'
       - 'Fetching': 'proposals/offline/fetching.md'
       - 'Supplying dependencies and tooling': 'proposals/offline/supply.md'
+    - Components: 'proposals/components.md'
     - 'A shared vocabulary':
       - 'proposals/shared-vocabulary/index.md'
       - 'The catalog': 'proposals/shared-vocabulary/catalog.md'

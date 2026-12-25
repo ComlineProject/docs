@@ -361,6 +361,11 @@ the language side is shipped and documented in the
   [supplying dependencies and tooling](offline/supply.md) (several sources per
   dependency, a shared cache, vendoring, mirrors, bundles, release artifacts).
   *draft.*
+- [Components](components.md): generators as WASM files with a name, version and
+  hash, in one store per machine that the CLI and the language server share; the
+  exact generator each declared language was proven with, frozen in
+  `config.idp`; and debug symbols that are optional online and always included
+  offline. ***accepted***, stripped releases and wasmi built.
 - [Consumer configs outside the package](consumer-configs.md): a
   `comline.toml` names the package it configures (`.` when it names none), so
   each consumer keeps its own settings in its own tree; and workspaces, a root
