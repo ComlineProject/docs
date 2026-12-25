@@ -1,6 +1,6 @@
 # Components: generators as managed tools
 
-Status: **draft** · builds on the
+Status: **accepted** · decided 2026-12-26, [being built](#rollout) · builds on the
 [generator protocol](../reference/generator-protocol.md) and on
 [Offline and air-gapped use](offline/index.md)
 
@@ -23,7 +23,7 @@ In short:
 - **Generators are compiled into each tool.** The CLI, the language server and
   the playground each link the Rust and TypeScript generators at a git rev.
   The revs are meant to match and are kept in step by hand. When they don't,
-  the editor and `comline build` can disagree.
+  the editor and `comline package build` can disagree.
 - **The language server links whole generators to read a few tables.** It never
   generates. It reads each one's supported features, version range and
   documentation links.
@@ -56,8 +56,12 @@ On 2026-12-26:
 7. The command is `comline component`.
 8. Generators run in wasmi, an interpreter, inside the CLI. wasmtime becomes an
    optional component, for speed ([The engine](#the-engine)).
+9. The CLI converts a request back for a generator that reads an older IR
+   format, and refuses what that format can't express
+   ([Older IR formats](#older-ir-formats)).
 
-The rest of this page is proposed.
+The rest of this page is the accepted plan. Details can still change as each
+part is built.
 
 ## What a component is
 
@@ -178,15 +182,26 @@ The alternatives:
 |---|---|---|---|
 | Exact, and always the one run | yes | no | not always |
 | A minimum version | no: it promises versions that didn't exist | yes | yes |
-| **Exact as proof, the consumer chooses (proposed)** | yes, with the proven one | yes | yes |
+| **Exact as proof, the consumer chooses (chosen)** | yes, with the proven one | yes | yes |
 
 ### What the promise also depends on
 
 - **Availability.** The registry keeps every generator version that a published
   package names.
-- **Old IR formats.** A generator reads one IR format today, so a format bump
-  would strand the generators older packages name. See the
-  [open questions](#open-questions).
+- **Old IR formats.** A generator reads one IR format, so without more a format
+  bump would strand the generators older packages name.
+
+### Older IR formats
+
+The CLI converts the request back to the format the generator reads:
+
+- **The conversion exists in part.** Every [migration step](ir-migrations/steps.md)
+  already has a tested reverse, written to check migrations. Using it to feed a
+  generator needs its own tests.
+- **Schemas that use nothing new convert,** and the old generator works as
+  before. What the old format can't express is refused by name, never dropped.
+- **Not chosen:** generators that each accept several formats, which puts that
+  work on everyone who writes one.
 
 ### Trust
 
@@ -248,7 +263,8 @@ who made it.
 
 ## Size
 
-Measured on 2026-12-26, from each repository's `main`, on x86-64 Linux.
+Measured on 2026-12-26 on x86-64 Linux, from each repository's `main` before the
+CLI moved to wasmi. "As today" here and [below](#speed) is that state.
 
 | CLI | Unstripped | Stripped | Stripped, gzipped |
 |---|---|---|---|
@@ -269,6 +285,10 @@ itself: where the engine lives does.
 Thin link-time optimization, with one codegen unit, takes the CLI without either
 from 16.6 to 15.0 MB stripped (6.1 MB gzipped). With the engine it isn't
 measured: the machine ran low on memory.
+
+**With wasmi instead,** the release binary CI builds went from 30.9 to 19.5 MB, and
+its download from 11.1 to 7.5 MB
+([cli#234](https://github.com/ComlineProject/cli/pull/234)).
 
 ## Speed
 
@@ -293,7 +313,8 @@ program around each engine, show that this is most of the time:
 | wasmi, an interpreter | 1.5 MB | 0.13 s | 1.71 s | 0.98 s |
 
 These programs supply the seven system calls the generators use and enforce no
-time or memory limits, which a real host has to.
+time or memory limits, which a real host has to. The CLI's own host, with its
+limits on, was faster than the trial: 0.09, 1.0 and 0.8 seconds for wasmi's row.
 
 ## The engine
 
@@ -309,14 +330,15 @@ generators. That's why wasmtime is the optional component: installed, it compile
 each generator once, on that machine, and keeps the result.
 
 The sandbox doesn't loosen: wasmi gets the same limits on time, memory and output,
-and the same absence of files, environment and network.
+and the same absence of files, environment and network. A generator compiled with
+SIMD instructions is refused: accepting them adds 1.7 MB and slows every run.
 
 ## Rollout
 
 1. **The CLI's release profile:** stripped binaries, with symbols files beside
-   them in the release.
+   them in the release. *Done, [cli#233](https://github.com/ComlineProject/cli/pull/233).*
 2. **wasmi in place of wasmtime** in the CLI, for the `.wasm` generators and
-   renderers it already runs.
+   renderers it already runs. *Done, [cli#234](https://github.com/ComlineProject/cli/pull/234).*
 3. **`Describe`:** answers for any IR format, and states the generator's version.
 4. **Generator releases:** each language repository publishes its `.wasm`,
    symbols and source archive, signed as the
@@ -327,16 +349,6 @@ and the same absence of files, environment and network.
 7. **wasmtime as an optional component.**
 8. **Publishing rules and later proofs,** with the registry.
 
-## Open questions
+## Open question
 
-1. **How does an old generator read a new IR format?** Proposed: the CLI converts
-   the request back to the format the generator reads.
-    - Every [migration step](ir-migrations/steps.md) already has a tested reverse,
-      written to check migrations. Using it to feed a generator needs its own
-      tests.
-    - Schemas that use nothing new convert, and the old generator works as
-      before. What the old format can't express is refused by name, never
-      dropped.
-    - The alternative, generators that each accept several formats, puts that
-      work on everyone who writes one.
-2. **Do the CLI and the language server** later become managed the same way?
+Do the CLI and the language server later become managed the same way?
