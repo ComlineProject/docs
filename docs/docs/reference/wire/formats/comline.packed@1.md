@@ -134,7 +134,7 @@ Changing a package's `wire.format` is itself a major change.
   codec walks. `u64`, `s64` and wider are `bigint`.
 
 - **Conformance:** byte-exact vectors in the
-  [runtime's wire corpus](https://github.com/ComlineProject/runtime/blob/main/runtime/conformance/vectors/format-packed.json)
+  [specification's corpus](https://github.com/ComlineProject/specification/blob/main/vectors/format-packed.json)
   pin each type's bytes and each decoding error, a single `char`, and each
   bound at and over its limit. Both runtimes pass them; see
   [Runtimes side by side](../../languages/index.md#runtimes-side-by-side).

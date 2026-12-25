@@ -125,6 +125,10 @@ events come out ("serve this request", "this reply ends call 7"). The
 client's and a server's; a connection checks one hash over every schema in
 the package, which also fixes the protocols' numbers.
 
+Each connection also carries [extensions](extensions.md): typed values the
+application keeps for that peer, which every handler on the connection can
+reach.
+
 Which protocols run on a connection is the schema's choice: see
 [Calls in both directions](../idl/protocol.md#calls-in-both-directions).
 

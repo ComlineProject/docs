@@ -1,0 +1,452 @@
+# Observing connections
+
+Status: **accepted** (2026-12-20) · tracked in
+[runtime#156](https://github.com/ComlineProject/runtime/issues/156) · the
+prototype is [runtime#182](https://github.com/ComlineProject/runtime/pull/182),
+which the **as built** notes describe; the rest isn't built · Builds on
+[Connections](connections.md#per-connection-state-and-interceptors),
+[Secure channels](secure-channels.md) and
+[Playground simulation](../design/playground-simulation.md)
+
+**The question:** Comline has no way to see what a connection is doing: which
+frames crossed it, which layer produced them, what they meant, and how long
+each step took. What should the runtime report, to whom, at what cost, and how
+does anyone look at it?
+
+## Where things stand
+
+- **The runtimes report nothing.** Neither the Rust nor the TypeScript runtime
+  has events, logging or hooks at any layer. `Server::serve_one` says so in its
+  docs: "this runtime doesn't log". A reply too large to send is replaced by a
+  fault, and nothing on the providing side hears about it.
+- **The simulator watches from outside.** Its frame tap
+  (`simulator/src/frame.rs`) records the bytes each connection carries and
+  guesses what they are from their shape: a fixed length and the `CO` magic is a
+  handshake, a `"method"` key is a JSON-RPC request. A binary `comline.call`
+  request and reply can't be told apart from their bytes, so the engine patches
+  the kind in where it knows. `framedecode.rs` then decodes each frame a second
+  time for the inspector. The runtime knew all of it already.
+- **Interceptors were planned for part of this.**
+  [Connections](connections.md#per-connection-state-and-interceptors) puts
+  "traffic inspection, byte counts, logging" and "metrics, tracing" among the
+  uses of interceptors, which aren't built
+  ([runtime#19](https://github.com/ComlineProject/runtime/issues/19)).
+- **The [observatory](https://comlineproject.github.io/observatory/) answers a
+  different question.** It shows benchmark, fuzzing and conformance results over
+  time, not the traffic of a running connection.
+
+## Who it's for
+
+All three of these, from one mechanism:
+
+| | Wants | Costs it can bear |
+|---|---|---|
+| **Learners** (playground, tutorial) | every frame, every layer, decoded with the schema's names, on a timeline | anything: it's a simulation |
+| **Developers debugging** | the calls of one process, their payloads, where time went, why a call failed | a debug build or a flag |
+| **Production** | counts, latencies and failures, exported to the tools already in use (OpenTelemetry) | close to nothing, and never the payloads by accident |
+
+Each wants a different depth, so the runtime offers depth in
+[tiers](#three-tiers) and the observer picks one at compile time.
+
+## Observers, not interceptors
+
+An interceptor and an observer both sit on a connection's path. They differ in
+what they may do:
+
+| | Interceptor | Observer |
+|---|---|---|
+| **Can change what happens** | yes: pass a call on, reject it, delay it | no: it only reads |
+| **Sees** | frames and decoded calls, after the handshake | everything, the handshake included, at every layer |
+| **Cost when absent** | a layer in the stack | none: compiled away |
+| **Typical use** | auth checks, rate limits | logs, metrics, traces, the playground's inspector |
+
+This page takes over the passive uses Connections listed for interceptors:
+inspection, byte counts, logging, metrics and tracing. Interceptors keep the
+uses that change the outcome. Keeping the two apart means a read-only consumer
+can never alter the wire, and it costs nothing when nobody is watching.
+
+## The observer
+
+### The trait
+
+```rust
+pub trait Observer {
+    /// `false` compiles every hook away; `()` sets it.
+    const EVENTS: bool = true;
+    /// Only an observer that sets this is handed frame bytes.
+    const PAYLOAD: bool = false;
+
+    fn observe(&mut self, connection: ConnectionId, observation: &Observation<'_>);
+}
+
+impl Observer for () {
+    const EVENTS: bool = false;
+    fn observe(&mut self, _: ConnectionId, _: &Observation<'_>) {}
+}
+```
+
+- **It's a generic parameter, defaulting to `()`.** `Connection`, `Server` and
+  `Client` take an `O: Observer = ()`. Every hook sits behind `if O::EVENTS`, so
+  a connection without an observer compiles to what it does today. The
+  [bench gate](#rollout), which covers the blocking drivers since
+  [runtime#181](https://github.com/ComlineProject/runtime/pull/181), is the check
+  that it really does.
+- **It's set before the handshake.** `Connection::builder(..)` and
+  `Client::builder(..)` take it with `observer(o)` and then run the handshake. A
+  `Server` runs its handshake when it serves, so `observed(o)` is enough there.
+  What a connection provides is built for the observer's type, so the observer
+  can't be swapped later. A refused handshake leaves no connection to read it
+  from: a caller that wants it back passes `&mut observer`.
+- **`no_std` and allocation-free.** An `Observation` borrows from the runtime's
+  own buffers. An observer that keeps anything copies it.
+- **The name avoids `connection::Event`,** which is already what `State` turns
+  a received frame into.
+
+### No clock in the runtime
+
+The runtime never reads the time for an observer. Observations arrive in the
+order things happen, and **the observer timestamps each one as it arrives**:
+
+- a native observer reads `Instant`;
+- the simulator reads its virtual clock, so a trace from a simulation has
+  simulated times without the runtime knowing;
+- a `no_std` target uses whatever timer it has, or none.
+
+A duration is a pair of observations: a call's encoding started and the call
+sent, or the call sent and its reply received.
+
+### Where observations come from
+
+```text
+format  →  envelope  →  connection      →  handshake      →  transport  →  [security layers]
+encode                  calls, replies     steps, result     frames        below or above TLS
+```
+
+| Layer | Where the hook goes | Observations |
+|---|---|---|
+| **Transport** | the drivers, at every frame they send or receive | a frame sent or received: direction, length, the bytes with `PAYLOAD`; the transport failing or closing |
+| **Handshake** | the handshake drivers, for any `Handshake` / `AsyncHandshake` | each step: hello sent or received, protocols offered and numbered, accepted or refused with the reason, deadline passed |
+| **Connection** | the blocking and the async driver | call started (connection id, request id, protocol number, call), reply received or sent with its outcome, call abandoned or timed out |
+| **Lockstep** | `Server` and `Client` | the same call observations |
+| **Format** | the drivers, around encoding a call | started, then the call sent with its size, or the failure's code |
+| **Silent failures** | where the runtime quietly recovers today | a reply over the frame limit sent as a fault, an unknown call answered with a fault, a call whose params were refused, an answer that didn't encode, a frame that didn't decode, a reply nobody waits for any more |
+
+The drivers need nothing new from the transport to observe frames: they're
+already whole at the `Transport` boundary. That keeps the finest level at frame
+boundaries ([below](#three-tiers)).
+
+**As built,** this differs from what was accepted in three ways:
+
+- **The drivers observe frames, not a wrapper around the transport.** Every
+  observation carries the connection's id, which a driver has and a transport
+  doesn't. The wrapper, `Observed<T, O>`, comes with the security layers, when
+  there is a place in the stack to report ([Correlation](#correlation)).
+- **The drivers observe calls, not `connection::State`.** `State` does no I/O
+  and doesn't know the connection's id: it hands out request ids, keeps the calls
+  that wait, and turns bytes into events. The ABI is built on `State`, so where
+  its observations come from is [open](#open).
+- **Encoding a call is timed, decoding isn't.** Generated code decodes params
+  and results, where the drivers can't see it. On the providing side, decoding
+  the params, the handler and encoding the answer show as one step. Timing a
+  decode is [open](#open).
+
+### Correlation
+
+Every observation carries what's needed to line the layers up afterwards:
+
+- the **connection id** the runtime already assigns;
+- the **request id** and **protocol number** for anything about a call;
+- **where in the stack** it was seen, once there are
+  [security layers](secure-channels.md#the-layer-stack)
+  ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)). The
+  drivers are on top of the stack, so they see plaintext. An `Observed<T, O>`
+  around a transport can sit below TLS and see ciphertext. The observation says
+  which, from the layer stack, instead of the observer having to know where it
+  was put.
+
+### Failures: codes and facts, not text
+
+A failure is observed as the codes and numbers the runtime already has, never
+as a message. Words are added by whoever reads the observation, from text that
+is fixed per code and the IR the trace's hash names:
+
+| The observation carries | A tool shows |
+|---|---|
+| the error's code, e.g. `Decode { cause: Missing }` | a fixed sentence per code: "missing field" |
+| the protocol and function numbers | the names, from the IR: "in `Player`, request of `join`" |
+| the frame bytes, only with `PAYLOAD` | where it failed and the field itself, by decoding the frame against the IR again |
+| the OS error number, for a transport failure | the OS's message for it, looked up when it's shown |
+
+- **Nothing is formatted on the hot path.** An observation is a few integers
+  copied into a record, which is what keeps observers cheap enough to leave on,
+  and a trace small: the text is held once, by the tools, not repeated in every
+  record.
+- **The error value stays small too.** `RuntimeError` keeps codes in 4 bytes
+  ([runtime#169](https://github.com/ComlineProject/runtime/issues/169)): what a
+  program acts on. The detail a person needs to debug is an observation.
+- **No offset, no format's message.** Where a decode failed is worth nothing
+  without the frame's bytes, and with them a tool finds it by decoding the
+  frame again. The same goes for a serde-backed format's (`json@1`,
+  `msgpack@1`) message: the tool's own decode produces it. So the format trait
+  stays as it is, and every format is observed the same way: its code.
+- **A refused call's error stays with the provider, in its `Reply`.** Generated
+  code decodes a call's params, so only it knows why they were refused. It
+  records the error with `Reply::failed(error)`, or `Reply::dropped(error)` for
+  a one-way call, and the driver hands it to the observer. The caller hears a
+  fault, or nothing if the call was one-way, as it does without an observer. The
+  dispatcher doesn't return the error instead, because the driver answers a
+  returned error with a fault, even for a one-way call. A lockstep client would
+  read that fault as the reply to its next call.
+- **The OS error number comes from the transport.** A driver only sees
+  `RuntimeError::Transport { cause, op }`; the `io::Error` stays in the
+  transport. `Transport` gains `fn os_error(&self) -> Option<i32>`, `None` by
+  default, which the driver reads right after a failure, for the observer. It's a
+  channel for observers, not a way for an application to ask why a connection
+  closed (which
+  [runtime#168](https://github.com/ComlineProject/runtime/issues/168) turned
+  down).
+
+## Three tiers
+
+| Tier | What | For | How |
+|---|---|---|---|
+| **Counters** | bytes in and out, calls, errors, faults, refusals, latency histograms | production, always on | an observer that counts and ignores the rest |
+| **Events** | frame boundaries, handshake steps, call start and end, encode timings | debugging, traces, the playground | an observer with `EVENTS` |
+| **Payload** | frame bytes, which hold the params | debugging, the playground | an observer with `PAYLOAD` too |
+
+- **Counters aren't a runtime feature.** They're an observer that keeps counts.
+  The runtime only decides, at compile time, whether to call observers at all
+  and whether to hand them payloads.
+- **Frame boundaries are the finest level.** There's no observation per read
+  from a socket. That would be noise, and a cost on the hottest path, for almost
+  nothing a frame-level observation doesn't already show.
+- **What each tier really costs is measured, not guessed.** A
+  [prototype](#rollout) runs each tier against the bench gate before the shape is
+  fixed.
+
+### On by default where it's cheap
+
+- **Debug builds observe by default.** With `std` and `debug_assertions`, the
+  default observer keeps counters and events and prints one short line per
+  failure, rendered from its code. Release builds default to `()`, so the bench
+  gate, which runs release, measures what it measures today. Setting an
+  observer, `()` included, overrides the default either way.
+- **So the default observer type differs between debug and release.** A
+  connection built without naming one is a different type in each profile.
+  Code that needs the same type in both names its observer.
+- **Production keeps a flight recorder.** The `Recorder` can keep only the last
+  N records, in a ring of fixed size it never grows. Leaving it on costs the
+  copy into the ring. When a call fails, or when asked, it hands what it holds,
+  as `comline.trace@1` bytes, to a sink, so a failure in production can be
+  looked at after the run without a log being written all along.
+- **The sink is the host's.** The `Recorder` is in the `no_std` core and
+  writes no files. With `std`, a sink can be a file; across the ABI it's the
+  [buffer the host drains](#across-the-abi-a-buffer-the-host-drains).
+
+## Payloads and secure channels
+
+An observer is code the application chose to run in its own process. It could
+already see everything the application sees, so the risk isn't a hostile
+observer. **The risk is a leak by accident:** an exporter that ships payloads to
+a collector in production because nobody switched it off.
+
+- **Metadata and payload are split.** Metadata is sizes, timings, ids, outcomes
+  and handshake steps. Payload is frame bytes, which hold the params. An observer
+  gets payload only if it sets `PAYLOAD`, so a metadata-only observer is never
+  handed the bytes at all.
+- **Exporters ship metadata by default.** An exporter that can ship payloads
+  needs them switched on in its own configuration.
+- **`require_confidential` doesn't block observers.**
+  [Requiring a secure channel](secure-channels.md#requiring-a-secure-channel) is
+  a promise about the wire: nobody on the path can read the traffic. An
+  in-process observer isn't on the path. Stretching the promise to cover code
+  the application runs would make it mean two things.
+- **Below TLS, observers still help.** Ciphertext sizes and timings show
+  latency, throughput and frame limits without exposing anything.
+
+## The trace format: `comline.trace@1`
+
+To keep a trace (from a test, a bug report, a production incident), the
+observations need a form any runtime writes and any tool reads. `comline.trace@1`
+is that form, specified in docs, like Comline's other `comline.*` entries:
+
+- **A header** with the trace format's version, the runtime and its version,
+  and each connection's handshake facts: the IR hash, format and envelope, and
+  the protocols and their numbers.
+- **One record per observation,** with its timestamp, the fields above, and the
+  payload when it was captured.
+- **No schema inside.** The IR hash names the schema. A tool decodes payloads
+  with the IR it fetches for that hash, so a trace stays small, and a trace
+  taken before an [IR migration](ir-migrations/index.md) can still be read
+  against the IR it was taken with.
+
+- **Binary.** The core writes the records, and hosts pass them on untouched
+  ([below](#across-the-abi-a-buffer-the-host-drains)), so the format is the
+  compact form the core can write without allocating. A readable form is a view
+  the CLI prints, not a second format.
+
+A `Recorder` observer in the core writes it.
+
+### Exporters
+
+Runtimes only write traces, or hand observations to a live exporter. Turning a
+trace into something else is the CLI's job, so no language needs a file
+exporter:
+
+| Exporter | Shows | Where |
+|---|---|---|
+| **Chrome trace / Perfetto JSON** | a timeline: a track per connection, a slice per call, nested slices per layer | the CLI, from a trace; the Perfetto UI opens it in a browser |
+| **pcapng** | frames, with observations as packet comments | the CLI, from a trace |
+| **OpenTelemetry** | a span per call, child spans per layer, counters as metrics | live, in each language's runtime, on its own SDK; metadata only by default |
+| **`tracing`** | observations as `tracing` events and spans | live, in Rust: an adapter, so `tracing` users get it without the runtime depending on it |
+
+## Seeing it
+
+- **The playground and the simulator** use the runtime's own observations
+  instead of guessing. `classify` goes, and the inspector gains:
+  - a **layer tree** per frame: transport frame, then envelope, then the
+    decoded call with the schema's names;
+  - a **sequence diagram** of the calls between nodes;
+  - a **waterfall** per call: encode, send, wait, decode, dispatch.
+- **The CLI** reads traces: `comline trace view` decodes one with the schema
+  for its IR hash, and `comline trace export` converts it to Perfetto or
+  pcapng. Following a running process live comes later.
+- **The observatory** stays a site of results over time. Benchmarks can report
+  where time went per layer (format, envelope, transport) instead of one total,
+  from the same observations.
+- **Wireshark is deferred.** It earns its place where nobody can add an observer
+  to the process: a third-party peer, a production box. Until a trace format
+  exists, `comline trace view` over a pcapng may cover the same need. If it
+  doesn't, the shape is one generic dissector that reads the IR and picks the
+  schema by IR hash, not a dissector generated per schema.
+
+## Other languages and the FFI
+
+Other languages run on the [shared core](shared-runtime-core/index.md) through
+its C ABI (TypeScript through wasm). The ABI is sans-IO: every incoming frame
+goes through `comline_connection_feed`, every outgoing one comes out of
+`encode_request` / `encode_reply`, and the handshake, request ids and waiting
+calls are the core's. **So the core produces the observations, once, for every
+language, and a host only adds what happens outside it.**
+
+| Where | What | Written |
+|---|---|---|
+| **The core** | handshake steps and refusals; calls started, replied, stale or abandoned; frames that don't decode; frame limits hit; frame bytes (payload tier); counters; the records, already as `comline.trace@1` | once |
+| **The host** | the clock; when frames really crossed the socket; handler run time; timeouts; value encoding and decoding while codecs are per language; what the core never sees (custom envelopes, TypeScript's no-core fallback) | per language, small |
+| **Tools** | converting traces (Perfetto, pcapng), naming payload values with the IR, the viewers | once, in the CLI and the simulator; never in a runtime |
+
+### Across the ABI: a buffer the host drains
+
+- **One source of observations.** The core's hook is the `Observer` trait. The
+  FFI crate implements it as a writer into a per-connection buffer, so a Rust
+  application and an ABI host get the same observations from the same code. **As
+  built,** the hooks are in the Rust drivers, which the ABI doesn't go through,
+  so this part is [open](#open) again.
+- **Off unless asked for,** in `comline_config`, with the tier (events, or
+  events and payloads). Off, nothing is written and nothing is checked beyond
+  that, which the [stage 1 gates](shared-runtime-core/verification.md) measure.
+- **The host drains after a call.** A flag on `comline_event`, like
+  `COMLINE_EVENT_SEND`, says observations are waiting; a drain call copies them
+  out.
+- **The records are trace records.** To keep a trace, a host writes a timestamp
+  record and then the drained bytes, untouched. It parses nothing.
+- **Timestamps per batch.** An ABI call takes microseconds, so stamping a batch
+  when it's drained loses nothing worth having. The timings that matter, socket
+  I/O and handlers, are the host's own records. The core still never reads a
+  clock.
+- **For an observer in the host's language,** a call reads the next record into
+  a struct view, as `comline_event` does for frames, so no host parses the
+  format itself.
+- **Not a callback per observation.** From wasm that's a call into JavaScript
+  for every frame; draining once per ABI call costs one.
+
+### What each language writes
+
+- **Rust:** nothing extra. Its blocking and async drivers are the host and add
+  the host records themselves.
+- **TypeScript:** the binding (switch it on, drain, read records), the
+  timestamps, host records in `connection.ts`'s read loop and dispatch, and an
+  `Observer` type in TypeScript's idiom. Its tiers are runtime checks, so an
+  absent observer costs a branch.
+  - **The no-core fallback and custom envelopes** get only the host's
+    observations (frames, calls as TypeScript sees them, timings). This limit
+    is documented rather than closed by writing the core's logic again in
+    TypeScript.
+- **Later hosts** (napi, Go, C) write the same thin binding.
+- **Live OpenTelemetry export** is the one part per ecosystem: users want their
+  own SDK's pipeline, so each language maps records to spans. It's small, and
+  optional. The core could encode OTLP itself, leaving the host only to send
+  it; that stays a later option.
+
+## Rollout
+
+| Step | Where | Changes the wire |
+|---|---|---|
+| Prototype: `Observer`, set in the builders, hooks in the blocking `Connection`, `Server` and `Client`, a counting observer and a recording one in tests; each tier's cost against the bench gate | runtime | no |
+| Generated code: a refused call's error kept in its `Reply`, and connections, clients and services that take an observer ([comline-rust#196](https://github.com/ComlineProject/comline-rust/issues/196)) | comline-rust | no |
+| The same in the async driver and the handshake drivers | runtime | no |
+| `comline.trace@1` specified | docs | no |
+| The `Recorder`, in the core, with its flight-recorder ring | runtime | no |
+| The default observer in debug builds, and the fixed text per error code | runtime | no |
+| `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no |
+| The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no |
+| The simulator on the runtime's observations; `classify` removed | simulator | no |
+| Layer tree, sequence diagram and waterfall | playground | no |
+| `comline trace view` / `export` (Perfetto, pcapng) | cli | no |
+| OpenTelemetry and `tracing` exporters | runtime | no |
+| The TypeScript binding and host records | comline-typescript | no |
+| Per-layer benchmark breakdowns | runtime, observatory | no |
+| Guide: observing a connection | docs | no |
+
+Nothing here changes the wire.
+
+## Alternatives considered
+
+| Alternative | Why not |
+|---|---|
+| Observing as interceptors | an interceptor can change the outcome and is a layer in the stack; a read-only, compiled-away hook is safer and cheaper |
+| `tracing` as the primitive | not available everywhere the runtime is (`no_std`, the FFI, the simulator's clock); an adapter gives `tracing` users the same |
+| The runtime reads the clock | needs `std` for `Instant`, and the simulator would have to override it; the observer timestamping costs nothing |
+| Counters as a runtime tier | they're just an observer; the runtime only needs to know whether to call observers and whether to hand them payloads |
+| An observation per socket read | noise and hot-path cost for little a frame boundary doesn't show |
+| `require_confidential` refusing payload observers | it's a promise about the wire; an in-process observer isn't on it |
+| Emitting OpenTelemetry from the runtime | ties every user to one ecosystem; an exporter is optional |
+| A Wireshark dissector generated per schema | another generator to keep up for what one IR-driven dissector does |
+| The schema inside every trace | the IR hash names it; tools fetch the IR, as everywhere else |
+| Observations produced per language | the core already sees every frame, the handshake and the call state; doing it again per language is the rewrite the shared core exists to avoid |
+| A callback per observation across the ABI | from wasm, a call into JavaScript for every frame; draining once per ABI call costs one |
+| File exporters in every runtime | runtimes write `comline.trace@1`; the CLI converts it, once |
+| Formatted messages in observations | a cost on every failure and text repeated in every record; codes and numbers are rendered once, by the tools |
+| Byte offsets and format messages in observations | the format trait would have to report them; with the frame bytes a tool decodes again and finds both |
+| Growing `RuntimeError` to carry the detail | the message, the part a person needs, still needs allocation; observations carry the detail at no cost to every call's `Result` ([runtime#169](https://github.com/ComlineProject/runtime/issues/169)) |
+| A JSON Lines trace format | the core writes records without allocating and hosts copy them untouched; a readable form is a CLI view |
+
+## Decided in review
+
+- **Sampling is deferred.** The
+  [flight recorder](#on-by-default-where-its-cheap) already keeps only what
+  matters for a failure, without sampling. Sampling comes after real use shows
+  what's needed.
+- **The flight recorder's ring is measured in bytes,** since records with
+  payloads vary in length. By default it's written out on a failed call or a
+  refusal, and whenever asked.
+- **Where the observers ship:**
+  - the `Observer` trait, a counting observer and the `Recorder` in `runtime`'s
+    core, `no_std`;
+  - the debug default's printer in `runtime`, behind `std`;
+  - the OpenTelemetry and `tracing` adapters in `runtime-std-extra`, since they
+    bring in other crates.
+- **One decoder names payload values:** a Rust decoder driven by the IR, which
+  the CLI and the simulator both use. Two decoders would drift apart.
+
+## Open
+
+- **Live following** of a running process: a socket, a file, or an endpoint.
+- **Where the ABI's observations come from.** The drivers raise them, and the ABI
+  is built on `connection::State`, below the drivers. Either the ABI's own
+  functions raise them as well, or what both need moves into `State`
+  ([runtime#162](https://github.com/ComlineProject/runtime/issues/162)).
+- **Timing a decode.** The drivers can't see where one ends, so a
+  [waterfall](#seeing-it) can't show decoding apart from the handler. Either
+  generated code reports it, or the driver hands generated code a format that
+  does.

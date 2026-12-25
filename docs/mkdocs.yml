@@ -35,6 +35,7 @@ nav:
     - Runtime:
       - 'guides/runtime/index.md'
       - Call systems & serialization: 'guides/runtime/call-system.md'
+      - Extensions: 'guides/runtime/extensions.md'
     
     - Documenting: 'guides/documenting.md'
 
@@ -48,6 +49,7 @@ nav:
     - Rust:
       - 'languages/rust/index.md'
       - Connections: 'languages/rust/connections.md'
+      - Extensions: 'languages/rust/extensions.md'
       - Lockstep client & server: 'languages/rust/client-and-server.md'
       - Envelope & format: 'languages/rust/envelope-and-format.md'
       - Sync, async & concurrency: 'languages/rust/concurrency.md'
@@ -56,6 +58,7 @@ nav:
     - TypeScript:
       - 'languages/typescript/index.md'
       - Connections: 'languages/typescript/connections.md'
+      - Extensions: 'languages/typescript/extensions.md'
       - Lockstep client & server: 'languages/typescript/client-and-server.md'
       - Envelope & format: 'languages/typescript/envelope-and-format.md'
 
@@ -210,6 +213,7 @@ nav:
     - Project dashboard: 'proposals/project-dashboard.md'
     - Schema compatibility: 'proposals/schema-compatibility.md'
     - Language target versions: 'proposals/target-versions.md'
+    - Platforms: 'proposals/platforms.md'
     - Dependency pins in generated code: 'proposals/dependency-pins.md'
     - Consumer configs outside the package: 'proposals/consumer-configs.md'
     - Extending the call system: 'proposals/extensibility.md'
@@ -225,6 +229,7 @@ nav:
     - Return forms: 'proposals/return-forms.md'
     - Transports: 'proposals/transports.md'
     - Secure channels: 'proposals/secure-channels.md'
+    - Observing connections: 'proposals/observing-connections.md'
     - Sharing a blocking connection: 'proposals/shared-blocking-connection.md'
     - Envelopes: 'proposals/envelopes.md'
     - 'Named connections':
@@ -264,6 +269,7 @@ nav:
       - 'Proposal B': 'proposals/guarantee-marker/assumes.md'
       - 'Proposal C': 'proposals/guarantee-marker/unverified.md'
       - 'Proposal D': 'proposals/guarantee-marker/unchecked.md'
+      - 'Proposal E': 'proposals/guarantee-marker/waives-one-marker.md'
     - 'Offline and air-gapped use':
       - 'proposals/offline/index.md'
       - 'Fetching': 'proposals/offline/fetching.md'

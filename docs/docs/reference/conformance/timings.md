@@ -3,14 +3,14 @@
 How compile time and CI time are measured, along with the two other
 measurements that flow the same way: artifact size and test coverage. None of
 these are gated. They're published so a trend is visible on the
-[Observatory](reports.md). The formats are in the Observatory's
-[`DATA.md`](https://github.com/ComlineProject/observatory/blob/main/DATA.md#kinds).
+[Observatory](reports.md). The formats are in langsframew's
+[data contract](https://kinflou.github.io/langsframew/reference/DATA.html#kinds).
 
 ## Flow
 
 1. On every push to the default branch, a repository's `reports.yml` runs one
    job per measurement. Each job uses a shared action from
-   `ComlineProject/observatory/.github/actions/` that writes one JSON report.
+   `Kinflou/langsframew/.github/actions/` that writes one JSON report.
 2. A `publish` job commits all of the reports to the repository's `reports`
    branch. It never runs on a pull request.
 3. On a pull request, `reports.yml` runs only when the workflow itself
@@ -43,7 +43,8 @@ for timings, so the action reads the unit data embedded in the HTML report.
 ## CI time
 
 CI time has no producer and no report file. The Observatory's collector reads
-workflow runs from the GitHub API for every repository:
+workflow runs from the GitHub API, for the repositories listed under
+[Sources](reports.md#sources):
 
 - Only completed runs on the default branch count, with the event `push`,
   `schedule` or `workflow_dispatch`. It reads the newest 1000 at most.
@@ -56,7 +57,7 @@ Pull request runs aren't counted, so a slow branch doesn't skew the series.
 
 `report-size` records the bytes and gzip bytes of the listed artifacts.
 Each artifact id names how it was built, for example
-`ffi/cdylib/x86_64-linux-release` or `ffi/wasm32-release`.
+`ffi/cdylib/x86_64-linux-release` or `ffi/wasm32`.
 
 | Source | What's measured |
 | --- | --- |
