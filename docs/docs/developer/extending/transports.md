@@ -18,16 +18,16 @@ from loss to calls in both directions, is in the
 Implement `Transport` for blocking use:
 
 ```rust
-use comline_runtime::contract::RuntimeError;
+use comline_runtime::contract::{RuntimeError, TransportOp};
 use comline_runtime::transport::Transport;
 
 impl Transport for Pipe {
     fn send(&mut self, frame: &[u8]) -> Result<(), RuntimeError> {
-        self.tx.send(frame.to_vec()).map_err(|_| RuntimeError::Transport)
+        self.tx.send(frame.to_vec()).map_err(|_| RuntimeError::closed(TransportOp::Send))
     }
 
     fn recv(&mut self, buf: &mut Vec<u8>) -> Result<(), RuntimeError> {
-        let frame = self.rx.recv().map_err(|_| RuntimeError::Transport)?;
+        let frame = self.rx.recv().map_err(|_| RuntimeError::closed(TransportOp::Recv))?;
         buf.clear();
         buf.extend_from_slice(&frame);
         Ok(())
@@ -37,8 +37,8 @@ impl Transport for Pipe {
 
 | Method | Contract |
 |---|---|
-| `send(&mut self, frame)` | Send one frame. |
-| `recv(&mut self, buf)` | Receive the next frame into `buf`, which the caller clears and reuses. Return `Err(RuntimeError::Transport)` once the peer is gone. |
+| `send(&mut self, frame)` | Send one frame. The peer receives it at most once (below). |
+| `recv(&mut self, buf)` | Receive the next frame into `buf`, which the caller clears and reuses. Return `RuntimeError::closed(TransportOp::Recv)` once the peer is gone: a serve loop stops on it without an error. Any other failure is `RuntimeError::Transport` with another cause (`RuntimeError::io` maps a `std::io::Error`). |
 | `recv_timeout(&mut self, buf, timeout)` | Optional. `Ok(true)` if a frame was read, `Ok(false)` if the timeout passed first. The default blocks and ignores the timeout, so a transport with no clock still works but can't honour a per-call deadline. |
 | `max_frame(&self)` | Optional. The largest frame you send or receive. Defaults to 16 MiB (`DEFAULT_MAX_FRAME`), the same in every Comline runtime. |
 
@@ -49,6 +49,12 @@ impl Transport for Pipe {
 - Receiving one is `FrameTooLarge` too, refused before anything is allocated
   for it. On a byte stream you are out of step past it, so close the transport:
   later calls return `RuntimeError::Transport`.
+
+**Each frame at most once.** You may lose a frame, but never deliver one
+twice: the connection takes every request it receives as a new call, and
+doesn't check its request id against those it has seen. Over a medium that
+duplicates or retransmits, such as UDP, number the frames and drop a number
+you've already delivered. See [UDP](../../reference/wire/transports/udp.md).
 
 For async code, an `AsyncTransport` is any type that is a `Stream` of
 `Result<Vec<u8>, RuntimeError>`, a `Sink<Vec<u8>, Error = RuntimeError>`, and
@@ -76,8 +82,9 @@ interface Transport {
 - **`recv` resolves with the next frame**, which then belongs to its receiver;
   don't touch it again. Reject with `RuntimeError("transport")` once the peer
   is gone and the queue is drained.
-- Each `send` delivers exactly one frame to the peer's next `recv`. A stream
-  transport has to add its own boundaries.
+- Each `send` delivers exactly one frame to the peer's next `recv`, and at
+  most once: a request received twice runs twice. A stream transport has to
+  add its own boundaries.
 
 The built-in in-memory transport copies each frame (`frame.slice()`) for
 exactly this reason.

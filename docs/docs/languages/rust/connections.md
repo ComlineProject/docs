@@ -143,8 +143,10 @@ A connection carries exactly what its Hello lists
   still comes up, and `Chat` is served.
 - **A call outside the connection fails locally.** A sender's call to a protocol
   the handshake didn't accept returns `RuntimeError::Unavailable` and writes
-  nothing. `unavailable(&mut conn)` says which function, and why the peer refused
-  its protocol (`Reason::UnknownProtocol` for one it didn't list).
+  nothing. Its `cause` says why: `PeerLacks` (the peer lacks the function),
+  `NotListed` (this end's Hello didn't list the protocol) or `Refused(reason)`
+  (the protocol was refused, `Reason::UnknownProtocol` for one only this end
+  has).
 - **Wired by hand,** `provide_on` returns a `Result` and fails with `Unavailable`
   for a protocol the handshake didn't accept ([by hand](#by-hand)).
 
@@ -288,8 +290,8 @@ It differs from a client and server in three ways:
 
 - **Handlers take the peer first:** the other end of the connection the call
   came in on. Through it a handler calls back (`EventsSender::new(peer)`),
-  reads `peer.id()`, and keeps data on the connection with
-  `peer.extensions()`.
+  reads `peer.id()`, and keeps data on the connection in its
+  [extensions](extensions.md).
 - **A sender replaces the client.** `ChatSender` has one method per function,
   as `ChatClient` would, over anything that implements `Peer`: a
   `Connection`, or a handler's peer. Calls return `CallError` as a client's
@@ -328,7 +330,7 @@ hand lists what you tell it to. `provide_on` returns a `Result`: with
 `comline.handshake@2` it fails with `RuntimeError::Unavailable` for a protocol the
 handshake didn't accept, one this end's Hello didn't list or the peer refused.
 The package's `accept` also keeps what `comline.handshake@2` agreed in the connection's
-extensions, which `negotiated`, `warnings` and `unavailable` read, and each
+[extensions](extensions.md#what-the-generated-code-keeps-there), which `negotiated`, `warnings` and `unavailable` read, and each
 sender checks before it calls. Opened as above, a connection has nothing to
 check against for calls, and every call goes. With no Hello at all
 (`comline.handshake@1`, `none`), `provide_on` takes any protocol. On `comline.call@2` and `comline.handshake@1` the
@@ -391,24 +393,21 @@ A JSON-RPC protocol that stays off a connection keeps its `Client` and
 `Server`: `RpcDispatcher(MyRpc).serve(&mut transport)` and
 `RpcClient::connect(transport)`, which encode JSON.
 
-## Extensions (A handler calling back)
+## A handler calling back
 
-`Extensions` holds one value per type (`insert`, `get`, `get_mut`,
-`remove`). It belongs to the connection, so `Sent` counts this client's
-messages and no one else's.
-
-```rust title="chat_extensions.rs"
-struct Sent(u32);
-
+```rust title="chat_callback.rs"
 impl Chat for ChatImpl {
     fn send(&self, peer: &mut impl Peer, n: u32) -> Result<u32, Fault<ChatSendError>> {
         let shown = EventsSender::new(peer).shown(n).map_err(|_| Fault::Internal)?;
-        let sent = peer.extensions().get_mut::<Sent>().map(|s| { s.0 += 1; s.0 });
-        let sent = sent.unwrap_or_else(|| { peer.extensions().insert(Sent(1)); 1 });
-        Ok(sent)
+        Ok(if shown { n } else { 0 })
     }
 }
 ```
+
+The callback goes to the client that made this call, on the same connection.
+To keep data for that client between its calls, such as a count of what it
+sent or the address it dialled from, use the connection's
+[extensions](extensions.md).
 
 ## Threads
 

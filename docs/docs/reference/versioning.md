@@ -361,10 +361,12 @@ computed when asked for, not stored.
 
 Each format, envelope and handshake in play gets blake3 over the CBOR of its
 kind, canonical name and parameters. The parameters are an envelope's
-`{ name = ..., ... }` entries other than `name`, a handshake's
-[wire parameters](wire/handshakes/comline.handshake@2.md#hashing-and-changing-them) that aren't
-at their default (its policies never), plus, for a wire entry the package declares
-in `wire.declares`, its profile's hash.
+`{ name = ..., ... }` entries other than `name` and a handshake's
+[wire parameters](wire/handshakes/comline.handshake@2.md#hashing-and-changing-them)
+(its policies never), plus, for a wire entry the package declares in
+`wire.declares`, its profile's hash. A parameter at its default is left out, so
+writing out [`method_names = bare`](../guides/idl/protocol.md#json-rpc-on-a-connection)
+doesn't change the hash.
 
 ### Storage
 

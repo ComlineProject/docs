@@ -5,7 +5,7 @@ declaring them: `comline.packed@1`, `comline.call@2`, `comline.handshake@1` and 
 declared by the official wire package, which is built into the
 toolchain the way `std` is. Each declaration comes with a **profile**: the
 facts its encoding states about how it encodes, each proven by the
-conformance vectors in the runtime's corpus. A package can declare its own
+conformance vectors in the specification's corpus. A package can declare its own
 the same way ([Wire](../../developer/extending/wire.md)).
 
 The tables below are generated from those profiles, as core embeds them.
@@ -75,7 +75,7 @@ to write it.
 - **Depth:** a type that can contain itself, under `@max_depth = D`, is
   refused at level D + 1 (the outermost value is level 1), in every format.
 - **Proven** by each format's vectors in the
-  [runtime's corpus](https://github.com/ComlineProject/runtime/tree/main/runtime/conformance/vectors):
+  [specification's corpus](https://github.com/ComlineProject/specification/tree/main/vectors):
   - a single `char` of 1 to 4 bytes, and bytes that aren't one character;
   - each bound at its maximum and one over;
   - multi-byte characters near the limit, both under by characters and over by bytes, and the reverse;

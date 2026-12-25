@@ -275,7 +275,8 @@ It differs from a client and server in three ways:
 
 - **Handlers take the peer first:** the other end of the connection the call
   came in on. Through it a handler calls back (`new EventsSender(peer)`),
-  reads `peer.id`, and keeps data on the connection in `peer.extensions`.
+  reads `peer.id`, and keeps data on the connection in its
+  [extensions](extensions.md).
 - **A sender replaces the client,** over anything that implements `Peer`: a
   `Connection`, or a handler's peer. A call with a deadline goes through
   `peer.call(…, { timeoutMs })` by hand: the generator doesn't read
@@ -321,7 +322,7 @@ what you tell it to. `Connection.provide`, and so `provideOn`, throws
 `unavailable` for a protocol the `comline.handshake@2` handshake didn't accept, one this
 end's Hello didn't list or the peer refused.
 The package's `accept` and `connect` keep what `comline.handshake@2` agreed in the
-connection's extensions, as the `server.extensions.set(…)` line does, for
+connection's [extensions](extensions.md#what-the-generated-code-keeps-there), as the `server.extensions.set(…)` line does, for
 `negotiated` and `warnings` to read and for each sender to check before it
 calls. A connection opened without it has nothing to check against for calls,
 and every call goes. With no Hello at all (`comline.handshake@1`, `none`), `provide` takes
@@ -361,23 +362,18 @@ JSON over `JsonRpcEnvelope`.
 ## A handler calling back
 
 ```ts
-class Sent {
-  constructor(public count: number) {}
-}
-
 const chatImpl: Chat = {
   async send(peer, { n }) {
-    await new EventsSender(peer).shown({ n });
-    const sent = peer.extensions.get(Sent) ?? new Sent(0);
-    sent.count++;
-    peer.extensions.set(sent);
-    return sent.count;
+    const shown = await new EventsSender(peer).shown({ n });
+    return shown ? n : 0;
   },
 };
 ```
 
-`Extensions` holds one value per class. It belongs to the connection, so
-`Sent` counts this client's messages and no one else's.
+The callback goes to the client that made this call, on the same connection.
+To keep data for that client between its calls, such as a count of what it
+sent or the address it dialled from, use the connection's
+[extensions](extensions.md).
 
 ## Concurrency
 

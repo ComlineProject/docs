@@ -95,6 +95,12 @@ reference. One proposal in stages, read in order:
   `rust#1.70.0` means, how it picks a generator, and how feature support and
   output depend on it, proven by conformance at each version where they
   change. ***implemented***.
+- [Platforms](platforms.md): a package declares the devices and links its
+  messages have to fit, each by its largest message, and the build proves it. A
+  change that drops support for one stops the build until its author writes
+  why, and the release sums up what's lost and asks. Adds a "platform fit"
+  guarantee, given up with `@waives`. *accepted (2026-12-23), not implemented;
+  tracked in core#373.*
 - [Dependency pins in generated code](dependency-pins.md): how a build that
   uses generated code gets exactly one copy of each Comline runtime package,
   by construction: one Comline dependency per generated package, versions
@@ -114,7 +120,7 @@ reference. One proposal in stages, read in order:
 
 How a schema marks an extension that gives up one of Comline's guarantees
 between peers, the role `unsafe` plays in Rust. Four competing proposals, read
-to the same shape:
+to the same shape, and a fifth that revisits the chosen one's name:
 
 - [Proposal C — `@unverified`, one marker](guarantee-marker/unverified.md):
   core infers which guarantees are affected. ***implemented***, with the
@@ -126,6 +132,10 @@ to the same shape:
   be misread.*
 - [Proposal D — keep `@unchecked`](guarantee-marker/unchecked.md): the original
   name. *rejected: says neither who nor what.*
+- [Proposal E — `@waives`, one marker](guarantee-marker/waives-one-marker.md):
+  C's marker under A's word, for what the author does. It also lifts a default
+  maximum where it's written right on the type. ***accepted*** 2026-12-23, not
+  built yet.
 
 #### [A shared vocabulary](shared-vocabulary/index.md)
 
@@ -200,13 +210,23 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
 - [Transports](transports.md): optional transport declarations, by a schema's
   author and its consumer, with profiles stating each transport's largest
   message and whether it loses, reorders or duplicates; a "transport fit"
-  guarantee checked only where declared. *draft.*
+  guarantee checked only where declared. *draft; [Platforms](platforms.md)
+  replaces the part about size.*
 - [Secure channels](secure-channels.md): TLS under the transport, with framing
   generic over the byte stream; `comline.sealed@1`, Noise end to end through
   relays; a stack of security layers reporting verified credentials, an identity
   resolver that also authorizes, and requiring a secure channel, end to end by
   default. Compression and group sealing split out. *accepted (2026-12-17), not
   implemented; tracked in runtime#148.*
+- [Observing connections](observing-connections.md): a read-only `Observer`
+  on connections, compiled away when absent, with observations at every layer
+  and no clock in the runtime; counters, events and payloads as tiers, payloads
+  only on request; the shared core produces them for every language, which
+  drain them through the ABI; a `comline.trace@1` format the CLI converts
+  (Perfetto, pcapng), live OpenTelemetry and `tracing` export, and the
+  playground, CLI and observatory reading them. Takes over the passive uses of
+  interceptors. *accepted (2026-12-20); the prototype is runtime#182; tracked in
+  runtime#156.*
 - [Sharing a blocking connection](shared-blocking-connection.md): many threads
   calling the peer over one blocking connection. Providers on the blocking
   `Connection` become `Send`, as on the async driver; a blocking handle, the

@@ -137,6 +137,8 @@ use std::sync::OnceLock;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
+use comline_runtime::contract::TransportOp;
+
 /// Runs on the connection's thread, given the connection or the error dialling
 /// it failed with. Returns whether the connection is still up.
 type Job = Box<dyn FnOnce(Result<&mut Connection<Tcp>, RuntimeError>) -> bool + Send>;
@@ -187,13 +189,13 @@ pub trait Dropped {
 
 impl Dropped for RuntimeError {
     fn dropped(&self) -> bool {
-        *self == RuntimeError::Transport
+        matches!(self, RuntimeError::Transport { .. })
     }
 }
 
 impl<E> Dropped for CallError<E> {
     fn dropped(&self) -> bool {
-        matches!(self, CallError::Runtime(RuntimeError::Transport))
+        matches!(self, CallError::Runtime(RuntimeError::Transport { .. }))
     }
 }
 
@@ -213,8 +215,8 @@ where
 
     // Either fails only when the connection's thread is gone.
     let jobs = JOBS.get().expect("init wasn't called");
-    jobs.send(job).map_err(|_| E::from(RuntimeError::Transport))?;
-    rx.recv().map_err(|_| E::from(RuntimeError::Transport))?
+    jobs.send(job).map_err(|_| E::from(RuntimeError::closed(TransportOp::Send)))?;
+    rx.recv().map_err(|_| E::from(RuntimeError::closed(TransportOp::Recv)))?
 }
 ```
 

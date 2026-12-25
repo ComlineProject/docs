@@ -46,11 +46,13 @@ Implement `Handshake` for a blocking connection and `AsyncHandshake` for an
 `AsyncConnection` (the `async` feature). A type can implement both.
 
 ```rust
-use comline_runtime::contract::RuntimeError;
+use comline_runtime::contract::{HandshakeCause, RuntimeError};
 use comline_runtime::handshake::{Facts, Handshake};
 use comline_runtime::transport::Transport;
 
 pub struct Hello;
+
+const REFUSED: RuntimeError = RuntimeError::Handshake { cause: HandshakeCause::Other };
 
 impl Handshake for Hello {
     fn name(&self) -> &str {
@@ -63,7 +65,7 @@ impl Handshake for Hello {
         transport.send(b"HELLO")?;
         let mut buf = Vec::new();
         transport.recv(&mut buf)?;
-        if buf == b"WELCOME" { Ok(()) } else { Err(RuntimeError::Handshake) }
+        if buf == b"WELCOME" { Ok(()) } else { Err(REFUSED) }
     }
 
     fn respond<T: Transport>(&mut self, transport: &mut T, _local: &Facts<'_>)
@@ -72,7 +74,7 @@ impl Handshake for Hello {
         let mut buf = Vec::new();
         transport.recv(&mut buf)?;
         if buf != b"HELLO" {
-            return Err(RuntimeError::Handshake);
+            return Err(REFUSED);
         }
         transport.send(b"WELCOME")
     }
@@ -83,7 +85,7 @@ impl Handshake for Hello {
 - **`initiate`** runs on the consumer's side and **`respond`** on the
   provider's. For a symmetric handshake, make them the same.
 - **Refuse** a peer by returning an error, by convention
-  `RuntimeError::Handshake`.
+  `RuntimeError::Handshake` with `HandshakeCause::Other`.
 - **`AsyncHandshake`** has the same three methods as `async fn`s over an
   `AsyncTransport`, whose frames are `Vec<u8>`. Its futures are `Send`.
 
