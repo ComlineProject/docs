@@ -235,6 +235,17 @@ fetch them, so every route into one has to carry them:
 can't look the commit up. A bundle holds a source archive per tool and
 component, with its Rust dependencies.
 
+### Checksums
+
+Every file that is downloaded or carried has a SHA-256 checksum near it: one beside
+each archive, and a list inside each archive covering its files, so a binary, a
+`.wasm` or a symbols file can also be checked after it's extracted. Bundles and
+mirrors keep them.
+
+A checksum shows that a file arrived whole. The hash in a component's manifest
+says which file it has to be, and the [signature](offline/supply.md#tooling-into-the-gap)
+who made it.
+
 ## Size
 
 Measured on 2026-12-26, from each repository's `main`, on x86-64 Linux.
