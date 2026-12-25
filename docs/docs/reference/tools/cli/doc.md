@@ -251,7 +251,7 @@ Each page of such a version opens with a note saying what it lacks, in
 
 `[doc] renderer = "<path>"` runs a renderer outside `comline`. It speaks the
 [generator protocol](../../generator-protocol.md#render), and runs like an
-external generator: a `.wasm` under wasmtime with no filesystem, environment or
+external generator: a `.wasm` in wasmi with no filesystem, environment or
 network, a native executable with an empty environment, the same time limit
 per call (`[doc] timeout`, 60 seconds), output caps and path checks. It takes
 the built-ins' place: every format but `json`, `markdown` and `html` included,

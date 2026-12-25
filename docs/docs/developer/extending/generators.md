@@ -99,12 +99,15 @@ package or built into the CLI, see
 
 | Form | Runs as | Sandboxed |
 | --- | --- | --- |
-| a `.wasm` file | a WASI module, under wasmtime | yes |
+| a `.wasm` file | a WASI preview 1 module, in wasmi | yes |
 | anything else | a native process, with an empty environment | no |
 
 The official generators build for `wasm32-wasip1` too. The `.wasm` form needs
 the CLI's `gen-wasm` feature, which is on by default; a build without it
 refuses a `.wasm` generator with a message saying so.
+
+Build a `.wasm` without SIMD instructions: the CLI refuses one that has them. Rust
+leaves them out unless told otherwise.
 
 ## Use one
 
