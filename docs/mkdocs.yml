@@ -290,6 +290,7 @@ nav:
       - 'Provenance': 'proposals/use-paths-and-groups/provenance.md'
       - 'Dependency groups': 'proposals/use-paths-and-groups/dependency-groups.md'
       - 'Import formatting': 'proposals/use-paths-and-groups/import-formatting.md'
+      - 'A name is a package and a path': 'proposals/use-paths-and-groups/package-and-path.md'
 
 extra_css:
   - stylesheets/nav.css?v=24   # bump on every nav.css change — it is not cache-busted otherwise

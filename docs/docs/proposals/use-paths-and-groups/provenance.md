@@ -95,3 +95,6 @@ no longer protects classification, which provenance does, but it keeps every com
 file, unique, with the message it has today. Narrowing it to equal namespaces, or prefixing a dependency's output, was
 considered and not taken: either lets a package's own `greeting` sit beside a dependency `greeting`, which a reader of
 the generated code would confuse as easily as the tools once did.
+
+> [A name is a package and a path](package-and-path.md) proposes to store the package with every name, and to generate
+> inlined dependencies under `deps`, so that the guard can go. Under discussion.
