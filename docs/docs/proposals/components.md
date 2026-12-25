@@ -340,6 +340,7 @@ SIMD instructions is refused: accepting them adds 1.7 MB and slows every run.
 2. **wasmi in place of wasmtime** in the CLI, for the `.wasm` generators and
    renderers it already runs. *Done, [cli#234](https://github.com/ComlineProject/cli/pull/234).*
 3. **`Describe`:** answers for any IR format, and states the generator's version.
+   *Done, [generation#231](https://github.com/ComlineProject/generation/pull/231).*
 4. **Generator releases:** each language repository publishes its `.wasm`,
    symbols and source archive, signed as the
    [CLI's are to be](https://github.com/ComlineProject/cli/issues/146).

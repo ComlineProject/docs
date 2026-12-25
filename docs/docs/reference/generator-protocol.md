@@ -18,7 +18,8 @@ request that only goes to a program whose `Description` says it handles it
 
 The protocol is also pinned to an **IR format** (`IR_FORMAT`), the stamp on
 `.comline/` that `comline-core` owns. A generator accepts the IR formats it
-lists and refuses others.
+lists and refuses others, except in a [`Describe`](#describe) request, which
+carries no IR.
 
 !!! info "Early days"
     While Comline is in early days, the protocol may change incompatibly,
@@ -51,7 +52,9 @@ doesn't know.
 ### `Describe`
 
 No fields. Asks which languages, versions, protocol versions and IR formats the
-generator handles.
+generator handles. A generator answers it whatever the request's `ir_format`, so a
+program with a newer format can still learn which one the generator reads. The
+protocol version still has to match.
 
 ### `Generate`
 
@@ -166,6 +169,7 @@ A language entry holds:
 | --- | --- |
 | `id` | the language name a package declares: `rust`, `typescript` |
 | `ext` | the source file extension: `rs`, `ts` |
+| `version` | the generator's own version, not the language's; empty, or absent from an older generator, when it doesn't say |
 | `versions` | `floor`, `changes`, `verified_up_to` and `forward_compatible`: which versions of the language it handles |
 | `support` | one entry per feature it states: `feature`, `state`, `note`, `tracking`, `since` |
 
@@ -184,7 +188,8 @@ target's version.
 - **Describe:** the CLI's protocol version must be inside `protocols`, and its
   IR format must be in `ir_formats`. Otherwise it refuses the generator and names
   both sides. The other way round, `serve_stdio` answers a request whose
-  `protocol` or `ir_format` isn't its own with an `Error` naming both.
+  `protocol` or `ir_format` isn't its own with an `Error` naming both; only
+  `Describe` is answered at any `ir_format`.
 - **Language:** the generator must offer the target's language at the target's
   version, or the CLI refuses it.
 - **Renderer:** for `comline doc`, the program must list the format in
