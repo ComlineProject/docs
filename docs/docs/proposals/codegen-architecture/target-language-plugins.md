@@ -27,7 +27,8 @@ Decided 2026-10-31. The shape below stands, with these choices:
   stdin. It writes the generated files on stdout.
 - **Native or WASI packaging.** A generator ships either as a native executable
   or as a WASI `.wasm` (stdin and stdout).
-- **Sandboxed `.wasm`.** The CLI runs it under wasmtime. The playground runs it
+- **Sandboxed `.wasm`.** The CLI runs it in wasmi (wasmtime until
+  [cli#234](https://github.com/ComlineProject/cli/pull/234)). The playground runs it
   through a browser WASI shim, which removes the blocker named under
   [the case against](#the-case-against): the playground can't spawn processes.
 - **Versions are checked.** A generator declares which IR format stamps and
