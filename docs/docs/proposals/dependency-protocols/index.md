@@ -41,7 +41,7 @@ check it against?**
   `generation/codegen` addresses every protocol in the request, the
   dependency's included, and looks them up in the package's own facts. A
   dependency that declares a protocol under the default envelope and handshake
-  then fails `comline generate`, even when the package never uses that
+  then fails `comline generation`, even when the package never uses that
   protocol:
 
   ```text

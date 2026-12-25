@@ -26,7 +26,7 @@ hash of its content. [What's stored](cas.md#objects) has the exact layout.
 
 ## Where it goes
 
-`comline build` writes the frozen units into the project's
+`comline package build` writes the frozen units into the project's
 [content-addressable store](cas.md) under `.comline/`, as one commit in an
 append-only chain. Each commit records a root tree (the schemas' units plus the
 package's `config`, `docs` and `facts`), its parent (two after a
@@ -37,7 +37,7 @@ message and the package version, and a release adds its release record. The
 Because the store is content-addressed and never rewritten, any past version
 stays reproducible, and two versions can be compared unit-by-unit at any time —
 that comparison is what drives Comline's
-[automatic versioning](../../reference/versioning.md) and `comline diff`.
+[automatic versioning](../../reference/versioning.md) and `comline store diff`.
 
 ## Related design notes
 

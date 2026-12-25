@@ -2,6 +2,11 @@
 
 Status: **core feature shipped** · `ComlineProject/core` + `ComlineProject/cli` · Relates to core#6, core#8, cli#1
 
+This page is a record of that work and keeps the command names of its time.
+Today `generate` is `comline generation`, `clean` is `comline generation clean`,
+`new` and `build` are under `comline package`, and `reset` is `comline store
+reset`. See the [CLI reference](../reference/tools/cli/index.md).
+
 | Piece | State |
 | --- | --- |
 | Drop frozen `generation_path` + core-side codegen | ✅ merged (core#25) |

@@ -34,7 +34,7 @@ listed under [What isn't built](#what-isnt-built).
 - **Names are namespaced.** A third-party wire entry is named like
   `com.acme.lines@1`: lowercase segments joined by dots, at least two, then
   `@` and a whole number. A bare name such as `json@1` is reserved for the
-  official package, and `comline build` rejects it anywhere else.
+  official package, and `comline package build` rejects it anywhere else.
 - **Proof is optional but visible.** A wire entry can ship test vectors that
   prove an implementation, run with [`comline conformance`](../../reference/tools/cli/index.md#commands).
   Nothing forces you to write them, but a format or envelope without them, and

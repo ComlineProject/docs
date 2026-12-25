@@ -84,7 +84,7 @@ is released, built by that release's core, and keeps them for ever ([after 1.0](
 
 **Decided (2026-11-28):** the stores are built by the **CLI**, not an `xtask` or a maker in core. A plain shell script
 in `core/tests/migrations/fixtures/`, run only by its CI job, installs `comline` at the recorded CLI revision (the one
-that pins the recorded core) with its lockfile and `--locked`, and runs each script as real commands (`comline new`,
+that pins the recorded core) with its lockfile and `--locked`, and runs each script as real commands (`comline package new`,
 `build`, `release`). Format 3's closing core is the **base commit of the format 4 pull request**, and `PRODUCED_BY`
 records the CLI and core revisions. Core's only non-determinism is the author (`USER`, or `whoami`) and the timestamp,
 so the script sets the first and the timestamp comes from `SOURCE_DATE_EPOCH`, the reproducible-builds variable the

@@ -1,6 +1,6 @@
 # Content-addressable storage (CAS)
 
-Every `comline build` freezes the package into `.comline/`, its
+Every `comline package build` freezes the package into `.comline/`, its
 content-addressable store. The store holds each version of the package as an
 immutable commit, and the commits form one chain. This page covers what is on
 disk, what the objects contain, how they are hashed, how builds and releases
@@ -48,8 +48,10 @@ Git dependencies aren't fetched into it: they go to the
 `.comline/deps-cache/` left from before is no longer read, and
 `comline store prune` removes it.
 
-`comline generation clean` never touches `.comline/`. `comline reset` deletes the whole
-directory, history included, behind a typed confirmation or `--force`. See
+`comline generation clean` never touches `.comline/`. `comline store reset`
+moves the whole directory aside to `.comline.format-N.bak/`, after a
+confirmation or with `--force`, and the next build starts a new history. The
+backup stays until `comline store prune`. See
 [Packages & dependencies](../packages/index.md) for the package layout.
 
 ## Objects
@@ -105,7 +107,7 @@ A commit is one version of the package.
 | `timestamp` | integer | Unix time in seconds. |
 | `message` | string | Written by Comline: `Initial commit`, `Build (Minor change)`, `Release 0.2.0`. |
 | `version` | string | A release (`0.3.0`) or a build between releases (`0.3.0-dev.2`). |
-| `release` | release record, optional | Present on commits made by `comline release`. Left out of the stored bytes otherwise. |
+| `release` | release record, optional | Present on commits made by `comline package release`. Left out of the stored bytes otherwise. |
 
 A commit is a release if it has a `release` record or its `version` has no
 pre-release part. The second rule covers commits from before release records
@@ -236,11 +238,13 @@ Because CBOR names its fields, only renaming or removing an existing field or
 variant needs a new stamp. Additions do not.
 
 !!! warning
-    A store with a missing or different stamp cannot be read safely. The next
-    `comline build` warns and deletes the whole `.comline/` directory, then
-    starts again from `0.1.0-dev.1`. Upgrading to a Comline that bumped the
-    stamp therefore costs the stored history. The same applies to a `.comline/`
-    from before the stamp existed.
+    A store with a missing or different stamp cannot be read safely, so
+    commands that need it, `comline package build` included, stop and change
+    nothing. `comline store status` says what the store needs:
+    `comline store migrate` brings it to the current format when there is a
+    path from its own. When there is none, as for formats 1 and 2,
+    `comline store reset` moves it aside and the next build starts again from
+    `0.1.0-dev.1`.
 
 ## Builds and releases
 
@@ -260,7 +264,7 @@ flowchart RL
 
 Arrows are parent links. Reading right to left walks back through history.
 
-**`comline build`** freezes the working tree. The first build makes a commit
+**`comline package build`** freezes the working tree. The first build makes a commit
 with no parent at `0.1.0-dev.1`. Each later build:
 
 1. Builds a new root tree from the schemas, dependencies, config and docs.
@@ -279,9 +283,8 @@ with no parent at `0.1.0-dev.1`. Each later build:
 flowchart TD
     A["compile config.idp and schemas"] --> B["check declared targets"]
     B --> V{"FORMAT_VERSION<br/>matches?"}
-    V -- "no" --> W["delete .comline/"]
+    V -- "no" --> W["stop, nothing changed"]
     V -- "yes" --> E{"refs/heads/main<br/>exists?"}
-    W --> I
     E -- "no" --> I["freeze: first commit<br/>0.1.0-dev.1"]
     E -- "yes" --> F["freeze: new root tree"]
     F --> U{"same tree as<br/>the previous commit?"}
@@ -296,7 +299,7 @@ flowchart TD
 A package with no `.comline/` yet passes the stamp check, since there is
 nothing to compare.
 
-**`comline release`** builds first, so what is released is what is in `src/`
+**`comline package release`** builds first, so what is released is what is in `src/`
 now. Then it adds one commit on top of the latest build:
 
 - The commit has the build's tree, and the build as its parent. The tree is
@@ -309,14 +312,14 @@ now. Then it adds one commit on top of the latest build:
   the highest the changes since the last release call for, raised with
   `--raise` if asked. It refuses when there is nothing to release.
 
-See `comline release` in the [CLI reference](../../reference/tools/cli/index.md).
+See `comline package release` in the [CLI reference](../../reference/tools/cli/index.md).
 
 ## What reads the store
 
 | Reader | What it reads |
 | --- | --- |
-| `comline build`, `comline release` | The ref and the previous commits, to compare and to number the next version. |
-| `comline diff <old> <new>` | Two commits' root trees, compared with the same rules as a build: schema changes, changes within a dependency's reach, config changes and the bump they call for. |
+| `comline package build`, `comline package release` | The ref and the previous commits, to compare and to number the next version. |
+| `comline store diff <old> <new>` | Two commits' root trees, compared with the same rules as a build: schema changes, changes within a dependency's reach, config changes and the bump they call for. |
 | `comline inspect` | The newest build's `facts`, shown beside each protocol's wire summary. It writes nothing. See [`comline inspect`](../../reference/tools/cli/inspect.md). |
 | `comline doc --version <v>` | A built version's schema blobs, its `config` for the package name, and its `docs` headers. `--changelog-from <v>` adds the changes since an earlier version. See [`comline doc`](../../reference/tools/cli/doc.md) and [Documenting your schemas](../documenting.md). |
 | `comline generation` | With a pinned version or `"all"`, the frozen schemas of those versions. The default, `"latest"`, reads the working tree and not the store. |
@@ -385,7 +388,7 @@ own: the build sees one head, and the other side's commits are simply not on
 the line. Its changes are still built from the merged working tree. To record
 the dropped head as well, core's `cas::reconcile::mark_diverged` puts it back
 beside the current one, and the next build reconciles the two. From the CLI,
-`comline build --reconcile <hash>` does both, given the dropped head's full
+`comline package build --reconcile <hash>` does both, given the dropped head's full
 hash. Either way, the build says it reconciled: which head the line continued
 from, and which one it recorded as the second parent.
 

@@ -473,7 +473,7 @@ option in an array. The generator draws schemas too:
   - **Runtime tier.** The language builds its codec description from the
     random schema at run time. TypeScript's runner already does this
     (`layoutOfType`). This is cheap and runs per pull request.
-  - **Generated tier.** `comline generate` runs over the random schema, the
+  - **Generated tier.** `comline generation` runs over the random schema, the
     output is compiled and the fuzzer drives the generated code. That is what
     users run, and it is the only tier that covers the generator. It is slow
     per schema, so it runs nightly. Once [stage 3](generated-codecs.md) makes

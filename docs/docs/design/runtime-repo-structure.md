@@ -193,7 +193,7 @@ changed the read:
 | `core` | unchanged — already language-neutral |
 | `generation` | `comline-codegen` — shared support crate only; the `rust` and `typescript` `code` generators built during the de-rot move out to `comline-rust` / `comline-typescript` |
 | `runtime` | `comline-runtime` — core runtime only; `std` a feature, not a `core_no-std` fork; `runtime-langs/*` move into their `comline-<lang>` repos; `runtime-std-extra` folds into per-language `std-extra` (or a shared opt-in crate) |
-| `cli` | the generator registry pulls a generator crate from each `comline-<lang>` repo behind cargo features; `comline generate` composes them |
+| `cli` | the generator registry pulls a generator crate from each `comline-<lang>` repo behind cargo features; `comline generation` composes them |
 | *new* | `comline-<lang>` per target language; a **conformance corpus** (own repo or a `core` dir) that every target must pass |
 
 ## Rollout order

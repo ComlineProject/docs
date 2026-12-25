@@ -3,7 +3,9 @@
 Status: **implemented** · tracked in
 [generation#76](https://github.com/ComlineProject/generation/issues/76) ·
 see [As implemented](#as-implemented) for where it differs from the text
-below, which is kept as decided. The user guide is
+below, which is kept as decided, with the command names of that time
+(`comline generate` is `comline generation` now, and `new` and `build` are
+under `comline package`). The user guide is
 [Language versions](../guides/codegen/generating-code.md#language-versions).
 
 **The question:** what the version in `rust#1.70.0` means, how it picks a
@@ -289,7 +291,7 @@ Shipped in three steps, October 2026:
 
 1. **The kernel** ([generation#77](https://github.com/ComlineProject/generation/pull/77)): versions, floors, `Registry::resolve`, version gates on support, and conformance at every boundary.
 2. **The generators** ([comline-rust#70](https://github.com/ComlineProject/comline-rust/pull/70), [comline-typescript#66](https://github.com/ComlineProject/comline-typescript/pull/66)): the dialect pass, version headers, and CI that builds generated code at each floor.
-3. **The tools** ([core#137](https://github.com/ComlineProject/core/pull/137), [cli#95](https://github.com/ComlineProject/cli/pull/95), [language-server#82](https://github.com/ComlineProject/language-server/pull/82)): `comline build` proves every declaration, `comline.toml` may only raise a version, and the editor reports the same.
+3. **The tools** ([core#137](https://github.com/ComlineProject/core/pull/137), [cli#95](https://github.com/ComlineProject/cli/pull/95), [language-server#82](https://github.com/ComlineProject/language-server/pull/82)): `comline package build` proves every declaration, `comline.toml` may only raise a version, and the editor reports the same.
 
 Where it differs from the text:
 
@@ -307,8 +309,8 @@ Where it differs from the text:
 - **TypeScript keeps its 5.0 floor.** One construct failed before 5.5 and was
   changed; CI type-checks generated code with TypeScript 5.0.
 - **A declared language this `comline` has no generator for fails
-  `comline build`**, since the declaration can't be proven.
-- **Dependencies' minimums:** `comline build` checks every dependency's
+  `comline package build`**, since the declaration can't be proven.
+- **Dependencies' minimums:** `comline package build` checks every dependency's
   declaration, direct or not. The editor checks direct dependencies only.
 - **`comline targets`** keeps `name#floor` first on each line, the token
   `config.idp` takes, then the range: `rust#1.85.0  (1.85.0 or later;
@@ -342,7 +344,7 @@ first user is `async` for connection protocols
   as Cargo features. TypeScript emits enums as `const` objects with union
   types, drops parameter properties, and is type-checked under the strictest
   flags.
-- **core and cli:** `comline build` checks every declared target and the
+- **core and cli:** `comline package build` checks every declared target and the
   dependencies' declarations, and `comline.toml` may only raise
   `lang_version`. Plus lookup by floor, the new messages, and `comline
   targets`.

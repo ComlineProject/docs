@@ -62,7 +62,7 @@ Verified by walking every `[dependencies]` and cross-crate `use`:
 
 ## What GPL does **not** reach
 
-- **Your application.** Running `comline generate` to produce bindings no more
+- **Your application.** Running `comline generation` to produce bindings no more
   licenses your program than compiling it with GCC does. The GPL covers the
   generator's *own* source, not its output.
 - **Generated code.** The emitted `<namespace>` files are yours to license as

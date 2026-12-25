@@ -220,7 +220,7 @@ differences:
   the [own-schema path rules](../use-paths-and-groups/relative-use.md) (`package::`,
   `parent::`, `self::`). An annotation names a set by a string and resolves nothing.
 - **In the IR, so in the history.** The set is part of the frozen IR from the first build, so
-  `comline build` records it, and a version diff sees a protocol move between sets.
+  `comline package build` records it, and a version diff sees a protocol move between sets.
 - **The language server** gains block completion, go to definition from a set to its members,
   and hover on a protocol listing its sets.
 - **Spec:** parser cases for the declaration, compiler cases for the errors, and a catalog

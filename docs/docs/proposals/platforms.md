@@ -161,7 +161,7 @@ ordinary replies come to:
   them.
 - **It also catches maximums nobody chose.** `string[]` builds only where a
   package-wide maximum fills in what its author left out. With the ones
-  `comline new` suggests, 256 characters and 1,024 items, a list of items with
+  `comline package new` suggests, 256 characters and 1,024 items, a list of items with
   four strings each can be 4.2 MB. Being asked about that is right.
 - **None of the 20 packages measured would be refused.** They're mostly Comline's
   own examples and tests. Those that write their own maximums stay under 33 KB,

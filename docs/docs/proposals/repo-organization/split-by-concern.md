@@ -94,7 +94,7 @@ lib generator for X emits:    depends on comline-runtime-X  ">= vX"
 ## The case for it
 
 **It matches how the two are actually built and used.** The generator is a build
-tool. It runs on a developer's machine during `comline generate`, writes some
+tool. It runs on a developer's machine during `comline generation`, writes some
 files, and is never shipped anywhere. The runtime is the opposite — it ends up
 as a dependency in someone's real application, published to PyPI or npm or
 crates.io. The two get changed for different reasons, released on different

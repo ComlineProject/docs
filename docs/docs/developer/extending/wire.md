@@ -52,7 +52,7 @@ wire = {
 | `profile` | Path to the profile file, relative to the package, with no `..`. Required. |
 | `map` | Optional. Per language, a suggested implementation: `type` (required), `package` and `version` (both optional). |
 
-`comline build` checks the entry:
+`comline package build` checks the entry:
 
 - the name is namespaced, has a version, and isn't declared twice;
 - no other key is allowed, and `map` entries allow only `type`, `package` and

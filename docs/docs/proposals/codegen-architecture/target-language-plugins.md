@@ -45,7 +45,7 @@ Decided 2026-10-31. The shape below stands, with these choices:
 ## Shape
 
 ```
-comline generate
+comline generation
   ├─ compile schemas -> frozen IR
   ├─ serialise GenRequest  (CBOR — core already speaks it)
   └─ for each target:
@@ -96,7 +96,7 @@ across languages.
   server round-trip, abandoning the "same code" guarantee, or shipping each
   plugin as a wasm module — which the component model may eventually make
   reasonable, but not comfortably today.
-- **It trades one install problem for another.** `comline generate` currently
+- **It trades one install problem for another.** `comline generation` currently
   needs nothing but itself. Under D, generating TypeScript needs Node present
   and the right plugin version installed. For a tool whose selling point is a
   single binary, that is a real regression in the common case.

@@ -87,7 +87,7 @@ consumer choice into the package's content hash.
   `package_versions` detail key — a language's detail dict now takes **no** keys
   (`rust#1.70.0 = {}`); revisit whether the `= { … }` syntax is still worth
   keeping.
-- `comline new` scaffold: `rust#1.70.0 = {}`. Update the `config.idp` fixtures in
+- `comline package new` scaffold: `rust#1.70.0 = {}`. Update the `config.idp` fixtures in
   both repos and the `.frozen`/CAS goldens if any encode it.
 - Every `package_versions=[all]` in docs/examples goes away.
 
@@ -125,12 +125,12 @@ selection.
 ### 6. CLI surface
 
 Config-driven is enough; a `--version <spec>` flag is a nice one-off
-(`comline generate --target rust --version 0.3.0`), overriding
+(`comline generation --target rust --version 0.3.0`), overriding
 `package_versions` for that run, subject to the same "needs `--target` when
 several targets" rule as the other overrides. Env: `COMLINE_GENERATE_VERSIONS`
 for parity, low priority.
 
-### 7. `comline clean`
+### 7. `comline generation clean`
 
 `clean` resolves the same config; if `dest_for` learns `{{package_version}}` and
 `clean` passes the selected versions through, it prunes the multi-version tree

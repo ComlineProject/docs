@@ -87,7 +87,7 @@ dependency nor `std`, but the name of one of the package's own schemas, is this 
 **Decided with the user 2026-11-15: the Rust model,** with the [answers](#qualified-references) below.
 
 > **Built** ([core#290](https://github.com/ComlineProject/core/issues/290),
-> [core#297](https://github.com/ComlineProject/core/pull/297), 2026-11-16): `comline check` and `comline build`
+> [core#297](https://github.com/ComlineProject/core/pull/297), 2026-11-16): `comline package check` and `comline package build`
 > enforce the rule, with the conformance cases in the specification
 > ([specification#17](https://github.com/ComlineProject/specification/pull/17),
 > [#18](https://github.com/ComlineProject/specification/pull/18)). The
