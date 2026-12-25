@@ -1,7 +1,8 @@
 # Platforms
 
-Status: **accepted** · decided 2026-12-23, not built yet · Tracked in
-[core#373](https://github.com/ComlineProject/core/issues/373) · Raised by
+Status: **accepted** · decided 2026-12-23, not built yet · The section on
+[structs that hold themselves](#structs-that-hold-themselves) is a later draft ·
+Tracked in [core#373](https://github.com/ComlineProject/core/issues/373) · Raised by
 [runtime#199](https://github.com/ComlineProject/runtime/issues/199) · Builds on
 [bounds on types](../design/type-bounds.md) and
 [granular `@unverified`](shared-vocabulary/granular-unverified.md) · Replaces
@@ -243,6 +244,127 @@ There are three ways out:
 | keep the promise | a smaller maximum, or a new protocol for the larger message | nobody |
 | keep `sensor` without the guarantee | [`@waives(platform_fit = "why")`](#giving-up-the-guarantee) | [every consumer](#who-accepts-it) |
 | stop supporting `sensor` | [`sensor = { dropped = "why" }`](#dropping-a-platform) | the author; a consumer on `sensor` is stopped when it updates, and shown the reason |
+
+## Structs that hold themselves
+
+**Draft, added 2026-12-24.** What it says is agreed, and waits for a last review.
+The rest of the page is accepted.
+
+A depth limit alone rarely makes such a struct fit. The guide's example of
+[`@max_depth`](../guides/idl/annotations.md#max_depth) is a comment with its
+replies:
+
+```ids
+@max_depth = 8
+struct Comment {
+    text: char[max 500]
+    replies: Comment[max 20]
+}
+```
+
+Each level can have 20 times as many comments as the one above it:
+
+| Levels | Comments, at most | Largest size in `comline.packed@1` |
+|---|---|---|
+| 1 | 1 | 2 KB |
+| 2 | 21 | 42 KB |
+| 3 | 421 | 843 KB |
+| 4 | 8,421 | 17 MB |
+| 8 | 1,347,368,421 | 2.7 TB |
+
+So the check would refuse a reply with one of these, though nobody means to send
+a billion comments. With 20 replies, 3 levels are all that fit in 4 MiB. With the
+maximums `comline new` suggests, 256 characters and 1,024 items, it's 2.
+
+**A limit on the total closes that gap:**
+
+```ids
+@max_depth = 8
+@max_total = 1000
+struct Comment {
+    text: char[max 500]
+    replies: Comment[max 20]
+}
+```
+
+A comment then holds at most 1,000 comments, itself included, however they're
+nested. At its largest that's 2 MB, so it fits. Both limits apply:
+
+| A thread of | Result |
+|---|---|
+| 1,000 comments, 4 levels deep | accepted |
+| 1,001 comments, 4 levels deep | refused: more than 1,000 in total |
+| 9 comments, each a reply to the one before | refused: more than 8 levels deep |
+
+### How the total works
+
+- **It counts every value of that struct inside the outermost one,** as
+  `@max_depth` counts levels. In a list of 50 threads each has its own 1,000, so
+  a type's size doesn't depend on where it's used.
+- **It counts nothing else.** Other maximums still multiply: 1,000 folders with
+  up to 100 files each are 100,000 files.
+- **Both ends check it,** while encoding and while decoding. The 1,001st comment
+  is refused before it's read. The bytes on the wire don't change.
+- **It's only needed where the depth limit isn't enough.** A struct that already
+  fits doesn't need one.
+- **`@max_depth` stays required.** Otherwise 1,000 comments could be a chain 1,000
+  levels deep, and each level takes stack to decode.
+- **The largest size** is the smaller of two numbers: what the depth allows, and
+  the total times the largest single value. Commas in JSON and lists of 128 items
+  or more can make that slightly larger than any real value, which the catalog
+  marks as an `upper_bound`.
+- **A package can set a default,** `bounds.total.max`, next to
+  `bounds.depth.max`. With the maximums `comline new` suggests, a default of 1,024
+  makes a comment fit at any depth, in 1 MB.
+- **A total below the depth limit is an error** when the struct writes both, as
+  with `@max_total = 5` and `@max_depth = 8`. Eight levels take at least eight
+  comments, so one of the numbers is wrong. If either is the package's default,
+  it isn't an error.
+- **On a struct that can't hold itself it's an error,** because it would do
+  nothing there.
+- **Changing it changes the type,** so it's a breaking change, as with any
+  maximum.
+- **The IR format doesn't change.** The frozen schema already keeps annotations it
+  doesn't know: `@max_total = 1000` builds today, and nothing reads it.
+
+The error suggests the largest total that fits:
+
+```text
+error: `Forum.thread` can exceed the default limit
+  its reply can be 2,698,778,947,274 bytes, and the limit is 4,194,304
+    Comment   up to 1,347,368,421 in 8 levels, 2,003 bytes each
+  help: `@max_total = 2094` on `Comment` would fit
+```
+
+**A size too large to count has to be refused as well.** Above 2^64 bytes core
+gives no number, as for a type with no maximum, and those ask for
+[nothing more](#whats-checked). With the maximums `comline new` suggests, a
+comment gets there at 7 levels.
+
+**It has to come before the check**
+([core#374](https://github.com/ComlineProject/core/issues/374)), or the check
+refuses structs like this one before there's a good way out.
+
+### It also limits memory
+
+A small message can take a lot of memory to decode. An empty comment is 2 bytes,
+so a valid 4 MiB message can hold 2,097,152 of them. In Rust they take 100.7 MB,
+24 times the message. With the total, the 1,001st is refused, after 0.05 MB.
+
+Counting costs little: about 1% more time to decode 1,000 comments, and 3% more
+to encode them.
+
+### Other ways to make it fit
+
+| Instead of a total | Why not |
+|---|---|
+| Fewer levels or replies | 20 replies only fit with 3 levels, and 8 levels only with 2 replies. A thread can be deep in one place and wide in another |
+| `@waives(platform_fit = "why")` | every consumer has to accept it, and the reply can still be far too large |
+| Not checking such structs | the promise that no message is larger would fail for the largest ones |
+| A total without a depth limit | a long chain would run out of stack |
+| A limit in bytes | the same comment would pass in one format and be refused in another |
+| Taking the number from the platform | the type would then differ by platform, which [point 1](#agreed) rules out |
+| A flat list, where each comment names its parent | works today, and stays a good choice. But the app rebuilds the tree itself, and a wrong parent decodes without an error |
 
 ## Losing support
 
