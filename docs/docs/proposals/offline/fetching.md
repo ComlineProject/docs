@@ -25,7 +25,8 @@ doesn't have yet, as today.
 
 - **`comline fetch`** fetches ahead of time exactly what a build would fetch,
   and nothing else: the step to run before a machine goes offline, or in a CI
-  stage that's allowed out.
+  stage that's allowed out. [Components](../components.md#on-the-offline-routes)
+  proposes one addition: the debug symbols of the tools in use.
 - **The offline switch** forbids all network access: `--offline` on any
   command, `COMLINE_OFFLINE=1`, or `offline = true` in machine or
   organisation configuration. A build that
