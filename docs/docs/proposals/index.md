@@ -285,6 +285,11 @@ addressed):
   interfaces. User-space drivers first through IPC; then an exact-layout
   format and target constraints (no allocation, no floating point, no
   panics); hardware protocols and kernel code later. *draft; scope decided.*
+- [Target tiers](target-tiers.md): which platforms the runtime and generated
+  code are checked on, and how strongly. Tier 1 gates every pull request;
+  Tier 2 is proven on every push to `main` but blocks nothing; a claim is a
+  target and a feature set. Raised by the runtime not building without atomic
+  read-modify-write. *draft.*
 
 ### Packet protocols
 
