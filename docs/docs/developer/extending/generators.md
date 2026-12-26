@@ -92,7 +92,7 @@ At this time there is not guides on how to implement generators in other languag
 and it is also not planned to do so.
 
 To run a generator while you work on it, through its tests, on a real
-package or built into the CLI, see
+package or installed as a component, see
 [Testing a generator](testing-generators.md).
 
 ## Packaging
@@ -120,13 +120,14 @@ language  = "go"                          # optional if the generator offers one
 timeout   = 120                           # seconds per call, default 60
 ```
 
-- **`generator`** is a path, relative to the directory of `comline.toml`.
+- **`generator`** is a path, relative to the directory of `comline.toml`, or
+  `{ name = "acme/go" }` for an
+  [installed component](../../reference/tools/cli/index.md#generators).
 - **`language`** picks among the languages the generator offers. It can be left
   out if it offers one, and it must still be a language the package's
   `config.idp` declares under `code_generation.languages`.
-- **`timeout`** is seconds per call, at least 1. It applies only to an external
-  generator, and is an error on a built-in one.
-- **`lang_version`** applies as for a built-in.
+- **`timeout`** is seconds per call, at least 1. It needs a `generator`.
+- **`lang_version`** applies as it does without a `generator`.
 
 The CLI refuses a generator whose protocol version or IR format it doesn't
 share, and one that doesn't offer the target's language at its version.
@@ -190,11 +191,10 @@ An official generator:
 - **publishes its `FEATURES.md` and `features.json`**, which the
   [Languages](../../languages/index.md) pages and the Observatory read;
 - **ships a `comline-gen-<lang>` binary** that its CI also builds for
-  `wasm32-wasip1`, so it can run as an external generator, sandboxed, and in
-  the playground;
-- **is compiled into the CLI** behind a `gen-<lang>` cargo feature, which
-  means the CLI checks a package's declared versions against it at
-  `comline package build`.
+  `wasm32-wasip1`, so it runs sandboxed, and in the playground;
+- **is released as a component**, `comline/<lang>`, which the CLI offers to
+  install when a package needs it, and then checks the package's declared
+  versions against at `comline package build`.
 
 How a new language is accepted as official isn't written down yet. Until it
 is, start with a [proposal](../../proposals/index.md). A generator already

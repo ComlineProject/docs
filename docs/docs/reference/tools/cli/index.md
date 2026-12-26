@@ -17,6 +17,32 @@ cd cli
 cargo install --path .
 ```
 
+## Generators
+
+No generator is built into `comline`. Comline's own, `comline/rust` and
+`comline/typescript`, are components: installed once per machine and shared by
+every package on it.
+
+- **On a terminal,** `package new`, `package init`, `package build` and
+  `generation` offer to install the one that's missing.
+- **Without one, as in CI,** nothing is downloaded: `package build` and
+  `generation` stop (exit `2`) and print the command to run. Install what the
+  package generates first, with a version so that it stays the same one:
+
+    ```sh
+    comline component add comline/rust --version 0.1.0
+    ```
+
+- **Without a network,** carry over the `.tar.gz` from the generator's
+  [release](https://github.com/ComlineProject/comline-rust/releases) and add that
+  file.
+- **Someone else's** needs `--from <repository>`. It isn't checked by Comline, so
+  you're shown its hash and asked first.
+
+`package build` needs a generator for every language the package declares, since it
+[proves each one](../../../guides/codegen/generating-code.md#comline-package-build-proves-every-declaration).
+The Markdown and HTML documentation renderers are built in.
+
 ## Pipeline
 
 ```text
@@ -65,9 +91,11 @@ lists them under these headings. Run `comline <group> --help` for a group's own 
 | `comline store verify` | Check the store as it is: every object decompresses and matches its hash, every reference resolves, and every version decodes. A damaged store names the file and what to do, and exits `1`; one that can't be used as it is (older, newer or unstamped) exits `2` with the message that names `migrate` or `reset`. A version that decodes but that this comline would encode differently is noted and left alone. With no version history it says so. Reads only. |
 | `comline store prune [--force]` | Remove the `.comline.format-N.bak/` backups a migration or a reset left, each only if the store that replaced it passes `comline store verify`; nothing else removes one, however old, and it can't be undone. On a terminal it lists the backups it would remove and asks (default no); without one it refuses (exit `2`) unless `--force`. It also removes `.comline/deps-cache/`, where git dependencies were checked out before the shared cache. With nothing to remove it says so, asks nothing and exits `0`. |
 | `comline store reset [--force]` | Move `.comline/` to `.comline.format-N.bak/` and start a new store at the next `package build`: the way on for a store with no path to the current format (an older one nothing migrates, or one with no stamp). Nothing is deleted: the backup keeps every version until `comline store prune`. A store written by a newer comline is never reset. On a terminal it shows exactly what it will do and asks (default no); without one it refuses (exit `2`) unless `--force`. No other command resets a store or offers to. |
+| `comline component add <name> [--version <v>] [--from <repository>] [--hash <hash>] [--symbols]` / `comline component add <file> [--name <owner>/<name>] [--hash <hash>] [--symbols <file>]` | Install a [generator](#generators) or a documentation renderer: the newest release this `comline` can use, or exactly `--version`, or a file. `--from` says which repository, for one that isn't Comline's own; it's asked about first, and refused without a terminal (exit `2`) unless `--hash` names the exact file. `--symbols` adds its debug symbols. |
+| `comline component list [--json]` / `comline component remove <name> [--version <v>]` | List what's installed, with each one's version, hash and what it generates or renders, or remove one with its symbols. They're kept in `COMLINE_COMPONENTS`, else the platform's data directory. |
 | `comline cache dir` / `comline cache clean` | Print where the [shared cache](../../../guides/packages/index.md#the-shared-cache) git dependencies are fetched into is (`COMLINE_CACHE`, else the platform's cache directory), or remove every repository and checkout in it. Everything in it is fetched again when next needed, so `clean` asks nothing. |
 | `comline completions <shell>` | Print a completion script to stdout. `bash` `zsh` `fish` `powershell` `elvish`. |
-| `comline targets [--features [--json]]` | Print one `language#version` per line to stdout — the token syntax `config.idp`'s `code_generation.languages` expects, at the generator's floor — then the versions it handles and has verified, for every generator this binary was compiled with. Ignores `--path`: it reflects the build, not a project. `--features` also lists what each generator supports, feature by feature ([Languages](../../languages/index.md)); `--json` prints that as JSON. |
+| `comline targets [--features [--json]]` | Print one `language#version` per line to stdout — the token syntax `config.idp`'s `code_generation.languages` expects, at the generator's floor — then the versions it handles and has verified, for every installed generator. Ignores `--path`: it reflects the machine, not a project. `--features` also lists what each generator supports, feature by feature ([Languages](../../languages/index.md)); `--json` prints that as JSON. |
 
 `--out` / `--layout` / `--mode` override one target and need `--target` when
 several are configured. `COMLINE_GENERATE_OUT` / `_LAYOUT` / `_MODE` do the same

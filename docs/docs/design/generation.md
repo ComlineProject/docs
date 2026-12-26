@@ -252,7 +252,9 @@ CLI-driven functions. G3 takes them the rest of the way, per the
 3. **CLI features.** ✅ `comline-codegen-rust` / `-typescript` are optional deps
    behind `gen-rust` / `gen-typescript` (both default); `generator_registry()`
    `#[cfg]`-guards each `register()`. A build can drop a generator crate and its
-   whole dependency tree. See [The registry](#the-registry).
+   whole dependency tree. See [The registry](#the-registry). *Superseded:* since
+   [cli#241](https://github.com/ComlineProject/cli/pull/241) the CLI links no
+   generator, and runs installed [components](../proposals/components.md).
 4. Each further language is a new `comline-<lang>` repo from the template — zero
    change to the others.
 

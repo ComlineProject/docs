@@ -17,8 +17,8 @@ the exact fields of every message, see the
    [Intermediate Representation](../ir/index.md) (IR).
 2. It works out the **targets**: which languages, at which versions, in which
    mode, written where.
-3. For each target it **picks a generator**: one built into the CLI, or a
-   program you named in `comline.toml`.
+3. For each target it **picks a generator**: the one installed for its
+   language, or one you named in `comline.toml`.
 4. It builds **one request** per target, per package version, holding every
    schema as IR plus everything the generator needs to know.
 5. The generator turns that request into **a list of files**. It never
@@ -93,23 +93,27 @@ error, not something silently skipped.
 Each target needs a generator for its language and version. There are two
 kinds, and the rest of the flow treats them the same way.
 
-=== "Built in"
+=== "Installed"
 
-    The CLI ships with the Rust and TypeScript generators compiled in. Each
-    one registers with a **floor**, the oldest language version it handles, and
-    handles everything from there up. The CLI picks the one whose floor is the
-    newest at or below the version the target declares.
+    The CLI has no generators built in. Comline's own Rust and TypeScript ones
+    are [installed](../../reference/tools/cli/index.md#generators) once per
+    machine, and the CLI offers to when one is missing. Each has a **floor**,
+    the oldest language version it handles, and handles everything from there
+    up.
 
-    Errors at this step: the version is older than the floor, it isn't a
-    version number, or this build of the CLI has no generator for the
-    language. A version newer than the generator has been verified against
-    still generates, with a warning.
+    A target that names none gets the newest installed one of Comline's for its
+    language. Someone else's is used where `comline.toml` names it, or for a
+    language Comline has none for.
 
-=== "External"
+    Errors at this step: none is installed for the language, the version is
+    older than the floor, or it isn't a version number. A version newer than
+    the generator has been verified against still generates, with a warning.
+
+=== "A file"
 
     A target with `generator = "path/to/program"` in `comline.toml` runs that
     program instead: a native executable, or a `.wasm` module run in a
-    sandbox. The CLI first asks it to **describe** itself (which languages and
+    sandbox, as an installed one is. The CLI first asks it to **describe** itself (which languages and
     versions it handles, which protocol and IR versions it speaks) and refuses
     it if they don't match, naming both sides.
 
@@ -169,10 +173,8 @@ the generator itself is expected to refuse what it can't do.
 The CLI sends the request to the generator and gets back a list of files, each
 a relative path and its contents, plus any warnings.
 
-Built-in and external generators get **the same request through the same
-protocol**: a built-in one is encoded and answered inside the CLI's own
-process, an external one over stdin and stdout. So every ordinary
-`comline generation` run exercises the protocol an external generator speaks.
+Every generator gets **the same request through the same protocol**, over stdin
+and stdout: Comline's own have no other way in than anyone else's.
 
 A generator only *returns* files. It doesn't decide where they end up on your
 disk, and it can't write anywhere.
@@ -208,7 +210,7 @@ the tree it prints is exactly what would have been written.
 | --- | --- | --- |
 | A schema error with a source snippet | step 1, compiling | your `.ids` / `config.idp` |
 | "… which config.idp does not declare", or a `lang_version` below the declared one | step 2, targets | `comline.toml` |
-| "no generator for `go`", "older than the … generator handles" | step 3, picking a generator | `config.idp`'s declared version, or which CLI build you have |
+| "no generator for `go`", "older than the … generator handles" | step 3, picking a generator | `config.idp`'s declared version, or `comline component list` |
 | "wire entry `…` has no rust mapping" | step 4, the request | `wire` in `comline.toml`, or the package declaring it |
 | "the … generator doesn't support …", naming its uses | step 5, or the generator itself | `comline targets --features` |
 | An error prefixed with the generator's name | step 6, the generator | the generator's own repository |

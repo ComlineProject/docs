@@ -93,7 +93,7 @@ toolchain and every newer one, like Cargo's `rust-version`. Raising it can
 unlock newer constructs, and lowering it gives them up.
 
 **Each generator has a floor**, the oldest version it generates for, and
-handles every version from there up. `comline targets` lists them:
+handles every version from there up. `comline targets` lists the installed ones:
 
 ```console
 $ comline targets
@@ -112,8 +112,8 @@ these fails the build, and nothing is frozen:
 
 - **No generator handles it:** the version is below the generator's floor
   ("`rust#1.70.0` is older than the rust generator handles: it needs
-  `rust#1.85.0` or later"), it isn't dotted numbers, or this `comline` was
-  built without that language.
+  `rust#1.85.0` or later"), it isn't dotted numbers, or no generator is
+  [installed](../../reference/tools/cli/index.md#generators) for the language.
 - **A dependency declares more:** if a dependency declares `rust#1.90.0`, its
   generated code needs Rust 1.90, so this package must declare at least that.
 - **A feature isn't supported at that version:** the schemas use something

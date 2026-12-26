@@ -380,18 +380,25 @@ SIMD instructions is refused: accepting them adds 1.7 MB and slows every run.
    *Done, [generation#231](https://github.com/ComlineProject/generation/pull/231).*
 4. **Generator releases:** each language repository publishes its `.wasm`,
    symbols and source archive, signed as the
-   [CLI's are to be](https://github.com/ComlineProject/cli/issues/146). *The
-   workflows are in place; nothing is released yet.*
+   [CLI's are to be](https://github.com/ComlineProject/cli/issues/146).
+   *Released: `generator-v0.1.0` of the
+   [Rust](https://github.com/ComlineProject/comline-rust/releases/tag/generator-v0.1.0)
+   and
+   [TypeScript](https://github.com/ComlineProject/comline-typescript/releases/tag/generator-v0.1.0)
+   generators, attested; the signature waits on that issue.*
 5. **The store and the commands,** then the language server and the extension
    reading it in place of linked generators. *In progress:*
       - Done: installing from a file, `list` and `remove`
         ([cli#237](https://github.com/ComlineProject/cli/pull/237)), `generation` and
         `doc` using what's installed
-        ([cli#238](https://github.com/ComlineProject/cli/pull/238)), and the language
+        ([cli#238](https://github.com/ComlineProject/cli/pull/238)), the language
         server reading it
-        ([language-server#195](https://github.com/ComlineProject/language-server/pull/195)).
-      - Next: downloading, `update`, and offering a missing generator. Then the
-        compiled-in generators go.
+        ([language-server#195](https://github.com/ComlineProject/language-server/pull/195)),
+        downloading ([cli#239](https://github.com/ComlineProject/cli/pull/239)),
+        offering a missing generator
+        ([cli#240](https://github.com/ComlineProject/cli/pull/240)), and a CLI with
+        none built in ([cli#241](https://github.com/ComlineProject/cli/pull/241)).
+      - Next: `update`, and a language server that links none.
 6. **The entry in `config.idp`,** with its IR format step.
 7. **wasmtime as an optional component.**
 8. **Publishing rules and later proofs,** with the registry.

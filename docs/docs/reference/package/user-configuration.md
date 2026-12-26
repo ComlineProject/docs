@@ -43,7 +43,7 @@ declare is an error. To generate *fewer* than the package declares, use
 | `language` | string | **Required.** Must be one the manifest declares under `code_generation.languages`. |
 | `lang_version` | string | Optional; the toolchain version to generate for. Defaults to what `config.idp` declared, and may raise it but never lower it ([Language versions](../../guides/codegen/generating-code.md#language-versions)). |
 | `out`, `layout`, `mode`, `package_versions`, `external_std`, `dependencies`, `validate_on_decode`, `async` | — | Per-target override of the `[generate]` value. |
-| `generator` | string (path) | A generator outside the CLI, a `.wasm` or a native executable, relative to `comline.toml`'s directory. Unset, the built-in generator for `language` is used. See [below](#generator). |
+| `generator` | string (path) or `{ name, version }` | The generator to run: an installed component by name, or a `.wasm` or native executable, relative to `comline.toml`'s directory. Unset, the installed one for `language` is used, Comline's own first. See [below](#generator). |
 | `timeout` | integer (seconds) | With `generator` only: how long each call to it may take. At least 1; default 60. |
 | `wire` | table | Per-target mapping, over `[generate]`'s, name by name. |
 | `flatten` | bool | `lib`/`dylib` only, target-only (no `[generate]` default): write the crate straight into `out` instead of `out/<language>/`. See [below](#flatten). |
@@ -70,12 +70,19 @@ language  = "go"
 timeout   = 120
 ```
 
-Runs a generator that is its own program, speaking the
-[generator protocol](../generator-protocol.md). `language` picks among the
+Runs this program, which speaks the [generator protocol](../generator-protocol.md),
+in place of the installed generator for the language. `language` picks among the
 languages it offers, and may be left out if it offers one; it must still be one
 `config.idp` declares. A `.wasm` runs sandboxed; anything else runs as a native
 process, unsandboxed. The limits and path rules are in
 [Generators](../../developer/extending/generators.md#limits).
+
+An [installed](../tools/cli/index.md#generators) one is named instead, the newest
+installed unless `version` says which:
+
+```toml
+generator = { name = "acme/go", version = "0.2.0" }
+```
 
 ### `wire`
 
@@ -555,7 +562,7 @@ against the package next to it, with or without the line. On top of the schema's
 checks it reports:
 
 - a `language` that `config.idp` doesn't declare;
-- a version no built-in generator handles;
+- a version the generator doesn't handle;
 - a `wire` key that no package in view declares;
 - a wire entry the package uses but leaves unmapped;
 - a `generator` path that isn't a file.
