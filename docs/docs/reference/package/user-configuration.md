@@ -43,7 +43,7 @@ declare is an error. To generate *fewer* than the package declares, use
 | `language` | string | **Required.** Must be one the manifest declares under `code_generation.languages`. |
 | `lang_version` | string | Optional; the toolchain version to generate for. Defaults to what `config.idp` declared, and may raise it but never lower it ([Language versions](../../guides/codegen/generating-code.md#language-versions)). |
 | `out`, `layout`, `mode`, `package_versions`, `external_std`, `dependencies`, `validate_on_decode`, `async` | — | Per-target override of the `[generate]` value. |
-| `generator` | string (path) or `{ name, version }` | The generator to run: an installed component by name, or a `.wasm` or native executable, relative to `comline.toml`'s directory. Unset, the installed one for `language` is used, Comline's own first. See [below](#generator). |
+| `generator` | string (path) or `{ name, version }` | The generator to run: an installed component by name, or a `.wasm` or native executable, relative to `comline.toml`'s directory. Unset, it's the one the package was [proven with](../../guides/codegen/generating-code.md#naming-the-generator), or else the installed one for `language`, Comline's own first. See [below](#generator). |
 | `timeout` | integer (seconds) | With `generator` only: how long each call to it may take. At least 1; default 60. |
 | `wire` | table | Per-target mapping, over `[generate]`'s, name by name. |
 | `flatten` | bool | `lib`/`dylib` only, target-only (no `[generate]` default): write the crate straight into `out` instead of `out/<language>/`. See [below](#flatten). |
