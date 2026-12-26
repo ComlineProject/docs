@@ -396,9 +396,14 @@ SIMD instructions is refused: accepting them adds 1.7 MB and slows every run.
         ([language-server#195](https://github.com/ComlineProject/language-server/pull/195)),
         downloading ([cli#239](https://github.com/ComlineProject/cli/pull/239)),
         offering a missing generator
-        ([cli#240](https://github.com/ComlineProject/cli/pull/240)), and a CLI with
-        none built in ([cli#241](https://github.com/ComlineProject/cli/pull/241)).
-      - Next: `update`, and a language server that links none.
+        ([cli#240](https://github.com/ComlineProject/cli/pull/240)), a CLI with
+        none built in ([cli#241](https://github.com/ComlineProject/cli/pull/241)), and a
+        language server that links none
+        ([language-server#196](https://github.com/ComlineProject/language-server/pull/196)).
+      - Next: `update` ([cli#243](https://github.com/ComlineProject/cli/pull/243)), and the extension and the playground on that
+        language server
+        ([comline-vscode#53](https://github.com/ComlineProject/comline-vscode/pull/53),
+        [playground#134](https://github.com/ComlineProject/playground/pull/134)).
 6. **The entry in `config.idp`,** with its IR format step.
 7. **wasmtime as an optional component.**
 8. **Publishing rules and later proofs,** with the registry.
