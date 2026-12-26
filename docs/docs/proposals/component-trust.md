@@ -234,8 +234,11 @@ anything that isn't on the list.
 2. **Unsafe, once, and this version,** with the prompt. A file that claims a
    `comline/` name becomes unsafe, and so does everything already installed that
    isn't Comline's own.
+   *Built in [cli#245](https://github.com/ComlineProject/cli/pull/245).*
 3. **`comline component link`.** Released together with step 2, so that nobody
    building a generator is asked at every rebuild.
+   *Built in the same pull request, on
+   [generation#238](https://github.com/ComlineProject/generation/pull/238).*
 4. **Git dependencies,** and the editor's message.
 5. **Signatures,** then "later versions" and Comline's own key.
 6. **The organisation's list.**
