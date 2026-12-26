@@ -371,6 +371,9 @@ the language side is shipped and documented in the
   exact generator each declared language was proven with, frozen in
   `config.idp`; and debug symbols that are optional online and always included
   offline. ***accepted***, stripped releases and wasmi built.
+- [Trusting components](component-trust.md): one that isn't Comline's own is
+  unsafe until someone trusts it by hand, one component at a time and at a chosen
+  level. *draft.*
 - [Consumer configs outside the package](consumer-configs.md): a
   `comline.toml` names the package it configures (`.` when it names none), so
   each consumer keeps its own settings in its own tree; and workspaces, a root
