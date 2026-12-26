@@ -210,10 +210,14 @@ is fixed per code and the IR the trace's hash names:
 
 | Tier | What | For | How |
 |---|---|---|---|
-| **Counters** | bytes in and out, calls, errors, faults, refusals, latency histograms | production, always on | an observer that counts and ignores the rest |
+| **Counters** | bytes in and out, calls, errors, faults, refusals | production, always on | an observer that counts and ignores the rest |
 | **Events** | frame boundaries, handshake steps, call start and end, encode timings | debugging, traces, the playground | an observer with `EVENTS` |
 | **Payload** | frame bytes, which hold the params | debugging, the playground | an observer with `PAYLOAD` too |
 
+- **Latency isn't a counter.** A histogram needs two clock reads for each call at
+  each end, which cost far more than counting does
+  ([below](#between-processes-on-one-machine)). It's an observer of its own,
+  beside the counting one, and only who wants it pays for it.
 - **Counters aren't a runtime feature.** They're an observer that keeps counts.
   The runtime only decides, at compile time, whether to call observers at all
   and whether to hand them payloads.
@@ -236,12 +240,56 @@ is fixed per code and the IR the trace's hash names:
   Code that needs the same type in both names its observer.
 - **Production keeps a flight recorder.** The `Recorder` can keep only the last
   N records, in a ring of fixed size it never grows. Leaving it on costs the
-  copy into the ring. When a call fails, or when asked, it hands what it holds,
-  as `comline.trace@1` bytes, to a sink, so a failure in production can be
-  looked at after the run without a log being written all along.
+  copy into the ring and the clock reads. When a call fails, or when asked, it
+  hands what it holds, as `comline.trace@1` bytes, to a sink, so a failure in
+  production can be looked at after the run without a log being written all
+  along.
+- **It records calls by default,** and everything else when asked. A call's start
+  and end at each end is what a failure needs first, and it's under half of the
+  clock reads.
+- **The host gives the ring its memory.** A ring in the process's own memory is
+  lost when the process is killed or aborts, just when it's wanted most. In a
+  shared memory region or a mapped file, it's still there afterwards. The core
+  only writes to the bytes it's given, so it needs neither.
+- **An observer can be there and switched off.** `Option<O>` is an observer when
+  `O` is, and `None` observes nothing. The choice between observers stays at
+  compile time, and turning one on doesn't need a new build.
 - **The sink is the host's.** The `Recorder` is in the `no_std` core and
   writes no files. With `std`, a sink can be a file; across the ABI it's the
   [buffer the host drains](#across-the-abi-a-buffer-the-host-drains).
+
+### Between processes on one machine
+
+*Added 2026-12-27.* A call between two processes can take under a microsecond
+([IPC](ipc.md)), so a cost nobody would see over a network can be a large part of
+it. This is one small call (a 23-byte struct, echoed, `comline.call@2` and
+`comline.packed@1`), with both ends observed:
+
+| Observer | Comline's own work, no OS | Shared memory, busy-waiting |
+|---|---|---|
+| none | 134 ns | 275 to 305 ns |
+| a recorder, switched off while running | 136 ns | 308 ns |
+| `Counter` | 136 ns | 306 ns |
+| a recorder of everything, without a clock | 175 ns | 344 ns |
+| a recorder of everything, each record timestamped | 310 ns | 424 ns |
+| a recorder of calls only, each record timestamped | 227 ns | 392 ns |
+
+Measured once, on a desktop in use (i7-6700K, in a virtual machine), over test
+transports between two threads: the fastest 1% of batches, so what's compared
+isn't the other programs running. Read them as proportions, not as a benchmark.
+
+- **The clock costs about three times what recording does.** A call has nine
+  observations, five at the caller and four at the provider, and reading
+  `CLOCK_MONOTONIC` takes about 26 ns. The runtime's own benchmarks leave the
+  clock out, since the observer brings it.
+- **So a recorder saves by recording less,** not by the runtime observing less. An
+  observer that ignores an observation, and doesn't read the clock for it, pays
+  next to nothing for it, so the trait needs no switch per kind.
+- **Counting and being switched off are free enough to leave on,** even here.
+- **Over a Unix socket none of it shows.** A call takes about 12 µs there, most of
+  it waking the other process.
+- **Payloads cost a copy of every frame at each end.** A call with 64 KiB of
+  params goes from 3.7 to 7.2 µs.
 
 ## Payloads and secure channels
 
@@ -271,10 +319,20 @@ observations need a form any runtime writes and any tool reads. `comline.trace@1
 is that form, specified in docs, like Comline's other `comline.*` entries:
 
 - **A header** with the trace format's version, the runtime and its version,
-  and each connection's handshake facts: the IR hash, format and envelope, and
-  the protocols and their numbers.
+  the process's id, which clock the timestamps are from, and each connection's
+  handshake facts: the IR hash, format and envelope, and the protocols and
+  their numbers.
 - **One record per observation,** with its timestamp, the fields above, and the
   payload when it was captured.
+- **Every record states its length,** so a reader skips one it doesn't know. What
+  [IPC](ipc.md) adds can then be recorded without a new version: how many handles
+  a frame carried, and who the OS says the peer is.
+- **Two ends' traces can be laid side by side.** On one machine both read the same
+  clock, so together they split a call into the way there, the provider's work
+  and the way back, which neither end can alone. For that a tool has to know
+  which connection of one is which of the other. Connection ids are each
+  process's own, so a trace also needs an id both ends know
+  ([open](#open)).
 - **No schema inside.** The IR hash names the schema. A tool decodes payloads
   with the IR it fetches for that hash, so a trace stays small, and a trace
   taken before an [IR migration](ir-migrations/index.md) can still be read
@@ -386,7 +444,8 @@ language, and a host only adds what happens outside it.**
 | Generated code: a refused call's error kept in its `Reply`, and connections, clients and services that take an observer ([comline-rust#196](https://github.com/ComlineProject/comline-rust/issues/196)) | comline-rust | no |
 | The same in the async driver and the handshake drivers | runtime | no |
 | `comline.trace@1` specified | docs | no |
-| The `Recorder`, in the core, with its flight-recorder ring | runtime | no |
+| `Option<O>` as an observer, and one that keeps call latencies | runtime | no |
+| The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it | runtime | no |
 | The default observer in debug builds, and the fixed text per error code | runtime | no |
 | `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no |
 | The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no |
@@ -408,6 +467,8 @@ Nothing here changes the wire.
 | `tracing` as the primitive | not available everywhere the runtime is (`no_std`, the FFI, the simulator's clock); an adapter gives `tracing` users the same |
 | The runtime reads the clock | needs `std` for `Instant`, and the simulator would have to override it; the observer timestamping costs nothing |
 | Counters as a runtime tier | they're just an observer; the runtime only needs to know whether to call observers and whether to hand them payloads |
+| A switch in the trait per kind of observation | an observer that ignores one already pays next to nothing for it; what costs is the clock, which it reads itself |
+| A coarse clock for the recorder | cheap, but it moves every few milliseconds, longer than most calls |
 | An observation per socket read | noise and hot-path cost for little a frame boundary doesn't show |
 | `require_confidential` refusing payload observers | it's a promise about the wire; an in-process observer isn't on it |
 | Emitting OpenTelemetry from the runtime | ties every user to one ecosystem; an exporter is optional |
@@ -441,7 +502,16 @@ Nothing here changes the wire.
 
 ## Open
 
-- **Live following** of a running process: a socket, a file, or an endpoint.
+- **Live following** of a running process: a socket, a file, or an endpoint. On
+  one machine, a flight recorder's ring in shared memory could be it: another
+  process reads it, and the one being followed makes no system call for it. The
+  reader then has to tell a finished record from one being written, and the
+  region needs the same care as a trace on disk when it holds payloads.
+- **An id both ends of a connection know,** to pair their traces. Neither
+  handshake carries one, and adding it would change the wire, which nothing else
+  here does. The alternatives are per transport: a socket's two addresses over
+  TCP, or the process ids the OS reports over a Unix socket, which don't tell two
+  connections between the same processes apart.
 - **Where the ABI's observations come from.** The drivers raise them, and the ABI
   is built on `connection::State`, below the drivers. Either the ABI's own
   functions raise them as well, or what both need moves into `State`
