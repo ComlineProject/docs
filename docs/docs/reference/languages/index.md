@@ -133,7 +133,7 @@ commit. A runtime's suite runs every example against it:
   matrices you can open at any version or compare between two, alongside the
   runtime's benchmarks and fuzzing over time.
 - `comline targets --features` prints the code generation support for the
-  generators your `comline` was built with, and `--json` prints it as JSON (see
+  generators you have installed, and `--json` prints it as JSON (see
   the [CLI](../tools/cli/index.md)).
 - In the editor, a schema using a feature that a language declared in
   `config.idp` can't generate gets a warning at the use. Hovering the language
