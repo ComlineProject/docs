@@ -33,7 +33,9 @@ On 2026-12-27:
 - Names are first come, first served, except that a known name needs
   [a proven link](#owners).
 - Publishing ends up in `comline`, with some of its code in
-  [a crate of its own](#where-the-code-lives). Which crate is open.
+  [a crate of its own](#where-the-code-lives), a new `comline-registry`.
+- The registry [doesn't copy the source code](#what-a-copy-holds) that generators are
+  built from.
 
 Decided earlier:
 
@@ -109,12 +111,37 @@ to be thought through further.
   which was the estimate for the whole year. Fastly
   [gives its part for free](https://www.fastly.com/customers/rust-foundation).
 
-**What it would mean here.** `comline-gen-rust` 0.1.0 is 0.6 MB, its symbols are 5.3 MB
-and its source archive is 16.9 MB. A thousand versions of that size are about 6 GB
-without the sources, and 23 GB with them.
+### What a copy holds
 
-**Still to decide:** whether the source archives are copied too, a size limit, and who
-holds the backup.
+| | Copied | Not copied |
+|---|---|---|
+| **Generator** | the `.wasm`, its manifest and its symbols | the archive of the Rust code it's built from |
+| **Schema package** | its `.comline/` history and `config.idp`, and its `.ids` files (proposed) | generated code |
+
+**A generator's source archive stays with its author.** For `comline-gen-rust` 0.1.0
+it's 16.9 MB, mostly other people's crates, beside 0.6 MB for the generator and 5.3 MB
+for its symbols. A thousand versions of that size are about 6 GB without it, and 23 GB
+with it. Its hash is in the manifest, so a copy from anywhere can be checked. A
+[bundle](components.md#on-the-offline-routes) that needs the source gets it from the
+author, so it can't be added once the author's copy is gone.
+
+**Generated code is never stored,** since the generators that a package names can make
+it again.
+
+**Is `.comline/` enough without the `.ids` files?** Mostly:
+
+- **It keeps what the schemas say:** every type, protocol and annotation, and the `///`
+  and `//!` documentation.
+- **It doesn't keep `//` comments or the layout,** and nothing turns it back into `.ids`
+  files yet.
+- **Consumers compile a dependency from its `.ids` files,**
+  [as decided for migrations](ir-migrations/beyond-the-store.md#published-packages-and-the-registry),
+  so that a package whose stored format is too old still builds.
+
+So the proposal is to include them. They're small: the largest in
+[the examples](https://github.com/ComlineProject/examples) is under 1 KB.
+
+**Still to decide:** a size limit, and who holds the backup.
 
 ## Identity
 
@@ -199,7 +226,7 @@ check what's in it, so it can't live in the CLI alone.
 |---|---|---|
 | `comline-components` | it has the manifest and the store already | it's about what's installed, and has no network code |
 | `comline-package-manager` (`comlinepm`) | it's meant for this | mostly unfinished, and a tool more than a library |
-| **A new `comline-registry` (proposed)** | the client and the server can't disagree on the format | one more crate |
+| **A new `comline-registry` (agreed)** | the client and the server can't disagree on the format | one more crate |
 
 It would sit beside the server, and hold the index format, reading and checking it, and
 the request that publishes. Commands, prompts and downloads stay in the CLI. What
@@ -277,7 +304,8 @@ Listed first, so that a host and its cost can be chosen from it later:
 
 1. **Does the registry hold a copy of every archive?** Leaning yes, see
    [above](#does-it-hold-the-archives).
-2. **Which crate holds the shared code?** Proposed: a new `comline-registry`.
+2. **Does a published package include its `.ids` files?** Proposed: yes, see
+   [above](#what-a-copy-holds).
 3. **Who pays for hosting, and where is it?** After the list above is complete.
 4. **Who decides** disputes over names, and removals? At crates.io its team does, and the
    Rust Foundation decides legal matters.
