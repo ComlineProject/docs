@@ -34,8 +34,10 @@ On 2026-12-27:
   [a proven link](#owners).
 - Publishing ends up in `comline`, with some of its code in
   [a crate of its own](#where-the-code-lives), a new `comline-registry`.
-- The registry [doesn't copy the source code](#what-a-copy-holds) that generators are
-  built from.
+- The registry [keeps the source code](#what-a-copy-holds) that generators are built
+  from, beside the built generators.
+- Files come from [more than one place](#more-than-one-source). How many counts towards a
+  score, and the official registry requires a minimum.
 
 Decided earlier:
 
@@ -91,10 +93,10 @@ without changing the rest.
 |---|---|---|
 | Only the index, archives stay with their authors ([the first idea](https://github.com/ComlineProject/package-registry/issues/1)) | almost nothing to store | a deleted repository breaks every package that names its generator |
 | Only the registry's copy, as crates.io does | one place, always there | all the traffic is the registry's |
-| **Both (leaning)** | the author's address first, the registry's copy when that fails | the storage, and two places to look |
+| **Both (proposed)** | the author's address first, the registry's copy when that fails | the storage, and two places to look |
 
-The hash decides, so it doesn't matter which one answers. Agreed at first glance, and
-to be thought through further.
+The hash decides, so it doesn't matter which one answers. Requiring
+[more than one source](#more-than-one-source) needs this as well.
 
 **How crates.io does it:**
 
@@ -115,15 +117,17 @@ to be thought through further.
 
 | | Copied | Not copied |
 |---|---|---|
-| **Generator** | the `.wasm`, its manifest and its symbols | the archive of the Rust code it's built from |
+| **Generator** | the `.wasm`, its manifest, its symbols and its source archive | |
 | **Schema package** | its `.comline/` history and `config.idp`, and its `.ids` files (proposed) | generated code |
 
-**A generator's source archive stays with its author.** For `comline-gen-rust` 0.1.0
-it's 16.9 MB, mostly other people's crates, beside 0.6 MB for the generator and 5.3 MB
-for its symbols. A thousand versions of that size are about 6 GB without it, and 23 GB
-with it. Its hash is in the manifest, so a copy from anywhere can be checked. A
-[bundle](components.md#on-the-offline-routes) that needs the source gets it from the
-author, so it can't be added once the author's copy is gone.
+**A generator's source archive is kept too.** For `comline-gen-rust` 0.1.0 it's 16.9 MB,
+beside 0.6 MB for the generator and 5.3 MB for its symbols. A thousand versions of that
+size are about 23 GB, and there won't be very many generators. With the source kept:
+
+- anyone can [rebuild a generator](#rebuilt-by-others) and compare, even when its author
+  is gone;
+- a [bundle](components.md#on-the-offline-routes) can always include it;
+- the registry hands out the source beside the program, as licences such as the GPL ask.
 
 **Generated code is never stored,** since the generators that a package names can make
 it again.
@@ -141,7 +145,7 @@ it again.
 So the proposal is to include them. They're small: the largest in
 [the examples](https://github.com/ComlineProject/examples) is under 1 KB.
 
-**Still to decide:** a size limit, and who holds the backup.
+**Still to decide:** a size limit.
 
 ## Identity
 
@@ -244,6 +248,72 @@ whether it's marked "don't use".
 - **A change of owner is shown** at the next version, even for a trusted component.
 - **Comline's own** are still known by Comline's key.
 
+## More than one source
+
+A file that only one place has is lost with that place. So everything in the official
+registry is always in several, and the number is part of what the registry shows.
+
+### What counts as a source
+
+- **It has the file with the right hash.** The registry downloads it again regularly
+  and compares. A source that fails stops counting, and one that serves something else
+  is reported.
+- **It's independent.** Two addresses at the same company count once, since one outage or
+  one closed account takes both. Otherwise anyone could raise their own score with ten
+  domains.
+- **The registry knows it.** The author, or someone who runs a mirror, registers it.
+
+### Two scores, not one
+
+| | Availability | Origin |
+|---|---|---|
+| **The question** | will I still get this file? | is this file what its author made from that source? |
+| **What raises it** | independent sources | a signature, a build attested by its CI, being rebuilt by others |
+| **What it can't say** | whether the file is good | whether the author is honest |
+
+They're shown side by side and never added up. Ten mirrors of a malicious generator are
+ten good copies of it, and one total would let them hide that nobody signed it. For the
+same reason, no score changes a [trust level](component-trust.md#what-is-known-isnt-who-is-trusted):
+that stays the person's decision, made with the scores in the prompt:
+
+```text
+  available  3 independent sources
+  origin     signed, built by its repository's CI, rebuilt by 1 other
+```
+
+### The minimum
+
+**In the official registry: three independent sources (proposed).** The registry can
+provide two by itself, so an author does nothing extra:
+
+1. where the author publishes, such as a GitHub release;
+2. the registry's own copy;
+3. a second copy at another provider, which is also the registry's backup.
+
+- **A new version is listed once it has its minimum,** which takes minutes after
+  publishing.
+- **Falling below it later is the registry's problem,** not the user's. Its operators are
+  told and add a copy. Builds go on, since the hash still protects them.
+- **Other registries set their own minimum.** A company's own may be happy with one.
+
+### Which one answers
+
+The index lists the sources of each version. The CLI tries them in order, with a
+[configured mirror](offline/supply.md#mirrors) first, and goes on to the next when one
+can't be reached. Wrong content is
+[an error that names the source](offline/supply.md#several-sources-per-dependency).
+
+### Rebuilt by others
+
+Copies show that a file is the same everywhere. A rebuild shows that it comes from the
+source it claims, which is the stronger statement. With the source archives kept, the
+registry or anyone else can rebuild a generator and sign that the bytes came out the same.
+
+This works today. `comline-gen-rust` 0.1.0, rebuilt from its source archive on another
+machine and without a network, has exactly the released bytes. It took under four
+minutes, and needs the exact Rust version that the archive names. A generator whose build
+can't be repeated simply doesn't get this evidence.
+
 ## A company's own registry
 
 It's the same files, on an internal host. Publishing there can be the same server, or a
@@ -283,7 +353,9 @@ acme = "https://registry.acme.internal/comline"
 5. **The website.**
 6. **Proofs:** newer generators run over published packages.
 
-Step 1 needs no server and no accounts, so it can come long before 1.0.
+Step 1 needs no server and no accounts, so it can come long before 1.0. Comline's
+generators are on GitHub today, which is one source. A static site hosted there too is no
+second one, so step 1 also needs a place elsewhere.
 
 ## What hosting needs
 
@@ -293,8 +365,9 @@ Listed first, so that a host and its cost can be chosen from it later:
 |---|---|---|
 | Index and search file | a static host, HTTPS, short caching | 1 |
 | Signing the index | a key that isn't on the web host | 1 |
-| Archives | object storage, a CDN, old versions kept | 1, if copies are held |
-| Backup | another provider, other people's access | 1, if copies are held |
+| Archives | object storage, a CDN, old versions kept | 1 |
+| Second copy | another provider, administered by other people | 1 |
+| Checking the sources | a job that downloads and compares, on a schedule | 1 |
 | Accounts and owners | a server, a database and its backup, sending email | 2 |
 | Publishing | the server, and a sandbox that runs generators | 3 |
 | Proofs | machines that build packages now and then | 6 |
@@ -302,10 +375,12 @@ Listed first, so that a host and its cost can be chosen from it later:
 
 ## Open questions
 
-1. **Does the registry hold a copy of every archive?** Leaning yes, see
-   [above](#does-it-hold-the-archives).
-2. **Does a published package include its `.ids` files?** Proposed: yes, see
+1. **How many sources are the minimum,** and does it hold for everything in the official
+   registry or only for Comline's own? Proposed: three, for everything.
+2. **Are availability and origin two scores?** Proposed: yes, and neither changes a trust
+   level.
+3. **Does a published package include its `.ids` files?** Proposed: yes, see
    [above](#what-a-copy-holds).
-3. **Who pays for hosting, and where is it?** After the list above is complete.
-4. **Who decides** disputes over names, and removals? At crates.io its team does, and the
+4. **Who pays for hosting, and where is it?** After the list above is complete.
+5. **Who decides** disputes over names, and removals? At crates.io its team does, and the
    Rust Foundation decides legal matters.
