@@ -36,8 +36,9 @@ code_generation = {
 ```
 
 Each entry is a bare `language#lang_version`: the language, and the **oldest
-toolchain** its generated code must build on. The `= {}` is required and takes
-no options. See [Language versions](#language-versions) for what the version
+toolchain** its generated code must build on. The `= {}` is required; the only
+thing it can hold is [the generator](#naming-the-generator) the package was
+proven with. See [Language versions](#language-versions) for what the version
 promises and how it's checked.
 
 Declaring a language is what makes it generated: `comline generation` emits every
@@ -123,6 +124,32 @@ these fails the build, and nothing is frozen:
 
 The editor reports the same problems on the entry in `config.idp` as you
 type.
+
+### Naming the generator
+
+The checks above ask what a generator says it supports. An entry can go
+further and name the exact generator that did generate the package:
+
+```idp
+rust#1.85.0 = {
+    generator = {
+        name = "comline/rust"
+        version = "0.1.0"
+        hash = "blake3:…"
+    }
+}
+```
+
+`comline generation pin` writes it. The command runs the installed generator over the
+whole package without keeping what it generates, and changes `config.idp` only when
+every declared language worked. `comline package build` never writes the entry.
+
+- **It's optional.** `rust#1.85.0 = {}` says nothing about a generator.
+- **It's part of the package.** Naming another generator calls for a **patch**
+  release, and whoever [pins the package by hash](../packages/index.md#dependencies)
+  pins it again.
+- **It isn't an instruction.** It says what the author ran. `comline generation` still
+  uses the generator that's installed, or the one `comline.toml` names.
 
 ### Raising the version in `comline.toml`
 

@@ -186,6 +186,7 @@ version — but only the parts that describe the schema API:
 | `id` | changed | **major**: it names another package. Adding one where there was none is no change |
 | `SpecificationVersion` | changed | **none** by itself: the compiled schema doesn't depend on the [edition](#editions), so what a move changes in it carries its own bump |
 | `Dependency` | added, removed, or version changed | **patch** on its own: what the package uses of it is compared by reach (above) |
+| `CodeGeneration` | a language that stays names another [`generator`](../guides/codegen/generating-code.md#naming-the-generator), its first one, or none | **patch**: the package's promises come from its schemas, whichever generator reads them |
 | `CodeGeneration` | added / removed / `lang_version` changed | **none** — recorded, never diffed. It is a tooling-capability list, orthogonal to the wire format. |
 | `PublishRegistry` | any | **none** — publish metadata |
 | `Namespace` | changed | **not a bump** — renaming the package is a new package |
