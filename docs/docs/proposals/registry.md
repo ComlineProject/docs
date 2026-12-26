@@ -28,6 +28,13 @@ On 2026-12-26:
 - Publishing is from CI first. By hand, with a signing key, can come later.
 - Companies can run their own registry, from the start.
 
+On 2026-12-27:
+
+- Names are first come, first served, except that a known name needs
+  [a proven link](#owners).
+- Publishing ends up in `comline`, with some of its code in
+  [a crate of its own](#where-the-code-lives). Which crate is open.
+
 Decided earlier:
 
 - It ships at 1.0.
@@ -81,10 +88,33 @@ without changing the rest.
 | | For | Against |
 |---|---|---|
 | Only the index, archives stay with their authors ([the first idea](https://github.com/ComlineProject/package-registry/issues/1)) | almost nothing to store | a deleted repository breaks every package that names its generator |
-| Only the registry's copy | one place, always there | all the traffic is the registry's |
-| **Both (proposed)** | the author's address first, the registry's copy when that fails | the storage |
+| Only the registry's copy, as crates.io does | one place, always there | all the traffic is the registry's |
+| **Both (leaning)** | the author's address first, the registry's copy when that fails | the storage, and two places to look |
 
-The hash decides, so it doesn't matter which one answers.
+The hash decides, so it doesn't matter which one answers. Agreed at first glance, and
+to be thought through further.
+
+**How crates.io does it:**
+
+- **It holds every file itself,** and calls itself
+  [a permanent archive](https://doc.rust-lang.org/cargo/reference/publishing.html).
+  A crate can be 10 MB at most.
+- **Files are apart from the server.** They're
+  [in object storage behind two CDNs](https://github.com/rust-lang/crates.io/blob/main/docs/ARCHITECTURE.md),
+  so a download normally never reaches the server.
+- **There's a backup at another company,** since 2025: a daily copy at Google, owned by
+  [two people who can't administer the main one](https://blog.rust-lang.org/inside-rust/2025/10/16/infrastructure-team-q3-recap-and-q4-plan/).
+- **Storage isn't what grows, traffic is:** about
+  [18 PB in the first half of 2026](https://opensource.datadoghq.com/projects/rust-foundation/),
+  which was the estimate for the whole year. Fastly
+  [gives its part for free](https://www.fastly.com/customers/rust-foundation).
+
+**What it would mean here.** `comline-gen-rust` 0.1.0 is 0.6 MB, its symbols are 5.3 MB
+and its source archive is 16.9 MB. A thousand versions of that size are about 6 GB
+without the sources, and 23 GB with them.
+
+**Still to decide:** whether the source archives are copied too, a size limit, and who
+holds the backup.
 
 ## Identity
 
@@ -119,9 +149,9 @@ a domain, through a DNS record. That's how a reader tells the real `acme`.
 
 | | For | Against |
 |---|---|---|
-| First come | simple | people take names that others are known by |
+| First come, as crates.io does | simple | people take names that others are known by |
 | The same name at a linked service | hard to take someone's name | needs that service, and `acme` differs between GitHub and GitLab |
-| **First come, except for known names (proposed)** | most people just pick one | someone has to decide disputes |
+| **First come, except for known names (agreed)** | most people just pick one | someone has to decide disputes |
 
 "Known" means that an organisation or a domain with that name exists and is in real
 use. Claiming it then needs a proven link to it. `comline` and names that look like it
@@ -146,8 +176,34 @@ by hand, which needs a signing key linked to the account.
 - **A version is never replaced.** The same version with other content is refused.
 - **It can be marked "don't use",** with a reason. New uses are refused, and packages
   that already name it keep working, with a warning.
+- **It can be withheld** while someone looks into it. The archive isn't served, the
+  entry says so, and it can be undone. crates.io is
+  [adding this](https://github.com/rust-lang/rfcs/blob/master/text/4016-registry-crate-unavailability.md),
+  because deleting is too final to do quickly.
 - **Only malware, or a legal duty, removes an archive.** The entry stays, with its hash
   and the reason, so that nobody can publish there again.
+
+A withheld version must be withheld at its author's address too, so a client asks the
+index before it downloads from either place.
+
+crates.io also lets an owner delete a crate
+[in its first 72 hours](https://crates.io/policies), or later if hardly anyone uses it.
+That could be allowed here for a version that no published package names.
+
+### Where the code lives
+
+The CLI, the server and the language server need the same code to read the index and
+check what's in it, so it can't live in the CLI alone.
+
+| | For | Against |
+|---|---|---|
+| `comline-components` | it has the manifest and the store already | it's about what's installed, and has no network code |
+| `comline-package-manager` (`comlinepm`) | it's meant for this | mostly unfinished, and a tool more than a library |
+| **A new `comline-registry` (proposed)** | the client and the server can't disagree on the format | one more crate |
+
+It would sit beside the server, and hold the index format, reading and checking it, and
+the request that publishes. Commands, prompts and downloads stay in the CLI. What
+`comlinepm` does moves there or to the CLI, and `comlinepm` ends.
 
 ## Trust
 
@@ -202,13 +258,26 @@ acme = "https://registry.acme.internal/comline"
 
 Step 1 needs no server and no accounts, so it can come long before 1.0.
 
+## What hosting needs
+
+Listed first, so that a host and its cost can be chosen from it later:
+
+| Part | Needs | Starts at step |
+|---|---|---|
+| Index and search file | a static host, HTTPS, short caching | 1 |
+| Signing the index | a key that isn't on the web host | 1 |
+| Archives | object storage, a CDN, old versions kept | 1, if copies are held |
+| Backup | another provider, other people's access | 1, if copies are held |
+| Accounts and owners | a server, a database and its backup, sending email | 2 |
+| Publishing | the server, and a sandbox that runs generators | 3 |
+| Proofs | machines that build packages now and then | 6 |
+| People | someone to answer reports of malware, and disputes | 2 |
+
 ## Open questions
 
-1. **Does the registry hold a copy of every archive?** Proposed: yes, beside the
-   author's address.
-2. **Who gets a name?** Proposed: first come, except for known names.
-3. **Is publishing a `comline` command,** or does it stay in `comlinepm`? Proposed: a
-   `comline` command, so there's one tool to install in CI.
-4. **Who pays for hosting, and where is it?** Plain files keep it small, but the
-   copies of the archives grow.
-5. **Who decides** disputes over names, and removals?
+1. **Does the registry hold a copy of every archive?** Leaning yes, see
+   [above](#does-it-hold-the-archives).
+2. **Which crate holds the shared code?** Proposed: a new `comline-registry`.
+3. **Who pays for hosting, and where is it?** After the list above is complete.
+4. **Who decides** disputes over names, and removals? At crates.io its team does, and the
+   Rust Foundation decides legal matters.
