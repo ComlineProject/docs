@@ -1,6 +1,6 @@
 # Trusting components
 
-Status: **accepted** · decided 2026-12-26, not built yet · builds on
+Status: **accepted** · decided 2026-12-26, [being built](#rollout) · builds on
 [Components](components.md#trust) · answers part of
 [cli#191](https://github.com/ComlineProject/cli/issues/191)
 
@@ -230,6 +230,7 @@ anything that isn't on the list.
 
 1. **Paths in `comline.toml`:** the record of what is trusted, and the question per
    project. First, because it's the only case that runs outside the sandbox.
+   *Built in [cli#244](https://github.com/ComlineProject/cli/pull/244).*
 2. **Unsafe, once, and this version,** with the prompt. A file that claims a
    `comline/` name becomes unsafe, and so does everything already installed that
    isn't Comline's own.
