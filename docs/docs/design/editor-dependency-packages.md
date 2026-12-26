@@ -140,8 +140,8 @@ with `comline package check`.
 ### 5. `comline deps add`
 
 ```
-comline deps add shared_types ../shared-types
-comline deps add net --git https://github.com/acme/net --commit 4f2c9e1 --version 1.2.0
+comline deps add ../shared-types
+comline deps add --git https://github.com/acme/net --commit 4f2c9e1 --version 1.2.0
 ```
 
 Shipped in cli#40. A path dependency is a positional directory rather than

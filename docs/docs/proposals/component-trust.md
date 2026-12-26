@@ -240,6 +240,8 @@ anything that isn't on the list.
    *Built in the same pull request, on
    [generation#238](https://github.com/ComlineProject/generation/pull/238).*
 4. **Git dependencies,** and the editor's message.
+   *Built in [cli#246](https://github.com/ComlineProject/cli/pull/246) and
+   [language-server#197](https://github.com/ComlineProject/language-server/pull/197).*
 5. **Signatures,** then "later versions" and Comline's own key.
 6. **The organisation's list.**
 

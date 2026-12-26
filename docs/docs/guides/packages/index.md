@@ -182,12 +182,33 @@ reports git's own error.
 is fetched), with its `hash` pinned to what it just compiled:
 
 ```bash
-comline deps add shared_types ../shared-types
-comline deps add net --git https://github.com/acme/net --commit 4f2c9e1 --version 1.2.0
+comline deps add ../shared-types
+comline deps add --git https://github.com/acme/net --commit 4f2c9e1 --version 1.2.0
 ```
 
-The rest of `config.idp` is left as written. `--no-hash` skips the pin, say for
-a path dependency you're still working on.
+The entry is named by the dependency's own `congregation`. The rest of `config.idp`
+is left as written. `--no-hash` skips the pin, say for a path dependency you're still
+working on.
+
+#### Adding a git dependency
+
+It's somebody else's code, so `comline deps add --git` shows where it comes from and
+asks once before adding it:
+
+```text
+net comes from a git repository:
+  https://github.com/acme/net at 26c69049…
+and depends on others:
+  dns: https://github.com/acme/dns at 62c65cda… (for net)
+Add net to config.idp? [y/N]
+```
+
+- **The git dependencies it brings along** are listed too, however deep they are.
+- **Without a terminal, as in CI,** nothing is fetched and the command stops (exit `2`),
+  unless you pass `--yes`.
+- **Nothing asks again after that.** The commit and the `hash` are pinned, and other
+  content stops the build. Building a project you cloned doesn't ask either: whoever
+  added its dependencies has answered.
 
 ### The shared cache
 
