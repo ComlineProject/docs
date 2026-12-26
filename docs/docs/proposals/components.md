@@ -48,9 +48,10 @@ On 2026-12-26:
    as `rustup` is to `cargo`, waits until there are release binaries.
 5. Released binaries are stripped. Their symbols aren't installed by default,
    and the offline and air-gapped routes must include them.
-6. The Rust and TypeScript generators stop being compiled into the CLI. They come
-   preinstalled as components, so there's one path for every generator and a
-   fresh install still generates offline. This revises
+6. The Rust and TypeScript generators stop being compiled into the CLI and become
+   components like any other. They don't come preinstalled: the CLI
+   [offers to install](#when-a-generator-is-missing) the one a package needs.
+   This revises
    [Proposal D's decision](codegen-architecture/target-language-plugins.md#the-decision)
    to keep them linked for speed.
 7. The command is `comline component`.
@@ -114,11 +115,46 @@ it needs:
 
 | | Reads the store | Installs | Runs generators |
 |---|---|---|---|
-| CLI | yes | yes, when the user asks | yes, sandboxed |
+| CLI | yes | yes, when the user asks or agrees | yes, sandboxed |
 | Language server | yes | never | never |
 | Editor extension | through the language server | through the CLI | never |
 
 The commands: `comline component add`, `list`, `update` and `remove`.
+
+### When a generator is missing
+
+A fresh install has no generators, so people get only the languages they use. The
+first command that needs one says so and offers it:
+
+```text
+$ comline package build
+This package generates Rust, and its generator isn't installed.
+Install comline/rust 0.1.0 (625 KB)? [Y/n]
+```
+
+- **Which version:** the one the package was
+  [proven with](#proven-with-and-generated-with), if `config.idp` names one, else
+  the newest this CLI can use.
+- **`comline package new` asks too,** once a language is picked. `package build`
+  and `generation` ask if one is still missing.
+- **Nothing is installed unasked.** Without a terminal, as in CI, the command
+  stops and prints the `comline component add` line to run.
+- **Offline,** the error says how to install from a file or a
+  [bundle](offline/supply.md#bundles). A bundle always holds the generators of the
+  packages in it.
+- **The editor** shows that a declared language's generator is missing, with the
+  command. It can't check that language's features until then.
+
+The cost is that the first build needs a network, or a bundle. Until components can
+be downloaded and the generators have a release, both stay compiled into the CLI.
+
+The alternatives:
+
+| | First build works offline | Size of the CLI | What's installed is visible |
+|---|---|---|---|
+| Inside the CLI, copied to the store on first use | yes | both generators, about 1.1 MB of download | no |
+| As files beside the CLI | yes, but not after `cargo install` | the same, in more files | partly |
+| **Offered when needed (chosen)** | no | none | yes |
 
 ## A package names its generators
 
@@ -207,8 +243,9 @@ The CLI converts the request back to the format the generator reads:
 
 - **A published package names only WASM generators,** which run sandboxed. A
   native one stays a consumer's own local choice.
-- **Only the user installs a component.** A dependency never does, and neither
-  does an editor. The first use of one that isn't Comline's own is accepted
+- **Only the user installs a component,** by a command or by answering
+  [the CLI's question](#when-a-generator-is-missing). A dependency never does, and
+  neither does an editor. The first use of one that isn't Comline's own is accepted
   explicitly, at its hash.
 - **The sandbox doesn't make the output safe.** Generated code is still compiled
   and run by the consumer.
@@ -343,9 +380,18 @@ SIMD instructions is refused: accepting them adds 1.7 MB and slows every run.
    *Done, [generation#231](https://github.com/ComlineProject/generation/pull/231).*
 4. **Generator releases:** each language repository publishes its `.wasm`,
    symbols and source archive, signed as the
-   [CLI's are to be](https://github.com/ComlineProject/cli/issues/146).
+   [CLI's are to be](https://github.com/ComlineProject/cli/issues/146). *The
+   workflows are in place; nothing is released yet.*
 5. **The store and the commands,** then the language server and the extension
-   reading it in place of linked generators.
+   reading it in place of linked generators. *In progress:*
+      - Done: installing from a file, `list` and `remove`
+        ([cli#237](https://github.com/ComlineProject/cli/pull/237)), `generation` and
+        `doc` using what's installed
+        ([cli#238](https://github.com/ComlineProject/cli/pull/238)), and the language
+        server reading it
+        ([language-server#195](https://github.com/ComlineProject/language-server/pull/195)).
+      - Next: downloading, `update`, and offering a missing generator. Then the
+        compiled-in generators go.
 6. **The entry in `config.idp`,** with its IR format step.
 7. **wasmtime as an optional component.**
 8. **Publishing rules and later proofs,** with the registry.
