@@ -172,7 +172,10 @@ code_generation = {
 }
 ```
 
-- **The CLI writes the entry,** so nobody copies a hash by hand.
+- **`comline generation pin` writes the entry,** so nobody copies a hash by
+  hand. It runs the installed generator over the package first, and writes the
+  entry only if that works. It says so when the new generator supports less than
+  the one named before. `comline package build` never edits `config.idp`.
 - **Name, version and hash are frozen.** Where to download it from isn't, as for
   [a dependency's sources](offline/supply.md#several-sources-per-dependency).
 - **Publishing requires it,** for every declared language, and runs that exact
@@ -182,12 +185,14 @@ code_generation = {
 
 Two consequences:
 
-- **The IR format changes.** A frozen language is only a name today, so the
-  entry needs a new field and a
-  [migration step](ir-migrations/index.md). An older package gets an explicit
-  unknown generator.
+- **The IR gets one optional field.** A frozen language is only a name today.
+  The IR format allows a field that's left out when it isn't used, so this needs
+  no new format and no [migration step](ir-migrations/index.md). A package that
+  names no generator keeps the bytes it has, and an older one reads as unknown.
 - **The entry is part of the package's hash,** as declared languages already
-  are. Moving to another generator is a new version of the package.
+  are. Moving to another generator is a new version of the package: a patch,
+  because its promises come from its schemas, whichever generator reads them.
+  Whoever pins the package by hash then has to pin it again.
 
 ### Proven with, and generated with
 
@@ -204,9 +209,11 @@ So:
 
 1. **A consumer uses one generator per language for the whole project,**
    dependencies included.
-2. **The default is the proven one,** when every package in the graph names the
-   same. Otherwise the consumer chooses, in `comline.toml`.
-3. **The CLI names each package that isn't proven with the choice.** Its
+2. **The default is the proven one.** When packages name different versions of the
+   same generator, it's the newest version named. When they name different
+   generators, the CLI stops and asks. The consumer can always choose another in
+   `comline.toml`.
+3. **The CLI names each package that isn't proven with the one used.** Its
    guarantee doesn't cover that output.
 4. **The registry can add proofs later.** It runs newer generators over published
    packages and records "also proven with 0.3.2", signed and outside the
@@ -407,7 +414,7 @@ SIMD instructions is refused: accepting them adds 1.7 MB and slows every run.
         language server
         ([comline-vscode#53](https://github.com/ComlineProject/comline-vscode/pull/53),
         [playground#134](https://github.com/ComlineProject/playground/pull/134)).
-6. **The entry in `config.idp`,** with its IR format step.
+6. **The entry in `config.idp`,** and `comline generation pin`. *In progress.*
 7. **wasmtime as an optional component.**
 8. **Publishing rules and later proofs,** with the registry.
 
