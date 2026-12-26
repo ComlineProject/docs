@@ -310,8 +310,9 @@ source it claims, which is the stronger statement. With the source archives kept
 registry or anyone else can rebuild a generator and sign that the bytes came out the same.
 
 This works today. `comline-gen-rust` 0.1.0, rebuilt from its source archive on another
-machine and without a network, has exactly the released bytes. It took under four
-minutes, and needs the exact Rust version that the archive names. A generator whose build
+machine and without a network, is byte for byte the released file with symbols, and the
+small one holds the same program. It took under four minutes, and needs the exact Rust
+version that the archive names. A generator whose build
 can't be repeated simply doesn't get this evidence.
 
 ## A company's own registry
