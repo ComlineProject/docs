@@ -241,6 +241,9 @@ The CLI converts the request back to the format the generator reads:
 
 ### Trust
 
+[Trusting components](component-trust.md) has the full design: who made a
+component, levels of trust, and local builds. In short:
+
 - **A published package names only WASM generators,** which run sandboxed. A
   native one stays a consumer's own local choice.
 - **Only the user installs a component,** by a command or by answering
