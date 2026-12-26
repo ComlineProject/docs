@@ -37,7 +37,7 @@ On 2026-12-27:
 - The registry [keeps the source code](#what-a-copy-holds) that generators are built
   from, beside the built generators.
 - Files come from [more than one place](#more-than-one-source). How many counts towards a
-  score, and the official registry requires a minimum.
+  score, and the official registry requires a minimum of three, for everything in it.
 
 Decided earlier:
 
@@ -263,7 +263,7 @@ registry is always in several, and the number is part of what the registry shows
   domains.
 - **The registry knows it.** The author, or someone who runs a mirror, registers it.
 
-### Two scores, not one
+### Two scores, not one (proposed)
 
 | | Availability | Origin |
 |---|---|---|
@@ -283,7 +283,7 @@ that stays the person's decision, made with the scores in the prompt:
 
 ### The minimum
 
-**In the official registry: three independent sources (proposed).** The registry can
+**In the official registry: three independent sources, for everything (agreed).** The registry can
 provide two by itself, so an author does nothing extra:
 
 1. where the author publishes, such as a GitHub release;
@@ -376,12 +376,10 @@ Listed first, so that a host and its cost can be chosen from it later:
 
 ## Open questions
 
-1. **How many sources are the minimum,** and does it hold for everything in the official
-   registry or only for Comline's own? Proposed: three, for everything.
-2. **Are availability and origin two scores?** Proposed: yes, and neither changes a trust
-   level.
-3. **Does a published package include its `.ids` files?** Proposed: yes, see
+1. **Are availability and origin two scores,** or do mirrors affect the trust level?
+   Proposed: two scores, and neither changes a trust level.
+2. **Does a published package include its `.ids` files?** Proposed: yes, see
    [above](#what-a-copy-holds).
-4. **Who pays for hosting, and where is it?** After the list above is complete.
-5. **Who decides** disputes over names, and removals? At crates.io its team does, and the
+3. **Who pays for hosting, and where is it?** After the list above is complete.
+4. **Who decides** disputes over names, and removals? At crates.io its team does, and the
    Rust Foundation decides legal matters.
