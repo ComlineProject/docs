@@ -72,6 +72,9 @@ comline generation --dry-run --list   # see what would be written, and from whic
 comline generation                    # write it
 ```
 
+The first run asks whether this project may run that program. Rebuilding it doesn't
+ask again. In a script, pass `--allow-unsafe <path>`.
+
 The CLI talks to the binary over the
 [generator protocol](../../reference/generator-protocol.md), exactly as it
 would to a third-party generator. See [Generators](generators.md#use-one) for
