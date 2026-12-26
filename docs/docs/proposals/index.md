@@ -375,6 +375,9 @@ the language side is shipped and documented in the
   until you trust it by hand, at a level you choose; your own builds are linked
   once; and a program that a project names by its path is asked about per project.
   ***accepted***, not built yet.
+- [The registry](registry.md): plain files to read from, a Comline identity that
+  other services link to, publishing from a repository's CI, and companies'
+  own registries. *draft.*
 - [Consumer configs outside the package](consumer-configs.md): a
   `comline.toml` names the package it configures (`.` when it names none), so
   each consumer keeps its own settings in its own tree; and workspaces, a root
