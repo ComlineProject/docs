@@ -153,6 +153,86 @@ A connection carries exactly what its Hello lists
 With `comline.handshake@1`, `none` or JSON-RPC there is no Hello, so a subset means only
 fewer dispatchers: nothing is negotiated and nothing is refused.
 
+## Watching a connection
+
+An **observer** is told what a connection does as it happens: its handshake, each
+frame, each call and what became of it, and the failures the runtime recovers from
+without telling anyone, such as params that didn't decode. It's for logs, metrics
+and debugging, and can't change what the connection does.
+
+It's set before the connection opens, on the package's `builder`. `serve_on`,
+`accept_on` and `connect_on` are `serve`, `accept` and `connect`, given that builder
+instead of a transport:
+
+```rust
+use comline_runtime::observe::Counter;
+use my_package::{builder, connect_on, serve_on, ClientServices, Services};
+
+// The dialling side: the connection owns its observer, and hands it back to read.
+let services = ClientServices { events: EventsImpl::default() };
+let mut conn = connect_on(builder(transport).observer(Counter::default()), services)?;
+ChatSender::new(&mut conn).send(3)?;
+println!("{} calls, {} replies", conn.observer().calls, conn.observer().replies);
+
+// The accepting side: `serve_on` keeps the connection until it ends, so lend it
+// the observer to read it afterwards.
+let mut seen = Counter::default();
+serve_on(builder(transport).observer(&mut seen), Services { chat: ChatImpl })?;
+println!("{} requests, {} bytes in", seen.requests, seen.bytes_received);
+```
+
+`Counter` comes with the runtime and counts frames, bytes, calls, requests and
+failures. For anything else, implement `Observer`. This one prints how long each
+call took, and why one failed:
+
+```rust title="latency.rs"
+use std::collections::HashMap;
+use std::time::Instant;
+
+use comline_runtime::contract::ConnectionId;
+use comline_runtime::observe::{Observation, Observer};
+
+#[derive(Default)]
+struct Latency {
+    sent: HashMap<u64, Instant>,
+}
+
+impl Observer for Latency {
+    fn observe(&mut self, _connection: ConnectionId, observation: &Observation<'_>) {
+        match *observation {
+            Observation::CallSent { request_id, one_way: false, .. } => {
+                self.sent.insert(request_id, Instant::now());
+            }
+            Observation::ReplyReceived { request_id, .. } => {
+                if let Some(sent) = self.sent.remove(&request_id) {
+                    println!("call {request_id} took {:?}", sent.elapsed());
+                }
+            }
+            Observation::CallFailed { request_id: Some(request_id), error } => {
+                self.sent.remove(&request_id);
+                eprintln!("call {request_id} failed: {error}");
+            }
+            // An async call whose future was dropped.
+            Observation::CallAbandoned { request_id } => {
+                self.sent.remove(&request_id);
+            }
+            _ => {}
+        }
+    }
+}
+```
+
+- **The runtime reads no clock,** so an observer takes the time itself, as above.
+- **Keep the `_` arm.** `Observation` gains kinds over time.
+- **Frame contents are left out** unless the observer asks for them with
+  `const PAYLOAD: bool = true;`. They hold whatever your calls carry, so think
+  twice before logging them.
+- **Without an observer it costs nothing:** the hooks aren't compiled in. With one,
+  the cost is what the observer does, and reading the clock is usually most of it
+  ([measurements](../../proposals/observing-connections.md)).
+
+[Async connections](#watching-an-async-connection) take one the same way.
+
 ## What codegen emits
 
 The entry points are in `connection.rs`, and open with a header that says, for
@@ -167,7 +247,8 @@ this package's protocols, what to implement, serve, dial and call:
 //! - Implement the trait of each protocol the client provides: `snippet::Events`.
 //! - Serve with [`serve`]`(transport, Services { chat: .. })`, which serves every call until the peer leaves. [`accept`] hands the connection back first, for a server that calls the client or serves one call at a time.
 //! - Dial with [`connect`]`(transport, ClientServices { events: .. })`.
-//! - To provide only some of a side's protocols, start from `Services::new().with_chat(..)` or `ClientServices::new().with_events(..)` and add each with its `with_` method, or write [`Absent`] in the fields left out. The `comline.handshake@2` Hello then lists what is provided and every protocol of the other side this end calls, and a protocol it doesn't list isn't on the connection.
+//! - Watch a connection, for logs or metrics, with an observer set before its handshake: [`connect_on`]`(builder(transport).observer(..), ClientServices { events: .. })`, and [`serve_on`] and [`accept_on`] the same way.
+//! - To provide only some of a side's protocols, start from `Services::new().with_chat(..)` or `ClientServices::new().with_events(..)` and add each with its `with_` method, or write [`Absent`] in the fields left out. The `comline.handshake@2` handshake then lists what is provided and every protocol of the other side this end calls, and a protocol it doesn't list isn't on the connection.
 //! - Call the server from the dialling side: `ChatSender::new(&mut conn).send(..)`.
 //! - Call the client from the accepting side, on the connection [`accept`] returns or the peer a handler is given: `EventsSender::new(&mut conn).shown(..)`.
 //!
@@ -184,11 +265,16 @@ pub const CONNECTION_IR_HASH: u64 = 0x4d934c4e06a6f038;
 pub type Envelope = comline_runtime::contract::Call3Envelope;
 
 /// The package's connection over the transport `T`: what [`accept`] and [`connect`]
-/// return, written `Connection<Tcp>`: [`Format`] over [`Envelope`].
-pub type Connection<T> = comline_runtime::connection::Connection<T, Format, Envelope>;
+/// return, written `Connection<Tcp>`: [`Format`] over [`Envelope`]. `O` is the
+/// observer watching it, none by default.
+pub type Connection<T, O = ()> = comline_runtime::connection::Connection<T, Format, Envelope, O>;
+
+/// A [`Connection`] before its handshake, to set an observer on: what [`builder`]
+/// returns, and [`accept_on`], [`serve_on`] and [`connect_on`] open.
+pub type ConnectionBuilder<T, O = ()> = comline_runtime::connection::ConnectionBuilder<T, Format, Envelope, O>;
 
 /// A protocol left out of [`Services`] or [`ClientServices`]: it isn't provided,
-/// and the `comline.handshake@2` Hello doesn't list it unless this end calls it.
+/// and the `comline.handshake@2` handshake doesn't list it unless this end calls it.
 pub struct Absent;
 
 /// What the accepting side provides: one field per protocol. Every field is a
@@ -206,18 +292,24 @@ impl<Chat> Services<Chat> {
 
 // ClientServices<Events>, the same for the protocols the dialling side provides.
 
-pub fn accept<T: Transport, Chat: ProvideSnippetChat>(transport: T, services: Services<Chat>) -> Result<Connection<T>, RuntimeError> { /* … */ }
+pub fn builder<T: Transport>(transport: T) -> ConnectionBuilder<T> { /* … */ }
 
-pub fn serve<T: Transport, Chat: ProvideSnippetChat>(transport: T, services: Services<Chat>) -> Result<(), RuntimeError> {
-    accept(transport, services)?.serve()
+pub fn accept<T: Transport, Chat: ProvideSnippetChat>(transport: T, services: Services<Chat>) -> Result<Connection<T>, RuntimeError> {
+    accept_on(builder(transport), services)
 }
 
-pub fn connect<T: Transport, Events: ProvideSnippetEvents>(transport: T, services: ClientServices<Events>) -> Result<Connection<T>, RuntimeError> { /* … */ }
+pub fn accept_on<T: Transport, O: Observer, Chat: ProvideSnippetChat>(builder: ConnectionBuilder<T, O>, services: Services<Chat>) -> Result<Connection<T, O>, RuntimeError> { /* … */ }
 
-// Also here, for the `comline.handshake@2` handshake: `negotiated`, `warnings` and
-// `unavailable`, which read what it agreed, and `#[doc(hidden)]` `HEADER`
-// (the Hello up to its protocols), a `P_<PATH>` entry for each protocol (here
-// `P_SNIPPET_CHAT`) and `handshake(provided, called)`. `ProvideSnippetChat`
+pub fn serve_on<T: Transport, O: Observer, Chat: ProvideSnippetChat>(builder: ConnectionBuilder<T, O>, services: Services<Chat>) -> Result<(), RuntimeError> {
+    accept_on(builder, services)?.serve()
+}
+
+// `serve`, and `connect` and `connect_on`, the same way.
+
+// Also here, for the `comline.handshake@2` handshake: its type, `Handshake`;
+// `negotiated` and `warnings`, which read what it agreed; and `#[doc(hidden)]`
+// `PACKAGE` (what a Hello says besides its protocols), a `P_<PATH>` entry for
+// each protocol (here `P_SNIPPET_CHAT`) and `handshake(provided, called)`. `ProvideSnippetChat`
 // is the hidden trait `Services` bounds a field by: implemented for `Absent`, and
 // for whatever implements `Chat`.
 ```
@@ -254,7 +346,7 @@ impl<S: Chat> ChatDispatcher<S> {
     /// Fails with `RuntimeError::Unavailable` when the connection ran a `comline.handshake@2`
     /// handshake that didn't accept this protocol: the Hello didn't list it, or the
     /// peer refused it. A connection opened without one accepts it.
-    pub fn provide_on<T: Transport, W: WireFormat, F: ConnectionEnvelope>(self, conn: &mut Connection<T, W, F>) -> Result<(), RuntimeError>
+    pub fn provide_on<T: Transport, W: WireFormat, F: ConnectionEnvelope, O: Observer>(self, conn: &mut Connection<T, W, F, O>) -> Result<(), RuntimeError>
     where S: 'static { conn.provide(Self::PROTOCOL, self) }
 }
 
@@ -266,7 +358,7 @@ impl<'p, P: Peer> ChatSender<'p, P> {
     pub fn new(peer: &'p mut P) -> Self { /* … */ }
 
     pub fn send(&mut self, n: u32) -> Result<u32, CallError<ChatSendError>> {
-        crate::connection::check_call(&mut *self.0, Self::PROTOCOL, 0, "snippet::Chat", "send")?;
+        crate::connection::check_call(&mut *self.0, Self::PROTOCOL, 0)?;
         let (reply, fmt) = self.0.call(Self::PROTOCOL, Call::new(0, "send"), &ChatSendParams { n })?;
         // …
     }
@@ -282,9 +374,10 @@ connection [by hand](#by-hand), and `#[doc(hidden)]`, so it isn't in rustdoc:
 the `…Params` structs, the `…_CALLS` tables, the dispatchers (`Services` provides
 them on the connection, so you don't name one) and their `PROTOCOL` numbers.
 What rustdoc shows is the traits, the senders, `Services`, `ClientServices`,
-`Absent`, `accept`, `serve`, `connect`, `Connection<T>` and `Format`. With
-`comline.call@2` and `comline.handshake@1`, the header is the same, there is no `Envelope`, and
-`Connection<T>` is `Connection<T, Format>`.
+`Absent`, `accept`, `serve`, `connect`, `builder` and the `_on` functions,
+`Connection<T>`, `ConnectionBuilder<T>`, `Envelope` and `Format`. With
+`comline.call@2` and `comline.handshake@1` the header is the same, and there is
+nothing for the handshake: no `Handshake`, `negotiated` or `warnings`.
 
 It differs from a client and server in three ways:
 
@@ -316,7 +409,7 @@ use comline_runtime::contract::Call3Envelope;
 use my_package::connection::{handshake, Format, CONNECTION_IR_HASH, P_SNIPPET_CHAT, P_SNIPPET_EVENTS};
 
 // This end provides `Chat` and calls `Events`: its Hello lists those two.
-let mut hs = handshake(&[P_SNIPPET_CHAT], &[P_SNIPPET_EVENTS]);
+let mut hs = handshake(&[P_SNIPPET_CHAT], &[P_SNIPPET_EVENTS])?;
 let mut conn = comline_runtime::connection::Connection::accept_with(
     transport, Format::default(), Call3Envelope, &mut hs, CONNECTION_IR_HASH,
 )?;
@@ -330,7 +423,7 @@ hand lists what you tell it to. `provide_on` returns a `Result`: with
 `comline.handshake@2` it fails with `RuntimeError::Unavailable` for a protocol the
 handshake didn't accept, one this end's Hello didn't list or the peer refused.
 The package's `accept` also keeps what `comline.handshake@2` agreed in the connection's
-[extensions](extensions.md#what-the-generated-code-keeps-there), which `negotiated`, `warnings` and `unavailable` read, and each
+[extensions](extensions.md#what-the-generated-code-keeps-there), which `negotiated` and `warnings` read, and each
 sender checks before it calls. Opened as above, a connection has nothing to
 check against for calls, and every call goes. With no Hello at all
 (`comline.handshake@1`, `none`), `provide_on` takes any protocol. On `comline.call@2` and `comline.handshake@1` the
@@ -364,8 +457,9 @@ the `Json` format, and `connection.rs` names them:
 pub type Envelope = comline_runtime::envelope::JsonRpcEnvelope;
 
 /// The package's connection over the transport `T`: what [`accept`] and [`connect`]
-/// return, written `Connection<Tcp>`: JSON over [`Envelope`].
-pub type Connection<T> = comline_runtime::connection::Connection<T, comline_runtime::format::Json, Envelope>;
+/// return, written `Connection<Tcp>`: JSON over [`Envelope`]. `O` is the
+/// observer watching it, none by default.
+pub type Connection<T, O = ()> = comline_runtime::connection::Connection<T, comline_runtime::format::Json, Envelope, O>;
 ```
 
 By hand, the rest of this page is unchanged:
@@ -427,8 +521,7 @@ anywhere](application-state.md#calling-the-peer-from-anywhere)).
 
 With `async = true` in [`comline.toml`](../../reference/package/user-configuration.md#async),
 connection protocols are generated for the runtime's `AsyncConnection`
-instead, on any executor. `Connection<T>` becomes `AsyncConnection<T, Format>`
-(over [`Envelope`](#what-codegen-emits), where there is one):
+instead, on any executor. `Connection<T>` becomes `AsyncConnection<T, Format, Envelope>`:
 
 ```rust title="generated.rs"
 pub trait Chat: Send + Sync + 'static {
@@ -458,14 +551,18 @@ The connection is a future the application spawns; its handles call the
 peer from any task. The generated crate enables the runtime's `async`
 feature; in `code` mode, the file names the feature to add.
 
-The package's `serve`, `accept` and `connect` are `async` too. `accept` and
-`connect` return the connection not yet running, so the caller can take a
-`handle()` before spawning it:
+The package's `serve`, `accept` and `connect` are `async` too, and take a
+`ConnectionOptions` last. `accept` and `connect` return the connection not yet
+running, so the caller can take a `handle()` before spawning it:
 
 ```rust
-let server = tokio::spawn(serve(acceptor, Services { chat: ChatImpl }));
+use comline_runtime::connection::ConnectionOptions;
 
-let client = connect(dialler, ClientServices { events: EventsImpl::default() }).await?;
+let server = tokio::spawn(serve(acceptor, Services { chat: ChatImpl }, ConnectionOptions::new()));
+
+// With a clock, the handshake has a deadline.
+let options = ConnectionOptions::new().timer(comline_runtime::transport::tokio::timer());
+let client = connect(dialler, ClientServices { events: EventsImpl::default() }, options).await?;
 let to_server = client.handle();
 tokio::spawn(client.run());
 
@@ -474,12 +571,42 @@ let sent = ChatAsyncSender::new(&to_server).send(3).await?;
 
 Requests are handled in order, except while every running handler
 waits on a call to the peer: the next one starts, as it may be that call's
-nested request. `conn.concurrent(n)` lets several run at once, and
-`conn.set_timer(…)` gives `@timeout_ms` a clock. The runtime's `tokio`
-feature adds TCP (`async_connection::tokio::Tcp`) and a timer.
+nested request. `conn.concurrent(n)` lets several run at once. The options'
+`timer` is also the clock `@timeout_ms` counts on. The runtime's `tokio`
+feature adds TCP (`transport::tokio::Tcp`) and a timer.
 
 Protocols that aren't on a connection keep their blocking `Client` and
 `Server` either way.
+
+### Watching an async connection
+
+An async package has the same `builder`, `serve_on`, `accept_on` and `connect_on`
+as a [blocking one](#watching-a-connection). They take no `options`: the builder has
+a method for each, or `.options(options)` for all of them.
+
+```rust
+use std::sync::{Arc, Mutex};
+use comline_runtime::observe::Counter;
+
+// The dialling side reads its observer through the handle.
+let services = ClientServices { events: EventsImpl::default() };
+let client = connect_on(builder(dialler).observer(Counter::default()), services).await?;
+let to_server = client.handle();
+tokio::spawn(client.run());
+let calls = to_server.with_observer(|seen| seen.calls);
+
+// `serve_on` keeps the connection, so share the observer to read it.
+let seen = Arc::new(Mutex::new(Counter::default()));
+tokio::spawn(serve_on(builder(acceptor).observer(seen.clone()), Services { chat: ChatImpl }));
+let requests = seen.lock().unwrap().requests;
+```
+
+- **It must be `Send + 'static`,** as the connection may run on another thread, so
+  it can't be lent with `&mut`.
+- **Keep it short.** It runs under the connection's lock, and the connection's other
+  callers wait for it. It must not call the connection, which would then wait for
+  itself. Send anything slow, such as writing a file, to another task.
+- **The handle's type names it:** `AsyncHandle<Format, Envelope, Counter>`.
 
 ### Sharing one connection across the app
 
@@ -497,7 +624,7 @@ static CHAT: OnceCell<AsyncHandle<Format, Envelope>> = OnceCell::const_new();
 pub async fn chat() -> Result<&'static AsyncHandle<Format, Envelope>, RuntimeError> {
     CHAT.get_or_try_init(|| async {
         let transport = Tcp::connect(&config().chat_address).await?;
-        let conn = connect(transport, ClientServices { events: EventsImpl::default() }).await?;
+        let conn = connect(transport, ClientServices { events: EventsImpl::default() }, Default::default()).await?;
         let handle = conn.handle();
         tokio::spawn(conn.run());
         Ok(handle)
