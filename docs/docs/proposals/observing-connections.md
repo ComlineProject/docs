@@ -3,8 +3,8 @@
 Status: **accepted** (2026-12-20) · tracked in
 [runtime#156](https://github.com/ComlineProject/runtime/issues/156) · built so far:
 observers on every Rust connection, the recorder, and following a running process
-with `comline trace watch` and `serve` ([what's left](#rollout)). The **as built**
-notes say where it differs from what was accepted · Builds on
+with `comline trace run`, `watch` and `serve` ([what's left](#rollout)). The **as
+built** notes say where it differs from what was accepted · Builds on
 [Connections](connections.md#per-connection-state-and-interceptors),
 [Secure channels](secure-channels.md) and
 [Playground simulation](../design/playground-simulation.md)
@@ -460,7 +460,7 @@ threads meet at each.
 
 ### Switching it on
 
-*Added 2026-12-28, not built yet.* A process can only be followed if something in it
+*Added 2026-12-28.* A process can only be followed if something in it
 writes the records, so that has to be compiled in. **An environment variable then
 switches it on for one run,** without a new build:
 
@@ -477,7 +477,9 @@ Anything else is an error, so a typo doesn't look like a program without calls.
   [an observer that observes nothing](#on-by-default-where-its-cheap). Switched off,
   a call took 136 ns where one without a recorder took 134.
 - **In a debug build it takes none.** The
-  [default observer](#on-by-default-where-its-cheap) reads the variable too.
+  [default observer](#on-by-default-where-its-cheap) reads the variable too. *Not
+  built yet* ([runtime#180](https://github.com/ComlineProject/runtime/issues/180)):
+  until then, a debug build needs the line as well.
 - **It never switches payloads on.** What calls carry is recorded only if the code
   says so.
 - **It's read once, when the trace is opened.** Switching on a process that already
@@ -498,23 +500,35 @@ without looking up a process id.
   program doesn't see a terminal.
 - **It ends with the program,** and with its exit code.
 
+**As built,** where this said nothing:
+
+- **What `comline` says goes to stderr,** so stdout is the program's alone and can be
+  piped on. With `--plain`, or when stderr isn't a terminal, there's no pipe: the
+  program keeps `comline`'s own output, and each call is a line.
+- **One process is shown at a time:** the first that records, then the next. Others that
+  record meanwhile are named.
+- **The run's directory is removed at the end.** The trace of a process that was killed
+  stays only if the command failed and nobody stopped it, for the newest three such
+  runs. Most servers die of Ctrl-C, so otherwise nearly every run would leave one in
+  memory.
+
 ### Several programs at once
 
 Each process has a region of its own, which nobody else writes to, and readers only
 read. So programs that record at the same time don't disturb each other. Tools have
 to tell them apart, though, and a process id says little.
 
-*Added 2026-12-28, not built yet.* **A trace holds its program's name,** in its
+*Added 2026-12-28.* **A trace holds its program's name,** in its
 [header](comline.trace@1.md#header):
 
 - **By default it's the executable's file name.** Code can set another, and
   `COMLINE_TRACE_NAME` comes before both. It's needed where that file name says
   nothing: `server`, or `node` and `python`, which run every program written for them.
-- **`serve` labels by it.** Until then it looks up the executable, so two programs of
-  one name are added together.
+- **`serve` labels by it,** so programs that share an executable's name can be told
+  apart.
 - **The newest traces of killed processes are kept for each program,** three of them
-  and 16 in all. Today it's three in all, so a program that keeps crashing pushes out
-  the trace another one left.
+  and 16 in all, so a program that keeps crashing doesn't push out the trace another
+  one left.
 
 ### What reads it
 
@@ -559,12 +573,12 @@ place of their own ([open](#open)).
   others know it runs, also when its id was given to another process.
 - **It removes the file when it ends normally.** A killed process leaves its file
   behind, so its last calls can still be read. The next process to record removes the
-  oldest of those and keeps the newest three.
+  oldest of those and keeps [the newest few of each program](#several-programs-at-once).
 - **A system service has no user's runtime directory.** It's given a directory
-  instead, [with the variable](#switching-it-on) (*not built yet*) or in code. It has to be
-  in memory, such as one under `/run`: anywhere else, the system writes the records
-  to disk every few seconds. `watch` and `serve` look there with `--directory`
-  (*not built yet*), run as the service's user.
+  instead, [with the variable](#switching-it-on) or in code. It has to be in memory,
+  such as one under `/run`: anywhere else, the system writes the records to disk every
+  few seconds. `watch` and `serve` look there with `--directory`, run as the service's
+  user.
 
 ### Where it doesn't reach
 
@@ -675,9 +689,9 @@ language, and a host only adds what happens outside it.**
 | `comline trace view` / `export` (Perfetto, pcapng) | cli | no | |
 | `comline trace watch`, in the terminal | cli | no | [runtime#247](https://github.com/ComlineProject/runtime/pull/247), [cli#252](https://github.com/ComlineProject/cli/pull/252) |
 | `comline trace serve` for Prometheus, and a Grafana dashboard | cli | no | [cli#253](https://github.com/ComlineProject/cli/pull/253) |
-| The program's name in a trace's header, and the traces of killed processes kept for each program | docs, specification, runtime, cli | no | |
-| `COMLINE_TRACE`, and `--directory` for `watch` and `serve` | runtime, cli | no | |
-| `comline trace run` | cli | no | |
+| The program's name in a trace's header, and the traces of killed processes kept for each program | docs, specification, runtime, cli | no | [specification#48](https://github.com/ComlineProject/specification/pull/48), [runtime#250](https://github.com/ComlineProject/runtime/pull/250), [cli#256](https://github.com/ComlineProject/cli/pull/256) |
+| `COMLINE_TRACE`, and `--directory` for `watch` and `serve` | runtime, cli | no | [runtime#251](https://github.com/ComlineProject/runtime/pull/251), [cli#256](https://github.com/ComlineProject/cli/pull/256) |
+| `comline trace run` | cli | no | [cli#257](https://github.com/ComlineProject/cli/pull/257) |
 | `comline trace watch` in the browser, with the playground's views | cli, playground | no | |
 | OpenTelemetry and `tracing` exporters | runtime | no | |
 | The TypeScript binding and host records | comline-typescript | no | |
