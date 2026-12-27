@@ -88,9 +88,11 @@ impl Observer for () {
 }
 ```
 
-- **It's a generic parameter, defaulting to `()`.** `Connection`, `Server` and
-  `Client` take an `O: Observer = ()`. Every hook sits behind `if O::EVENTS`, so
-  a connection without an observer compiles to what it does today. The
+- **It's a generic parameter.** `Connection`, `Server` and `Client` take an
+  `O: Observer`, which defaults to [one for debug
+  builds](#on-by-default-where-its-cheap), and to `()` until that's built. Every
+  hook sits behind `if O::EVENTS`, so a connection whose observer switches them off
+  compiles to what it does without them. The
   [bench gate](#rollout), which covers the blocking drivers since
   [runtime#181](https://github.com/ComlineProject/runtime/pull/181), is the check
   that it really does.
@@ -100,6 +102,10 @@ impl Observer for () {
   What a connection provides is built for the observer's type, so the observer
   can't be swapped later. A refused handshake leaves no connection to read it
   from: a caller that wants it back passes `&mut observer`.
+- **Two can watch one connection.** *Added 2026-12-28, not built yet.* A pair
+  `(A, B)` is an observer when both are, so a connection can be counted and
+  followed. Each is handed what it asks for: frame bytes only reach the one with
+  `PAYLOAD`.
 - **`no_std` and allocation-free.** An `Observation` borrows from the runtime's
   own buffers. An observer that keeps anything copies it.
 - **The name avoids `connection::Event`,** which is already what `State` turns
@@ -233,14 +239,23 @@ is fixed per code and the IR of the package the trace names:
 
 ### On by default where it's cheap
 
-- **Debug builds observe by default.** With `std` and `debug_assertions`, the
-  default observer keeps counters and events and prints one short line per
-  failure, rendered from its code. Release builds default to `()`, so the bench
-  gate, which runs release, measures what it measures today. Setting an
-  observer, `()` included, overrides the default either way.
-- **So the default observer type differs between debug and release.** A
-  connection built without naming one is a different type in each profile.
-  Code that needs the same type in both names its observer.
+*The default was changed on 2026-12-28, before it was built
+([runtime#180](https://github.com/ComlineProject/runtime/issues/180)).*
+
+- **Debug builds observe by default.** With `std` and `debug_assertions`, a
+  connection that names no observer has one that prints
+  [some failures](#what-the-default-prints), and records when
+  [the environment asks for it](#switching-it-on). Naming an observer, `()`
+  included, replaces it in every build.
+- **It's one type in every build, and empty in release.** With a type for each,
+  code that names it could compile in one and not in the other. Switching its
+  events off isn't enough, since each connection would still hold what it's made of:
+  a `Client` tried this way took 200 bytes instead of 136. With nothing in it, the
+  compiler made the very same code as for `()`. So the bench gate, which runs
+  release, measures what it measures today.
+- **A connection can name it too,** as `FromEnv`, and then has it
+  [in release as well](#switching-it-on).
+- **It keeps no counters.** Code that read them would find none in release.
 - **Production keeps a flight recorder.** The `Recorder` can keep only the last
   N records, in a ring of fixed size it never grows. Leaving it on costs the
   copy into the ring and the clock reads. When a call fails, or when asked, it
@@ -260,6 +275,24 @@ is fixed per code and the IR of the package the trace names:
 - **The sink is the host's.** The `Recorder` is in the `no_std` core and
   writes no files. With `std`, a sink can be a file; across the ABI it's the
   [buffer the host drains](#across-the-abi-a-buffer-the-host-drains).
+
+### What the default prints
+
+*Added 2026-12-28, not built yet.* **One short line for each failure that the
+program isn't told of,** rendered from its code. Those are what a driver
+[recovers from](#where-observations-come-from) without telling anyone: a call whose
+params were refused, a handler that panicked, a call nobody provides, a reply too
+large to send. The caller hears a fault at most, and the provider's program nothing.
+
+- **Any other failure is the program's to report.** A call that fails, a refused
+  handshake and a broken connection are returned to it as errors. Printing them as
+  well would say everything twice, and more than that when a connection breaks during
+  a call, which is observed as two failures. Tests that expect an error stay quiet.
+- **Nothing is printed while the process records.** The trace has the failure and its
+  reason, and `comline trace run` would show it next to the printed line.
+- **Only in debug builds,** also when a connection names `FromEnv`: in release it only
+  records.
+- **Printing never fails the program.** If stderr can't be written to, the line is lost.
 
 ### Between processes on one machine
 
@@ -472,14 +505,16 @@ switches it on for one run,** without a new build:
 
 Anything else is an error, so a typo doesn't look like a program without calls.
 
-- **In a release build it takes one line.** `LiveTrace::from_env()` is a trace when
-  the variable asks for one and `None` otherwise, and `None` is
-  [an observer that observes nothing](#on-by-default-where-its-cheap). Switched off,
-  a call took 136 ns where one without a recorder took 134.
-- **In a debug build it takes none.** The
-  [default observer](#on-by-default-where-its-cheap) reads the variable too. *Not
-  built yet* ([runtime#180](https://github.com/ComlineProject/runtime/issues/180)):
-  until then, a debug build needs the line as well.
+- **In a debug build it takes no code.** The
+  [default observer](#on-by-default-where-its-cheap) reads the variable.
+- **In a release build, a connection names that same observer:**
+  `builder.observer(FromEnv::new())`. Switched off, a call took 136 ns where one
+  without a recorder took 134.
+- **It's the same one because naming an observer replaces the default,** in debug
+  builds too. If release builds needed another, a program that has it would lose the
+  [printed failures](#what-the-default-prints) while developing, and its other
+  connections would record to a second trace.
+- **All of them share [one trace](#one-trace-for-the-process).**
 - **It never switches payloads on.** What calls carry is recorded only if the code
   says so.
 - **It's read once, when the trace is opened.** Switching on a process that already
@@ -488,6 +523,11 @@ Anything else is an error, so a typo doesn't look like a program without calls.
   own.
 - **A program with more rights than whoever started it ignores it,** such as a setuid
   one: it would write where the caller says.
+
+*As built,* neither is there yet: every build needs a `LiveTrace::from_env()`, whose
+recordings the connections are given ([how](../reference/tools/cli/index.md)). `FromEnv`
+replaces it. `LiveTrace` itself stays, for a program that wants payloads or other
+settings of its own, and `LiveTrace::builder()` can still ask the environment.
 
 `comline trace run -- <command>` is the short way while developing. It starts the
 command with the variable set and shows what `watch` shows, from the first call and
@@ -511,6 +551,27 @@ without looking up a process id.
   stays only if the command failed and nobody stopped it, for the newest three such
   runs. Most servers die of Ctrl-C, so otherwise nearly every run would leave one in
   memory.
+
+### One trace for the process
+
+*Added 2026-12-28, not built yet.* What `FromEnv` and the default record goes to one
+trace, which the runtime keeps for as long as the process runs.
+
+- **It's opened at the first thing one of them observes,** which takes about a
+  millisecond. Not when a connection is built: a builder starts with the default, so a
+  program that names other observers would leave a trace that nobody writes to.
+- **It's removed at exit,** through a hook that the runtime gives the system. Only the
+  process that opened it does: a forked child that exits would remove its parent's.
+- **A panic in `main` ends the process normally,** as far as the hook can tell, so its
+  trace goes too. `comline trace run` has shown it by then.
+- **An observer can't return an error.** So a wrong value, or a trace that can't be
+  opened, is said once on stderr, and the program goes on. So is a variable that asks
+  for a trace where none can be made, such as [outside Linux](#open): ignoring it would
+  look like a program without calls.
+- **A process can still have several.** A program can open a `LiveTrace` with settings
+  of its own, and one that links two versions of the runtime has a trace from each. So
+  tools follow the process, not the file
+  ([cli#259](https://github.com/ComlineProject/cli/issues/259)).
 
 ### Several programs at once
 
@@ -681,7 +742,10 @@ language, and a host only adds what happens outside it.**
 | An observer that keeps call latencies | runtime | no | |
 | The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it, laid out so another process can follow it | runtime | no | [runtime#243](https://github.com/ComlineProject/runtime/pull/243), [runtime#244](https://github.com/ComlineProject/runtime/pull/244) |
 | The host's side of a shared region, in `runtime-std-extra`: creating it, its permissions, mapping it | runtime | no | [runtime#245](https://github.com/ComlineProject/runtime/pull/245) |
-| The default observer in debug builds, and the fixed text per error code | runtime | no | |
+| Two observers on one connection, `(A, B)` | runtime | no | |
+| `FromEnv`, the same observer by default in debug builds, and the fixed text per error code; `LiveTrace` moved into `runtime`, its system calls into a crate below ([runtime#180](https://github.com/ComlineProject/runtime/issues/180)) | runtime | no | |
+| That default in the connections and clients of generated code | comline-rust | no | |
+| All the traces of a process in `watch` and `run` ([cli#259](https://github.com/ComlineProject/cli/issues/259)) | cli | no | |
 | `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no | |
 | The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no | |
 | The simulator on the runtime's observations; `classify` removed | simulator | no | |
@@ -715,6 +779,10 @@ Nothing here changes the wire.
 | Emitting OpenTelemetry from the runtime | ties every user to one ecosystem; an exporter is optional |
 | A Prometheus endpoint in the process | a socket, a thread and histograms in every process and every language; one reader does it for all of them |
 | Prometheus and Grafana for local development too | two services to set up, numbers every few seconds, and no single call to look at |
+| A default observer type for debug and another for release | code that names it can compile in one and not in the other; one that's empty in release costs as little |
+| A default in `runtime-std-extra`, named by generated code | a second crate for all generated code, and nothing for connections written by hand |
+| Another observer for following a release build | naming it replaces the default in debug builds, which then lose what it does |
+| The default printing every failure | most are returned to the program as well, and one can be observed twice |
 | Switching following on in debug builds only | it's wanted most where a problem shows, which is often a release build; switched off, it costs next to nothing |
 | Switching it on in a running process, by a signal or from the reader | signals belong to the program, and readers would need to write to the region; it can be added if it's missed |
 | Injecting the recorder into a program built without it | what a call is, is only known in the code generated for it |
@@ -748,9 +816,20 @@ Nothing here changes the wire.
 - **Where the observers ship:**
   - the `Observer` trait, a counting observer and the `Recorder` in `runtime`'s
     core, `no_std`;
-  - the debug default's printer in `runtime`, behind `std`;
+  - the debug default and its printer in `runtime`, behind `std`;
+  - `LiveTrace` in `runtime` too (changed 2026-12-28): the default opens it, and
+    `runtime-std-extra`, where it's built, depends on `runtime`. It's behind a feature
+    that's on by default;
+  - what `LiveTrace` asks of the system, in a small crate below `runtime`: shared
+    memory, file locks and the clock. That keeps `unsafe` and system calls out of the
+    core, as [the recorder does](#reading-while-its-written);
   - the OpenTelemetry and `tracing` adapters in `runtime-std-extra`, since they
     bring in other crates.
+- **What the move costs is build time.** `rustix`, which makes the system calls, took
+  about 5 s of a clean debug build, on Linux only. Cargo can't leave a dependency out of
+  release builds. Whoever uses a generated crate can't switch the feature off either:
+  its manifest takes the runtime's default features, and Cargo adds features together.
+  `no_std` builds and the C ABI don't have it.
 - **One decoder names payload values:** a Rust decoder driven by the IR, which
   the CLI and the simulator both use. Two decoders would drift apart.
 
