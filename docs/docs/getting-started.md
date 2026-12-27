@@ -81,7 +81,7 @@ and how in [`comline.toml`](reference/package/user-configuration.md):
 
 ```toml title="comline.toml"
 [generate]
-out    = "src/generated"
+out    = "bindings"
 layout = "{{language}}/{{namespace}}.{{ext}}"
 ```
 

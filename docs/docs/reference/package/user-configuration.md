@@ -15,7 +15,7 @@ Defaults for every target.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `out` | string (path) | `"generated"` | Output root, relative to `comline.toml`. |
+| `out` | string (path) | `"generated"` | Output root, relative to `comline.toml`: a directory for generated code only — see [below](#out). |
 | `layout` | string (template) | `"{{language}}/{{namespace}}.{{ext}}"` | Path of each generated file under `out`, with `{{variable}}` placeholders; an unknown variable or any other `{{...}}` is an error — see [Layout templates](../../guides/codegen/generating-code.md#layout-templates). |
 | `mode` | `"code"` \| `"lib"` \| `"dylib"` | `"code"` | Emit form. `code` and `lib` are implemented for `rust` and `typescript`; `dylib` is planned — see [Library generation](../../guides/codegen/library-generation.md). |
 | `package_versions` | `"latest"` \| `"all"` \| list | `"latest"` | Which package versions to emit — see [below](#package_versions). |
@@ -58,8 +58,28 @@ layout = "{{language}}/{{namespace}}.{{ext}}"
 [[generate.target]]
 language     = "rust"
 lang_version = "1.88.0"
-out          = "src/generated"
+out          = "bindings"
 ```
+
+### `out`
+
+`comline generation` overwrites files in `out`, and `comline generation clean`
+removes it whole, so it has to be a directory for generated code only. These
+are refused, by both commands and by `comline config check`, whether `out` is
+from `comline.toml`, `--out` or `COMLINE_GENERATE_OUT`:
+
+- a `.comline/` directory, or any inside one: it holds the package's version
+  history;
+- the package's `src/`, or any directory inside it: it's for schemas;
+- the project's own directory, or one above it (`.`, `..`), and the package's
+  when an application generates it.
+
+An application that generates a package has no schemas in its own `src/`, so
+`out = "src/generated"` is fine in its `comline.toml`. Don't point `out` at
+`src` itself there: that isn't refused yet, and `clean` would remove the
+application's code.
+
+`layout` can't leave `out` either, with `..` or a leading `/`.
 
 ### `generator`
 

@@ -60,7 +60,7 @@ only             = ["rust"]                                 # generate just thes
 [[generate.target]]
 language     = "rust"
 lang_version = "1.88.0"        # defaults to what config.idp declared; may only raise it
-out          = "src/generated" # this language only
+out          = "bindings"      # this language only
 ```
 
 With no `comline.toml` (or an all-commented one) the defaults above apply to
@@ -76,6 +76,12 @@ To generate fewer languages than the package declares — because this checkout
 only needs some of them — list the ones you want in `[generate] only`, or pass
 `--target` for a single run. A name `config.idp` doesn't declare is an error
 there too, so a typo can't quietly stop generating something.
+
+**Give `out` a directory of its own.** Generating overwrites files in it and
+`comline generation clean` removes it whole, so the package's `src/`, its
+`.comline/` and the project's own directory are refused. In an application that
+generates a package, `src/generated` works. See
+[`out`](../../reference/package/user-configuration.md#out).
 
 **Precedence**, lowest to highest:
 
@@ -210,6 +216,7 @@ A placeholder is one of the six names above, with optional spaces between the
 name and the braces around it. `layout` isn't a template language: anything else
 between `{{` and `}}` (`{{#if}}`, `{{> partial}}`, `{{{raw}}}`), an unknown
 name, or a `{{` that's never closed is an error before anything is generated.
+So is a path that leaves `out`, with `..` or a leading `/`.
 Values are written as they are, without escaping.
 
 ## Generating multiple versions
@@ -284,8 +291,8 @@ Each target's files are reported as a tree:
 generated at once. `--dry-run` and `--list` are independent: the first decides
 whether anything is written, the second how it is reported.
 
-`comline generation clean` removes the generated output (the whole `out` directory when it
-is a dedicated one, e.g. `generated/`). It leaves `.comline/` alone —
+`comline generation clean` removes the generated output: the whole `out` directory, with
+any file you added to it. It leaves `.comline/` alone —
 `comline store reset` is the command that starts a new version history.
 
 ## What generated code looks like
@@ -420,8 +427,8 @@ for it.
 
 - `comline generation` never changes the package version. Only `comline package
   build` and `comline package release` do.
-- The default layout writes under `generated/`. Older CLI versions wrote flat
-  into the project root; set `out = "."` and `layout = "{{namespace}}.{{ext}}"`
-  for that.
+- The default layout writes under `generated/`. For files without a directory
+  per language, set `layout = "{{namespace}}.{{ext}}"`. Older CLI versions wrote
+  them into the project's own directory, which `out` can't be any more.
 - `comline.toml` is meant to be committed — the team and CI should agree on the
   layout. It is never part of a published package.

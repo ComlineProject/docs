@@ -106,7 +106,7 @@ mode         = "lib"
 
 # Generating bindings for a registry dependency instead of the local schemas:
 [generate.dependencies.stdlib]
-out = "src/gen/stdlib"
+out = "generated/stdlib"
 targets = ["rust"]
 ```
 
@@ -181,8 +181,10 @@ Pre-`comline.toml` projects: `generate` with no config file changes from
 "flat `<namespace>.<ext>` in the project root" to the default
 `out = "generated"` + `layout = "{{language}}/{{namespace}}.{{ext}}"`. This is a
 visible behavior change for `comline generate`; acceptable while Comline is
-pre-1.0, with a changelog note. Projects that want the old flat layout set
-`out = "."` and `layout = "{{namespace}}.{{ext}}"`.
+pre-1.0, with a changelog note. Projects that want the files flat set
+`layout = "{{namespace}}.{{ext}}"`. They still go in a directory of their own:
+`out = "."` was the way back to the old layout until
+[cli#258](https://github.com/ComlineProject/cli/issues/258), which refuses it.
 
 ## Related: CAS reproducibility gap
 
