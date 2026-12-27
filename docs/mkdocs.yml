@@ -229,7 +229,9 @@ nav:
     - Return forms: 'proposals/return-forms.md'
     - Transports: 'proposals/transports.md'
     - Secure channels: 'proposals/secure-channels.md'
-    - Observing connections: 'proposals/observing-connections.md'
+    - Observing connections:
+      - 'proposals/observing-connections.md'
+      - 'comline.trace@1': 'proposals/comline.trace@1.md'
     - Sharing a blocking connection: 'proposals/shared-blocking-connection.md'
     - Envelopes: 'proposals/envelopes.md'
     - 'Named connections':

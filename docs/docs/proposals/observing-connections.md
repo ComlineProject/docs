@@ -168,7 +168,7 @@ Every observation carries what's needed to line the layers up afterwards:
 
 A failure is observed as the codes and numbers the runtime already has, never
 as a message. Words are added by whoever reads the observation, from text that
-is fixed per code and the IR the trace's hash names:
+is fixed per code and the IR of the package the trace names:
 
 | The observation carries | A tool shows |
 |---|---|
@@ -320,7 +320,8 @@ a collector in production because nobody switched it off.
 
 To keep a trace (from a test, a bug report, a production incident), the
 observations need a form any runtime writes and any tool reads. `comline.trace@1`
-is that form, specified in docs, like Comline's other `comline.*` entries:
+is that form, specified in docs, like Comline's other `comline.*` entries. The
+bytes are in [its own page](comline.trace@1.md); in short:
 
 - **A header** with the trace format's version, the runtime and its version,
   the process's id, which clock the timestamps are from, and each connection's
@@ -335,12 +336,14 @@ is that form, specified in docs, like Comline's other `comline.*` entries:
   clock, so together they split a call into the way there, the provider's work
   and the way back, which neither end can alone. For that a tool has to know
   which connection of one is which of the other. Connection ids are each
-  process's own, so a trace also needs an id both ends know
-  ([open](#open)).
-- **No schema inside.** The IR hash names the schema. A tool decodes payloads
-  with the IR it fetches for that hash, so a trace stays small, and a trace
-  taken before an [IR migration](ir-migrations/index.md) can still be read
-  against the IR it was taken with.
+  process's own, so a trace also names both ends by what the transport knows
+  ([how](comline.trace@1.md#two-ends-of-one-connection)).
+- **No schema inside.** The package's id and version name the schema, and the IR
+  hash checks it's the right one. A tool decodes payloads with the IR it fetches
+  for them, so a trace stays small, and a trace taken before an
+  [IR migration](ir-migrations/index.md) can still be read against the IR it was
+  taken with. The hash alone can't find it: generated code passes a digest of all
+  the package's schemas together, under which nothing is stored.
 
 - **Binary.** The core writes the records, and hosts pass them on untouched
   ([below](#across-the-abi-a-buffer-the-host-drains)), so the format is the
@@ -468,7 +471,7 @@ records, so the same viewer can read them.
   - a **sequence diagram** of the calls between nodes;
   - a **waterfall** per call: encode, send, wait, decode, dispatch.
 - **The CLI** reads traces: `comline trace view` decodes one with the schema
-  for its IR hash, and `comline trace export` converts it to Perfetto or
+  of the package it names, and `comline trace export` converts it to Perfetto or
   pcapng. `comline trace watch` and `comline trace serve`
   [follow a running process](#following-a-running-process).
 - **The observatory** stays a site of results over time. Benchmarks can report
@@ -545,7 +548,8 @@ language, and a host only adds what happens outside it.**
 | Prototype: `Observer`, set in the builders, hooks in the blocking `Connection`, `Server` and `Client`, a counting observer and a recording one in tests; each tier's cost against the bench gate | runtime | no |
 | Generated code: a refused call's error kept in its `Reply`, and connections, clients and services that take an observer ([comline-rust#196](https://github.com/ComlineProject/comline-rust/issues/196)) | comline-rust | no |
 | The same in the async driver and the handshake drivers | runtime | no |
-| `comline.trace@1` specified | docs | no |
+| `comline.trace@1` specified ([its page](comline.trace@1.md)) | docs | no |
+| What the format needs and nothing observes yet: the package's id and version, and both ends' addresses or process ids | runtime | no |
 | `Option<O>` as an observer, and one that keeps call latencies | runtime | no |
 | The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it, laid out so another process can follow it | runtime | no |
 | The host's side of a shared region, in `runtime-std-extra`: creating it, its permissions, mapping it | runtime | no |
@@ -583,7 +587,7 @@ Nothing here changes the wire.
 | Sending each record to a viewer over a socket | a system call costs more than the recording; it's for [where shared memory doesn't reach](#where-it-doesnt-reach), in batches |
 | Tracy, or another profiler, as the live viewer | a fine timeline, but it knows neither schemas nor protocols, and calls that overlap on one thread fit it badly |
 | A Wireshark dissector generated per schema | another generator to keep up for what one IR-driven dissector does |
-| The schema inside every trace | the IR hash names it; tools fetch the IR, as everywhere else |
+| The schema inside every trace | the package's id and version name it; tools fetch the IR, as everywhere else |
 | Observations produced per language | the core already sees every frame, the handshake and the call state; doing it again per language is the rewrite the shared core exists to avoid |
 | A callback per observation across the ABI | from wasm, a call into JavaScript for every frame; draining once per ABI call costs one |
 | File exporters in every runtime | runtimes write `comline.trace@1`; the CLI converts it, once |
@@ -601,6 +605,11 @@ Nothing here changes the wire.
 - **The flight recorder's ring is measured in bytes,** since records with
   payloads vary in length. By default it's written out on a failed call or a
   refusal, and whenever asked.
+- **Two ends are paired by what the transport knows** (decided 2026-12-27): a
+  socket's two addresses over TCP, the process ids the OS reports over a Unix
+  socket. Nothing changes on the wire. It can't tell two Unix sockets between the
+  same processes apart, so the trace format keeps room for an id a later
+  handshake could give both ends.
 - **Where the observers ship:**
   - the `Observer` trait, a counting observer and the `Recorder` in `runtime`'s
     core, `no_std`;
@@ -624,11 +633,6 @@ Nothing here changes the wire.
   each connection's totals have to be kept when it closes. Either way, the region
   needs a limit on how many connections it describes. Both are to be measured with
   the `Recorder` before one is chosen.
-- **An id both ends of a connection know,** to pair their traces. Neither
-  handshake carries one, and adding it would change the wire, which nothing else
-  here does. The alternatives are per transport: a socket's two addresses over
-  TCP, or the process ids the OS reports over a Unix socket, which don't tell two
-  connections between the same processes apart.
 - **Where the ABI's observations come from.** The drivers raise them, and the ABI
   is built on `connection::State`, below the drivers. Either the ABI's own
   functions raise them as well, or what both need moves into `State`
