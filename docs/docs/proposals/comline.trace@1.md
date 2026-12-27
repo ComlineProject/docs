@@ -93,7 +93,7 @@ recorder that writes its ring out ends with a `clock` record.
 
 One kind for each
 [`Observation`](observing-connections.md#where-observations-come-from), and
-`ended`, which has none [yet](#what-the-runtime-has-to-add).
+`ended`, which the recorder adds itself.
 
 | Kind | Record | Detail | Code | Fields |
 |---|---|---|---|---|
@@ -433,15 +433,15 @@ The runtime's observations fill every record but these:
   transport knows them, as it knows the OS error number
   ([`os_error`](observing-connections.md#failures-codes-and-facts-not-text)), so it
   could offer them the same way.
-- **`ended`:** a peer closing the connection is observed, but this side being done
-  with it isn't. A recorder shared by several connections needs to know, to use a
-  [slot](#slots) again.
 - **The package's id and version:** the handshake is observed with the IR hash and
   the names of the format and envelope only. `comline.handshake@2` has both.
 
-Until then, a connection has no `link`, its schema is found by comparing hashes
-with the versions at hand, and a shared recorder's slots are only used again after
-the peer closes.
+Until then, a connection has no `link`, and its schema is found by comparing hashes
+with the versions at hand.
+
+`ended` needs nothing from the runtime. A connection owns its observer and drops it
+when this side is done, so a recorder that several connections share gives each a
+handle of its own, and the handle writes `ended` when it's dropped.
 
 ## Alternatives considered
 

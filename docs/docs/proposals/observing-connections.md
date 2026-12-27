@@ -549,7 +549,7 @@ language, and a host only adds what happens outside it.**
 | Generated code: a refused call's error kept in its `Reply`, and connections, clients and services that take an observer ([comline-rust#196](https://github.com/ComlineProject/comline-rust/issues/196)) | comline-rust | no |
 | The same in the async driver and the handshake drivers | runtime | no |
 | `comline.trace@1` specified ([its page](comline.trace@1.md)) | docs | no |
-| What the format needs and nothing observes yet: both ends' addresses or process ids, the package's id and version, and this side being done with a connection | runtime | no |
+| What the format needs and nothing observes yet: the package's id and version, and both ends' addresses or process ids | runtime | no |
 | `Option<O>` as an observer, and one that keeps call latencies | runtime | no |
 | The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it, laid out so another process can follow it | runtime | no |
 | The host's side of a shared region, in `runtime-std-extra`: creating it, its permissions, mapping it | runtime | no |
