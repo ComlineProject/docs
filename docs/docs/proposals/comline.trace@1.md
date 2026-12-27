@@ -1,8 +1,8 @@
 # `comline.trace@1`
 
 Status: **accepted** (2026-12-27) · written and read by the Rust runtime and the CLI ·
-the [program's name](#header) was added 2026-12-28 and isn't built yet · Specifies the trace
-format of [Observing connections](observing-connections.md) · tracked in
+the [program's name](#header) was added 2026-12-28 · Specifies the trace format of
+[Observing connections](observing-connections.md) · tracked in
 [docs#242](https://github.com/ComlineProject/docs/issues/242)
 
 `comline.trace@1` is how a process writes down what its connections did, for a
