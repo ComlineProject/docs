@@ -1,6 +1,6 @@
 # `comline.trace@1`
 
-Status: **draft**, for review · nothing writes it yet · Specifies the trace
+Status: **accepted** (2026-12-27) · nothing writes it yet · Specifies the trace
 format of [Observing connections](observing-connections.md) · tracked in
 [docs#242](https://github.com/ComlineProject/docs/issues/242)
 
@@ -426,6 +426,7 @@ Its reply, 12 µs later:
 
 ## What the runtime has to add
 
+Tracked in [runtime#240](https://github.com/ComlineProject/runtime/issues/240).
 The runtime's observations fill every record but these:
 
 - **`link`:** nothing reports a socket's addresses or the peer's process id. The
@@ -452,12 +453,13 @@ the peer closes.
 | Text in records | the same words repeated each time; tools hold them once per code |
 | CTF, or Perfetto's own format, as the recorded form | made for tracing in general: Comline's ids, outcomes and facts would be loose fields, and the core would have to write their framing. The CLI converts |
 
-## Open
+## Decided in review
 
-- **How long a slot should be.** 256 bytes fits the official names with room to
-  spare, and a third party's long ones may not.
-- **Whether a recorder cuts long frames** by default when it keeps payloads, and
-  where.
+- **A slot is 256 bytes** unless the host asks for another size. That fits the
+  official names with room to spare. A third party's long ones may not fit.
+- **A recorder that keeps payloads cuts long frames** by default, so one large
+  frame can't push out the rest of the history. Where it cuts is settled with the
+  `Recorder` ([runtime#159](https://github.com/ComlineProject/runtime/issues/159)).
 
 ## Next
 
