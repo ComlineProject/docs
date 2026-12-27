@@ -431,11 +431,11 @@ One small call, both ends recorded, calls only, without a clock:
 
 | | alone, fastest | 2 busy threads, median | 4 busy threads, median |
 |---|---|---|---|
-| no recorder | 136 ns | 139 ns | 141 ns |
-| a section for each connection | 204 ns | 209 ns | 224 ns |
-| a section and its lock for each thread | 248 ns | 254 ns | 288 ns |
-| 4 sections, connections spread over them | 249 ns | 257 ns | 775 ns |
-| one section for all | 249 ns | 1,624 ns | 3,453 ns |
+| no recorder | 133 ns | 135 ns | 146 ns |
+| a section for each connection | 196 ns | 200 ns | 258 ns |
+| a section and its lock for each thread | 225 ns | 228 ns | 242 ns |
+| 4 sections, connections spread over them | 223 ns | 228 ns | 775 ns |
+| one section for all | 226 ns | 1,591 ns | 3,184 ns |
 
 Measured as [above](#between-processes-on-one-machine). The threads do nothing but
 call, so this is the worst case. With 4 threads the 8 ends share 4 sections, so two
