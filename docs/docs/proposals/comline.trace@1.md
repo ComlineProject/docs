@@ -440,7 +440,7 @@ Until then, a connection has no `link`, and its schema is found by comparing has
 with the versions at hand.
 
 `ended` needs nothing from the runtime. A connection owns its observer and drops it
-when this side is done, so a recorder that several connections share gives each a
+when this side is done (an async one, with its last handle), so a recorder that several connections share gives each a
 handle of its own, and the handle writes `ended` when it's dropped. A lockstep
 `Server` keeps its observer from one connection to the next, so there the handle
 also writes it when it sees a new connection.
