@@ -441,7 +441,9 @@ with the versions at hand.
 
 `ended` needs nothing from the runtime. A connection owns its observer and drops it
 when this side is done, so a recorder that several connections share gives each a
-handle of its own, and the handle writes `ended` when it's dropped.
+handle of its own, and the handle writes `ended` when it's dropped. A lockstep
+`Server` keeps its observer from one connection to the next, so there the handle
+also writes it when it sees a new connection.
 
 ## Alternatives considered
 
