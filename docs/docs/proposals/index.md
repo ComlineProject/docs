@@ -223,7 +223,8 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   and no clock in the runtime; counters, events and payloads as tiers, payloads
   only on request; the shared core produces them for every language, which
   drain them through the ABI; a `comline.trace@1` format the CLI converts
-  (Perfetto, pcapng), live OpenTelemetry and `tracing` export, and the
+  (Perfetto, pcapng), a running process followed live through shared memory, for
+  a viewer or Prometheus, live OpenTelemetry and `tracing` export, and the
   playground, CLI and observatory reading them. Takes over the passive uses of
   interceptors. *accepted (2026-12-20); the prototype is runtime#182; tracked in
   runtime#156.*

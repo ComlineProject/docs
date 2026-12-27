@@ -43,7 +43,7 @@ All three of these, from one mechanism:
 |---|---|---|
 | **Learners** (playground, tutorial) | every frame, every layer, decoded with the schema's names, on a timeline | anything: it's a simulation |
 | **Developers debugging** | the calls of one process, their payloads, where time went, why a call failed | a debug build or a flag |
-| **Production** | counts, latencies and failures, exported to the tools already in use (OpenTelemetry) | close to nothing, and never the payloads by accident |
+| **Production** | counts, latencies and failures, exported to the tools already in use (OpenTelemetry, Prometheus) | close to nothing, and never the payloads by accident |
 
 Each wants a different depth, so the runtime offers depth in
 [tiers](#three-tiers) and the observer picks one at compile time.
@@ -273,6 +273,7 @@ it. This is one small call (a 23-byte struct, echoed, `comline.call@2` and
 | a recorder of everything, without a clock | 175 ns | 344 ns |
 | a recorder of everything, each record timestamped | 310 ns | 424 ns |
 | a recorder of calls only, each record timestamped | 227 ns | 392 ns |
+| a recorder of everything, timestamped with the CPU's own counter | 194 ns | 351 ns |
 
 Measured once, on a desktop in use (i7-6700K, in a virtual machine), over test
 transports between two threads: the fastest 1% of batches, so what's compared
@@ -282,6 +283,9 @@ isn't the other programs running. Read them as proportions, not as a benchmark.
   observations, five at the caller and four at the provider, and reading
   `CLOCK_MONOTONIC` takes about 26 ns. The runtime's own benchmarks leave the
   clock out, since the observer brings it.
+- **The CPU's own counter is much cheaper** (`rdtsc` on x86). It isn't in
+  nanoseconds, so the header has to say how to convert it, and whoever reads the
+  trace does the conversion.
 - **So a recorder saves by recording less,** not by the runtime observing less. An
   observer that ignores an observation, and doesn't read the clock for it, pays
   next to nothing for it, so the trait needs no switch per kind.
@@ -356,7 +360,97 @@ exporter:
 | **Chrome trace / Perfetto JSON** | a timeline: a track per connection, a slice per call, nested slices per layer | the CLI, from a trace; the Perfetto UI opens it in a browser |
 | **pcapng** | frames, with observations as packet comments | the CLI, from a trace |
 | **OpenTelemetry** | a span per call, child spans per layer, counters as metrics | live, in each language's runtime, on its own SDK; metadata only by default |
+| **Prometheus** | totals, rates, latency histograms by protocol, call and outcome | live, from another process: `comline trace serve` ([below](#what-reads-it)) |
 | **`tracing`** | observations as `tracing` events and spans | live, in Rust: an adapter, so `tracing` users get it without the runtime depending on it |
+
+## Following a running process
+
+*Added 2026-12-27.* A trace is read afterwards. Seeing calls, rates and latencies
+while a process runs needs something that reads as it goes, and the process
+followed should pay as little as possible for it. **So it only writes to memory,
+and another process does the rest:** reading, naming, adding up, drawing and
+exporting.
+
+The [flight recorder](#on-by-default-where-its-cheap) already writes to memory the
+host gives it. When that memory is shared, it can be followed live, and it's still
+there after a crash. The process followed makes no system call per record, opens
+no socket and formats no text.
+
+### What's in the region
+
+| Part | Holds | Overwritten |
+|---|---|---|
+| **Header** | the trace header: versions, process, clock | never |
+| **Connections** | each open connection's handshake facts, IR hash included | once the connection is closed and its records have left the ring |
+| **Counters** | the totals [`Counter`](#three-tiers) keeps | only by newer totals |
+| **Ring** | `comline.trace@1` records | the oldest first |
+
+- **Facts and totals stay out of the ring.** In it, the record saying what a
+  connection speaks would be overwritten while the connection is still open, and
+  nothing after it could be named.
+- **The totals stay exact** when a reader falls behind. Anything worked out from
+  records, such as latencies or the count for one call, misses the records that
+  reader lost, and the reader says how many bytes that was.
+
+### Reading while it's written
+
+The ring has one writer at a time and any number of readers, which take no lock
+and never make the writer wait. Two positions make that work. Both only grow, and
+both always sit between two whole records:
+
+- **`oldest`**, where the oldest record still kept starts. The writer moves it
+  past the records it's about to overwrite, before it overwrites them.
+- **`written`**, where the last finished record ends. The writer moves it once the
+  record is whole.
+
+A reader copies what's between its own position and `written`, then looks at
+`oldest` again. If that has passed the reader's position, what it passed may have
+been overwritten during the copy: the reader drops it and goes on from `oldest`.
+
+- **A record half written is never read,** also after the process died writing it.
+- **What's read is copied out first and checked after,** as with any memory
+  another process can change.
+- **The core writes through atomics,** which the host lays over its memory. That
+  keeps `unsafe` and the operating system's calls out of the core. On common
+  CPUs these are ordinary stores. What moving `oldest` costs isn't measured yet:
+  the table [above](#between-processes-on-one-machine) is for a ring nobody else
+  reads.
+
+### What reads it
+
+| | Command | Shows |
+|---|---|---|
+| **While developing** | `comline trace watch` | calls as they happen, with the schema's names; rates, latencies and failures. In the terminal first, then a page in the browser |
+| **In production** | `comline trace serve` | the same numbers at `/metrics`, for Prometheus to collect and Grafana to draw |
+
+- **Developing needs one command.** Prometheus and Grafana are two services to run
+  and set up, they collect every few seconds, and they keep totals. The question
+  while developing is usually about one call.
+- **Production uses what's already there.** Prometheus keeps the history, and
+  Grafana draws it and raises alerts. Comline would ship a Grafana dashboard for
+  its metrics, not write another one.
+- **Histograms are made by the reader.** The process pays for the timestamps, as
+  any latency costs, and not for adding them up.
+- **Metric labels are protocol, call and outcome.** Never a connection or a request
+  id: each new value is a new series in Prometheus, and those never stop coming.
+- **The browser page should share the playground's views** ([below](#seeing-it))
+  instead of drawing the same things a second time.
+- **OpenTelemetry in the process stays an option,** for whoever can't run a second
+  process or wants Comline's spans inside their own.
+
+### Who may read it
+
+- **Only the user running the process,** through the region's file permissions.
+- **It holds payloads only if the recorder keeps them,** which it doesn't by
+  default. `/metrics` never shows them.
+- **`/metrics` listens on this machine only,** unless told otherwise.
+
+### Where it doesn't reach
+
+Another machine, a browser, and a target without shared memory. There the host
+drains the records and sends them itself, as it does
+[across the ABI](#across-the-abi-a-buffer-the-host-drains). They're the same
+records, so the same viewer can read them.
 
 ## Seeing it
 
@@ -368,7 +462,8 @@ exporter:
   - a **waterfall** per call: encode, send, wait, decode, dispatch.
 - **The CLI** reads traces: `comline trace view` decodes one with the schema
   for its IR hash, and `comline trace export` converts it to Perfetto or
-  pcapng. Following a running process live comes later.
+  pcapng. `comline trace watch` and `comline trace serve`
+  [follow a running process](#following-a-running-process).
 - **The observatory** stays a site of results over time. Benchmarks can report
   where time went per layer (format, envelope, transport) instead of one total,
   from the same observations.
@@ -445,13 +540,17 @@ language, and a host only adds what happens outside it.**
 | The same in the async driver and the handshake drivers | runtime | no |
 | `comline.trace@1` specified | docs | no |
 | `Option<O>` as an observer, and one that keeps call latencies | runtime | no |
-| The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it | runtime | no |
+| The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it, laid out so another process can follow it | runtime | no |
+| The host's side of a shared region, in `runtime-std-extra`: creating it, its permissions, mapping it | runtime | no |
 | The default observer in debug builds, and the fixed text per error code | runtime | no |
 | `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no |
 | The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no |
 | The simulator on the runtime's observations; `classify` removed | simulator | no |
 | Layer tree, sequence diagram and waterfall | playground | no |
 | `comline trace view` / `export` (Perfetto, pcapng) | cli | no |
+| `comline trace watch`, in the terminal | cli | no |
+| `comline trace serve` for Prometheus, and a Grafana dashboard | cli | no |
+| `comline trace watch` in the browser, with the playground's views | cli, playground | no |
 | OpenTelemetry and `tracing` exporters | runtime | no |
 | The TypeScript binding and host records | comline-typescript | no |
 | Per-layer benchmark breakdowns | runtime, observatory | no |
@@ -472,6 +571,10 @@ Nothing here changes the wire.
 | An observation per socket read | noise and hot-path cost for little a frame boundary doesn't show |
 | `require_confidential` refusing payload observers | it's a promise about the wire; an in-process observer isn't on it |
 | Emitting OpenTelemetry from the runtime | ties every user to one ecosystem; an exporter is optional |
+| A Prometheus endpoint in the process | a socket, a thread and histograms in every process and every language; one reader does it for all of them |
+| Prometheus and Grafana for local development too | two services to set up, numbers every few seconds, and no single call to look at |
+| Sending each record to a viewer over a socket | a system call costs more than the recording; it's for [where shared memory doesn't reach](#where-it-doesnt-reach), in batches |
+| Tracy, or another profiler, as the live viewer | a fine timeline, but it knows neither schemas nor protocols, and calls that overlap on one thread fit it badly |
 | A Wireshark dissector generated per schema | another generator to keep up for what one IR-driven dissector does |
 | The schema inside every trace | the IR hash names it; tools fetch the IR, as everywhere else |
 | Observations produced per language | the core already sees every frame, the handshake and the call state; doing it again per language is the rewrite the shared core exists to avoid |
@@ -502,11 +605,17 @@ Nothing here changes the wire.
 
 ## Open
 
-- **Live following** of a running process: a socket, a file, or an endpoint. On
-  one machine, a flight recorder's ring in shared memory could be it: another
-  process reads it, and the one being followed makes no system call for it. The
-  reader then has to tell a finished record from one being written, and the
-  region needs the same care as a trace on disk when it holds payloads.
+- **How a reader finds a process.** The likely answer on Linux is a file per
+  process in the user's runtime directory, which is kept in memory. Other systems
+  need their own place, and someone has to remove what a killed process leaves
+  behind.
+- **How following is switched on:** in code only, or also from outside, such as
+  by an environment variable a debug build reads.
+- **Many connections in one process.** The ring has one writer at a time, so
+  connections on different threads share it through a lock, or each has a ring of
+  its own. A lock makes them wait for each other. A ring each costs memory, and
+  each connection's totals have to be kept when it closes. Either way, the region
+  needs a limit on how many connections it describes.
 - **An id both ends of a connection know,** to pair their traces. Neither
   handshake carries one, and adding it would change the wire, which nothing else
   here does. The alternatives are per transport: a socket's two addresses over
