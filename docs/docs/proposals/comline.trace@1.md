@@ -77,6 +77,10 @@ it writes one `clock` record, then the bytes the core gave it, untouched.
 The fields below start at offset 24. A kind keeps its number for good, and a
 new one takes a free number.
 
+**A file can end inside a record,** when the process died while writing it. A reader
+keeps the records before that, and says the file was cut. A length that can't be,
+under 24, not a multiple of 8 or past the file's end, is read the same way.
+
 ### About the trace
 
 | Kind | Record | Detail | Fields |
@@ -465,7 +469,8 @@ also writes it when it sees a new connection.
 
 ## Next
 
-Test vectors in the [specification](https://github.com/ComlineProject/specification),
-so that the core's writer, the TypeScript binding and the CLI's reader agree:
-one per record kind, one per error, whole files, and regions caught mid-write.
-This page moves to the reference once the core writes it.
+[Cases](https://github.com/ComlineProject/specification/tree/main/trace) in the
+specification hold the core's writer, the TypeScript binding and the CLI's reader
+to the same bytes: every kind of record and every error, headers, whole files, the
+ring, and regions. This page moves to the reference once the core writes the
+format.
