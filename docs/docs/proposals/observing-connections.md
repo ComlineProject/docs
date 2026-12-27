@@ -1,9 +1,10 @@
 # Observing connections
 
 Status: **accepted** (2026-12-20) · tracked in
-[runtime#156](https://github.com/ComlineProject/runtime/issues/156) · the
-prototype is [runtime#182](https://github.com/ComlineProject/runtime/pull/182),
-which the **as built** notes describe; the rest isn't built · Builds on
+[runtime#156](https://github.com/ComlineProject/runtime/issues/156) · built so far:
+observers on every Rust connection, the recorder, and following a running process
+with `comline trace watch` and `serve` ([what's left](#rollout)). The **as built**
+notes say where it differs from what was accepted · Builds on
 [Connections](connections.md#per-connection-state-and-interceptors),
 [Secure channels](secure-channels.md) and
 [Playground simulation](../design/playground-simulation.md)
@@ -13,7 +14,9 @@ frames crossed it, which layer produced them, what they meant, and how long
 each step took. What should the runtime report, to whom, at what cost, and how
 does anyone look at it?
 
-## Where things stand
+## Where things stood
+
+*Before any of this was built.*
 
 - **The runtimes report nothing.** Neither the Rust nor the TypeScript runtime
   has events, logging or hooks at any layer. `Server::serve_one` says so in its
@@ -374,6 +377,9 @@ followed should pay as little as possible for it. **So it only writes to memory,
 and another process does the rest:** reading, naming, adding up, drawing and
 exporting.
 
+*As built,* on Linux: `LiveTrace` in `runtime-std-extra` is the process's side, and
+the `comline-trace` crate, in the runtime's repository, is the reader's.
+
 The [flight recorder](#on-by-default-where-its-cheap) already writes to memory the
 host gives it. When that memory is shared, it can be followed live, and it's still
 there after a crash. The process followed makes no system call per record, opens
@@ -452,6 +458,64 @@ threads meet at each.
   `CLOCK_MONOTONIC` can become a system call: on the machine measured it went from
   26 to 870 ns within a day. The host picks the clock, and has to check.
 
+### Switching it on
+
+*Added 2026-12-28, not built yet.* A process can only be followed if something in it
+writes the records, so that has to be compiled in. **An environment variable then
+switches it on for one run,** without a new build:
+
+| `COMLINE_TRACE` | |
+|---|---|
+| not set, empty or `0` | nothing is recorded |
+| `1` | recorded in [the usual place](#where-the-region-is) |
+| an absolute path | recorded in that directory |
+
+Anything else is an error, so a typo doesn't look like a program without calls.
+
+- **In a release build it takes one line.** `LiveTrace::from_env()` is a trace when
+  the variable asks for one and `None` otherwise, and `None` is
+  [an observer that observes nothing](#on-by-default-where-its-cheap). Switched off,
+  a call took 136 ns where one without a recorder took 134.
+- **In a debug build it takes none.** The
+  [default observer](#on-by-default-where-its-cheap) reads the variable too.
+- **It never switches payloads on.** What calls carry is recorded only if the code
+  says so.
+- **It's read once, when the trace is opened.** Switching on a process that already
+  runs would need readers to write to it, and they only read.
+- **Child processes inherit it,** as any variable. Each records to a region of its
+  own.
+- **A program with more rights than whoever started it ignores it,** such as a setuid
+  one: it would write where the caller says.
+
+`comline trace run -- <command>` is the short way while developing. It starts the
+command with the variable set and shows what `watch` shows, from the first call and
+without looking up a process id.
+
+- **It follows what the command starts, too.** The variable names a directory of this
+  run's own, so what records there was started by it: with `cargo run`, that's the
+  program, not Cargo.
+- **The program's own output scrolls above the table.** It goes through a pipe, so the
+  program doesn't see a terminal.
+- **It ends with the program,** and with its exit code.
+
+### Several programs at once
+
+Each process has a region of its own, which nobody else writes to, and readers only
+read. So programs that record at the same time don't disturb each other. Tools have
+to tell them apart, though, and a process id says little.
+
+*Added 2026-12-28, not built yet.* **A trace holds its program's name,** in its
+[header](comline.trace@1.md#header):
+
+- **By default it's the executable's file name.** Code can set another, and
+  `COMLINE_TRACE_NAME` comes before both. It's needed where that file name says
+  nothing: `server`, or `node` and `python`, which run every program written for them.
+- **`serve` labels by it.** Until then it looks up the executable, so two programs of
+  one name are added together.
+- **The newest traces of killed processes are kept for each program,** three of them
+  and 16 in all. Today it's three in all, so a program that keeps crashing pushes out
+  the trace another one left.
+
 ### What reads it
 
 | | Command | Shows |
@@ -467,8 +531,11 @@ threads meet at each.
   its metrics, not write another one.
 - **Histograms are made by the reader.** The process pays for the timestamps, as
   any latency costs, and not for adding them up.
-- **Metric labels are protocol, call and outcome.** Never a connection or a request
-  id: each new value is a new series in Prometheus, and those never stop coming.
+- **Metric labels are program, side, protocol, call and outcome.** The side tells
+  calls made from calls answered. Never a process, a connection or a request id: each
+  new value is a new series in Prometheus, and those never stop coming.
+- **One `serve` is enough for all of a user's processes.** Those of one program are
+  added up, and one that ended still counts, so a total never goes back.
 - **The browser page should share the playground's views** ([below](#seeing-it))
   instead of drawing the same things a second time.
 - **OpenTelemetry in the process stays an option,** for whoever can't run a second
@@ -483,10 +550,21 @@ threads meet at each.
 
 ### Where the region is
 
-On Linux, a file per process in the user's runtime directory
+On Linux, a file per process in `comline/trace`, in the user's runtime directory
 (`$XDG_RUNTIME_DIR`). It's kept in memory, only that user can open it, and a
 reader finds the processes it can follow by listing it. Other systems need a
 place of their own ([open](#open)).
+
+- **The process holds a lock on its file until it ends,** however it ends. That's how
+  others know it runs, also when its id was given to another process.
+- **It removes the file when it ends normally.** A killed process leaves its file
+  behind, so its last calls can still be read. The next process to record removes the
+  oldest of those and keeps the newest three.
+- **A system service has no user's runtime directory.** It's given a directory
+  instead, [with the variable](#switching-it-on) (*not built yet*) or in code. It has to be
+  in memory, such as one under `/run`: anywhere else, the system writes the records
+  to disk every few seconds. `watch` and `serve` look there with `--directory`
+  (*not built yet*), run as the service's user.
 
 ### Where it doesn't reach
 
@@ -506,7 +584,8 @@ records, so the same viewer can read them.
 - **The CLI** reads traces: `comline trace view` decodes one with the schema
   of the package it names, and `comline trace export` converts it to Perfetto or
   pcapng. `comline trace watch` and `comline trace serve`
-  [follow a running process](#following-a-running-process).
+  [follow a running process](#following-a-running-process), and
+  `comline trace run` starts one.
 - **The observatory** stays a site of results over time. Benchmarks can report
   where time went per layer (format, envelope, transport) instead of one total,
   from the same observations.
@@ -576,29 +655,34 @@ language, and a host only adds what happens outside it.**
 
 ## Rollout
 
-| Step | Where | Changes the wire |
-|---|---|---|
-| Prototype: `Observer`, set in the builders, hooks in the blocking `Connection`, `Server` and `Client`, a counting observer and a recording one in tests; each tier's cost against the bench gate | runtime | no |
-| Generated code: a refused call's error kept in its `Reply`, and connections, clients and services that take an observer ([comline-rust#196](https://github.com/ComlineProject/comline-rust/issues/196)) | comline-rust | no |
-| The same in the async driver and the handshake drivers | runtime | no |
-| `comline.trace@1` specified ([its page](comline.trace@1.md)) | docs | no |
-| What the format needs and nothing observes yet: the package's id and version, and both ends' addresses or process ids | runtime | no |
-| `Option<O>` as an observer, and one that keeps call latencies | runtime | no |
-| The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it, laid out so another process can follow it | runtime | no |
-| The host's side of a shared region, in `runtime-std-extra`: creating it, its permissions, mapping it | runtime | no |
-| The default observer in debug builds, and the fixed text per error code | runtime | no |
-| `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no |
-| The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no |
-| The simulator on the runtime's observations; `classify` removed | simulator | no |
-| Layer tree, sequence diagram and waterfall | playground | no |
-| `comline trace view` / `export` (Perfetto, pcapng) | cli | no |
-| `comline trace watch`, in the terminal | cli | no |
-| `comline trace serve` for Prometheus, and a Grafana dashboard | cli | no |
-| `comline trace watch` in the browser, with the playground's views | cli, playground | no |
-| OpenTelemetry and `tracing` exporters | runtime | no |
-| The TypeScript binding and host records | comline-typescript | no |
-| Per-layer benchmark breakdowns | runtime, observatory | no |
-| Guide: observing a connection | docs | no |
+| Step | Where | Changes the wire | Done |
+|---|---|---|---|
+| Prototype: `Observer`, set in the builders, hooks in the blocking `Connection`, `Server` and `Client`, a counting observer and a recording one in tests; each tier's cost against the bench gate | runtime | no | [runtime#182](https://github.com/ComlineProject/runtime/pull/182) |
+| Generated code: a refused call's error kept in its `Reply`, and connections, clients and services that take an observer ([comline-rust#196](https://github.com/ComlineProject/comline-rust/issues/196)) | comline-rust | no | [comline-rust#197](https://github.com/ComlineProject/comline-rust/pull/197) |
+| The same in the async driver and the handshake drivers | runtime | no | [runtime#236](https://github.com/ComlineProject/runtime/pull/236) |
+| `comline.trace@1` specified ([its page](comline.trace@1.md)) | docs | no | [docs#288](https://github.com/ComlineProject/docs/pull/288) |
+| The package's id and version, observed when a handshake starts | runtime | no | [runtime#241](https://github.com/ComlineProject/runtime/pull/241) |
+| What the format needs and nothing observes yet: both ends' addresses or process ids ([runtime#240](https://github.com/ComlineProject/runtime/issues/240)) | runtime | no | |
+| `Option<O>` as an observer | runtime | no | [runtime#244](https://github.com/ComlineProject/runtime/pull/244) |
+| An observer that keeps call latencies | runtime | no | |
+| The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it, laid out so another process can follow it | runtime | no | [runtime#243](https://github.com/ComlineProject/runtime/pull/243), [runtime#244](https://github.com/ComlineProject/runtime/pull/244) |
+| The host's side of a shared region, in `runtime-std-extra`: creating it, its permissions, mapping it | runtime | no | [runtime#245](https://github.com/ComlineProject/runtime/pull/245) |
+| The default observer in debug builds, and the fixed text per error code | runtime | no | |
+| `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no | |
+| The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no | |
+| The simulator on the runtime's observations; `classify` removed | simulator | no | |
+| Layer tree, sequence diagram and waterfall | playground | no | |
+| `comline trace view` / `export` (Perfetto, pcapng) | cli | no | |
+| `comline trace watch`, in the terminal | cli | no | [runtime#247](https://github.com/ComlineProject/runtime/pull/247), [cli#252](https://github.com/ComlineProject/cli/pull/252) |
+| `comline trace serve` for Prometheus, and a Grafana dashboard | cli | no | [cli#253](https://github.com/ComlineProject/cli/pull/253) |
+| The program's name in a trace's header, and the traces of killed processes kept for each program | docs, specification, runtime, cli | no | |
+| `COMLINE_TRACE`, and `--directory` for `watch` and `serve` | runtime, cli | no | |
+| `comline trace run` | cli | no | |
+| `comline trace watch` in the browser, with the playground's views | cli, playground | no | |
+| OpenTelemetry and `tracing` exporters | runtime | no | |
+| The TypeScript binding and host records | comline-typescript | no | |
+| Per-layer benchmark breakdowns | runtime, observatory | no | |
+| Guide: observing a connection | docs | no | |
 
 Nothing here changes the wire.
 
@@ -617,6 +701,10 @@ Nothing here changes the wire.
 | Emitting OpenTelemetry from the runtime | ties every user to one ecosystem; an exporter is optional |
 | A Prometheus endpoint in the process | a socket, a thread and histograms in every process and every language; one reader does it for all of them |
 | Prometheus and Grafana for local development too | two services to set up, numbers every few seconds, and no single call to look at |
+| Switching following on in debug builds only | it's wanted most where a problem shows, which is often a release build; switched off, it costs next to nothing |
+| Switching it on in a running process, by a signal or from the reader | signals belong to the program, and readers would need to write to the region; it can be added if it's missed |
+| Injecting the recorder into a program built without it | what a call is, is only known in the code generated for it |
+| Following only the process `trace run` starts | with `cargo run` or a script, that's not the one that records |
 | Sending each record to a viewer over a socket | a system call costs more than the recording; it's for [where shared memory doesn't reach](#where-it-doesnt-reach), in batches |
 | Tracy, or another profiler, as the live viewer | a fine timeline, but it knows neither schemas nor protocols, and calls that overlap on one thread fit it badly |
 | A Wireshark dissector generated per schema | another generator to keep up for what one IR-driven dissector does |
@@ -654,12 +742,9 @@ Nothing here changes the wire.
 
 ## Open
 
-- **Where the region is outside Linux,** and for a Linux process without a user's
-  runtime directory, such as a system service. On any system, someone also has to
-  remove the file a killed process leaves behind, but not before its last records
-  were read.
-- **How following is switched on:** in code only, or also from outside, such as
-  by an environment variable a debug build reads.
+- **Where the region is outside Linux.** It needs memory other processes can open,
+  a way to list it, a way to tell whether its process still runs, and someone to
+  remove what a killed one leaves behind. Until then, following works on Linux only.
 - **Where the ABI's observations come from.** The drivers raise them, and the ABI
   is built on `connection::State`, below the drivers. Either the ABI's own
   functions raise them as well, or what both need moves into `State`

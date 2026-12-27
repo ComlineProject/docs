@@ -1,6 +1,7 @@
 # `comline.trace@1`
 
-Status: **accepted** (2026-12-27) · nothing writes it yet · Specifies the trace
+Status: **accepted** (2026-12-27) · written and read by the Rust runtime and the CLI ·
+the [program's name](#header) was added 2026-12-28 and isn't built yet · Specifies the trace
 format of [Observing connections](observing-connections.md) · tracked in
 [docs#242](https://github.com/ComlineProject/docs/issues/242)
 
@@ -40,8 +41,9 @@ Both a file and a region start with it.
 | 48 | clock at start | `u64` | the clock when the header was written |
 | 56 | time at start | `u64` | the same moment, in nanoseconds since 1970 (UTC). Zero when unknown |
 | 64 | runtime name length | `u16` | |
-| 66 | runtime version length | `u16` | then 4 zero bytes |
-| 72 | runtime name, then its version | text | |
+| 66 | runtime version length | `u16` | |
+| 68 | program name length | `u16` | zero when unknown, then 2 zero bytes |
+| 72 | runtime name, its version, then the program's name | text | |
 
 | Clock | | Ticks | Clock id |
 |---|---|---|---|
@@ -54,6 +56,11 @@ Both a file and a region start with it.
 process starts. The header then says zero ticks per second, and a reader works it
 out from two [`clock`](#about-the-trace) records far enough apart. A reader
 following live on the same machine can read the counter itself.
+
+**The program's name** is for people and for labels: the executable's file name unless
+[another was set](observing-connections.md#several-programs-at-once). Several processes
+can have the same one. Traces from before it was added have zero there, and readers
+from before it skip it, since the header says how long it is.
 
 **Flag bit 1 is a warning** for whoever is about to share the trace. A recorder
 that keeps payloads sets it from the start.
@@ -397,7 +404,7 @@ better than the two machines' clocks agree.
 ## Privacy
 
 - **Without payloads,** a trace still holds addresses, process ids, package
-  ids, sizes and times. It's not anonymous.
+  ids, the program's name, sizes and times. It's not anonymous.
 - **With payloads,** it holds everything the calls carried. Flag bit 1 says so.
 
 ## Size
@@ -432,17 +439,15 @@ Its reply, 12 µs later:
 ## What the runtime has to add
 
 Tracked in [runtime#240](https://github.com/ComlineProject/runtime/issues/240).
-The runtime's observations fill every record but these:
+The runtime's observations fill every record but **`link`:** nothing reports a
+socket's addresses or the peer's process id. The transport knows them, as it knows
+the OS error number
+([`os_error`](observing-connections.md#failures-codes-and-facts-not-text)), so it
+could offer them the same way. Until then, a connection has no `link`.
 
-- **`link`:** nothing reports a socket's addresses or the peer's process id. The
-  transport knows them, as it knows the OS error number
-  ([`os_error`](observing-connections.md#failures-codes-and-facts-not-text)), so it
-  could offer them the same way.
-- **The package's id and version:** the handshake is observed with the IR hash and
-  the names of the format and envelope only. `comline.handshake@2` has both.
-
-Until then, a connection has no `link`, and its schema is found by comparing hashes
-with the versions at hand.
+Only `comline.handshake@2` carries the package's id and version. Over another
+handshake, or none, a connection's schema is found by comparing hashes with the
+versions at hand.
 
 `ended` needs nothing from the runtime. A connection owns its observer and drops it
 when this side is done (an async one, with its last handle), so a recorder that several connections share gives each a
