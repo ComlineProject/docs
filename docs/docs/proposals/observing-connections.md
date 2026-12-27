@@ -419,6 +419,39 @@ been overwritten during the copy: the reader drops it and goes on from `oldest`.
   the table [above](#between-processes-on-one-machine) is for a ring nobody else
   reads.
 
+### Many connections in one process
+
+*Decided 2026-12-27.* A ring has one writer at a time. **A process has about one
+ring for each CPU core, each behind a lock,** and a new connection gets the ring
+that the fewest have. Each ring has its own totals and connection details beside
+it, a [section](comline.trace@1.md#the-region) of the region. A few connections
+that are very fast can each have a section of their own instead, without a lock.
+
+One small call, both ends recorded, calls only, without a clock:
+
+| | alone, fastest | 2 busy threads, median | 4 busy threads, median |
+|---|---|---|---|
+| no recorder | 133 ns | 135 ns | 146 ns |
+| a section for each connection | 196 ns | 200 ns | 258 ns |
+| a section and its lock for each thread | 225 ns | 228 ns | 242 ns |
+| 4 sections, connections spread over them | 223 ns | 228 ns | 775 ns |
+| one section for all | 226 ns | 1,591 ns | 3,184 ns |
+
+Measured as [above](#between-processes-on-one-machine). The threads do nothing but
+call, so this is the worst case. With 4 threads the 8 ends share 4 sections, so two
+threads meet at each.
+
+- **One section for all** is fine while calls are slow or few, and collapses when
+  they're neither.
+- **A section for each connection** is the fastest, but its memory grows with the
+  number of connections: 1,000 of them with 1 MiB each take 1 GiB.
+- **The lock is taken only for what's kept.** Frames that are only counted are added
+  to the totals with the connection's next record, or when it ends, so the totals can
+  be a frame or two behind until then.
+- **The clock can't be assumed cheap.** In a virtual machine, reading
+  `CLOCK_MONOTONIC` can become a system call: on the machine measured it went from
+  26 to 870 ns within a day. The host picks the clock, and has to check.
+
 ### What reads it
 
 | | Command | Shows |
@@ -627,12 +660,6 @@ Nothing here changes the wire.
   were read.
 - **How following is switched on:** in code only, or also from outside, such as
   by an environment variable a debug build reads.
-- **Many connections in one process.** The ring has one writer at a time, so
-  connections on different threads share it through a lock, or each has a ring of
-  its own. A lock makes them wait for each other. A ring each costs memory, and
-  each connection's totals have to be kept when it closes. Either way, the region
-  needs a limit on how many connections it describes. Both are to be measured with
-  the `Recorder` before one is chosen.
 - **Where the ABI's observations come from.** The drivers raise them, and the ABI
   is built on `connection::State`, below the drivers. Either the ABI's own
   functions raise them as well, or what both need moves into `State`
