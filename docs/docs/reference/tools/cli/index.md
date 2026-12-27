@@ -113,7 +113,8 @@ Most commands are in groups (cli#205). `package` (short: `pkg`) has `new`, `init
 `release`; `config` (short: `cfg`) has `init`, `show` and `check`, for `comline.toml`; `deps` has `add`, `accept`,
 `pin`, `remove` and `list`; `generation` is itself the command that writes code, and has `clean` beneath it to
 remove it; `store` has `status`, `migrate`, `verify`, `prune`, `reset` and `diff`, for the version history in
-`.comline/`; `cache` has `dir` and `clean`, for the shared cache git dependencies are fetched into. `comline --help`
+`.comline/`; `cache` has `dir` and `clean`, for the shared cache git dependencies are fetched into; `trace` has
+`run`, `watch`, `serve` and `dashboard`, for [what a running program does](#following-a-program). `comline --help`
 lists them under these headings. Run `comline <group> --help` for a group's own synopsis.
 
 | Command | What it does |
@@ -151,6 +152,10 @@ lists them under these headings. Run `comline <group> --help` for a group's own 
 | `comline component link <file> --name <owner>/<name>` / `comline component unlink <name>` | Use [your own build](#your-own-builds) from where it's built, or stop. |
 | `comline component list [--json]` / `comline component remove <name> [--version <v>]` | List what's installed or linked, with each one's version, hash and what it generates or renders, and whether it's unsafe, or remove one with its symbols. They're kept in `COMLINE_COMPONENTS`, else the platform's data directory. |
 | `comline cache dir` / `comline cache clean` | Print where the [shared cache](../../../guides/packages/index.md#the-shared-cache) git dependencies are fetched into is (`COMLINE_CACHE`, else the platform's cache directory), or remove every repository and checkout in it. Everything in it is fetched again when next needed, so `clean` asks nothing. |
+| `comline trace run [--directory <dir>] -- <command>...` | Run a command and show its calls from the first one on, below what it prints. What it starts is followed too, so `cargo run` works. It ends with the command, and with its exit code. See [Following a program](#following-a-program). |
+| `comline trace watch [<process>] [--directory <dir>]` | Show a running process's calls as they happen, how often each is made, how long it takes and what fails. Without a process id, the one that records, or the next to start. With the id of one that was killed, the last it recorded. Exits `2` when there's nothing to follow at that id, or several to choose from. |
+| `comline trace serve [--listen <address>] [--package <dir>]... [--directory <dir>]` | Offer what every recording program of this user does to [Prometheus](https://prometheus.io), at `/metrics`: calls by outcome, latencies, connections and failures. It listens on `127.0.0.1:10070` unless `--listen` says otherwise; whoever can reach it can read the metrics, which never hold what calls carry. `--package` names a package to take names from (repeatable), the one here by default. The metrics are listed [with the CLI](https://github.com/ComlineProject/cli/blob/main/docs/cli.md#comline-trace-serve). |
+| `comline trace dashboard` | Print a [Grafana](https://grafana.com) dashboard for those metrics, as JSON to import. |
 | `comline completions <shell>` | Print a completion script to stdout. `bash` `zsh` `fish` `powershell` `elvish`. |
 | `comline targets [--features [--json]]` | Print one `language#version` per line to stdout — the token syntax `config.idp`'s `code_generation.languages` expects, at the generator's floor — then the versions it handles and has verified, for every installed generator. Ignores `--path`: it reflects the machine, not a project. `--features` also lists what each generator supports, feature by feature ([Languages](../../languages/index.md)); `--json` prints that as JSON. |
 
@@ -173,6 +178,57 @@ are generated at once, the version each line belongs to. `--dry-run` writes
 nothing and reports either way. Today `rust` and `typescript` are the generators, and both do `code`
 and `lib` mode.
 
+## Following a program
+
+`comline trace` shows what a program does on its connections while it runs. The program
+only writes to memory it shares; reading, naming and adding up happen in `comline`, so
+watching doesn't slow it down. 64-bit Linux only, for now.
+
+**The program has to record.** In Rust, open a `LiveTrace` (`comline-runtime-extra-std`)
+once, and give each connection's builder an observer from it:
+
+```rust
+let trace = LiveTrace::from_env()?;
+// For each connection, on its builder:
+builder.observer(trace.as_ref().map(LiveTrace::recording))
+```
+
+It costs next to nothing until the program is started with `COMLINE_TRACE`, which
+`trace run` sets by itself:
+
+```sh
+comline trace run -- cargo run        # start it and follow it
+COMLINE_TRACE=1 ./server              # or start it to be followed,
+comline trace watch                   # and follow it from another terminal
+```
+
+```text
+shop-server · process 4242 · running · 3 connections
+
+  CALL                      RATE      p50      p99  ERRORS  FAILED
+  Orders.place  served    120 /s   310 us   2.1 ms       0       0
+  Orders.find   served     48 /s    90 us   400 us       0       2
+  rates and times are of the last 10 seconds
+
+  12:04:31.207  #3    served  Orders.find       request 42     94 us  ok
+  12:04:31.209  #1    served  Orders.place      request 43    1.9 ms  its handler panicked
+```
+
+- **Names come from the package here,** or `--path`'s: the version the program was built
+  with, from its history. Without it, calls are shown by their numbers.
+- **`COMLINE_TRACE=<absolute path>`** records in that directory, and `--directory` looks
+  there. That's for a system service, which has no `XDG_RUNTIME_DIR`. It should be on a
+  filesystem in memory, such as under `/run`.
+- **`COMLINE_TRACE_NAME`** is what to call the program, when its executable's file name
+  says little.
+- **`trace run` sends the program's output through a pipe** on a terminal, to draw below
+  it, so many programs drop their colors. With `--plain` they keep the terminal, and each
+  call is a line on stderr.
+- **What calls carry isn't recorded** unless the program's code asks for it, and these
+  commands never show it.
+
+The design is in [Observing connections](../../../proposals/observing-connections.md#following-a-running-process).
+
 ## Global flags
 
 | Flag | Effect |
@@ -184,8 +240,8 @@ and `lib` mode.
 | `--plain` | No color, symbols, emoji or spinner — for logs and CI. |
 
 `RUST_LOG` overrides the verbosity flags. `NO_COLOR` strips color. stdout is
-reserved for machine output (`completions` and `targets` write there);
-everything else goes to stderr.
+reserved for output to keep or pipe on (`completions`, `targets` and
+`trace watch` write there); everything else goes to stderr.
 
 ## Exit codes
 
@@ -195,6 +251,7 @@ everything else goes to stderr.
 | `1` | ran but failed — invalid schema, unresolved `diff` argument, generator or filesystem error |
 | `2` | precondition not met — not a Comline project, nothing built yet, `store reset` / `store prune` / a release not confirmed, a store in `.comline/` that can't be used as it is, or unverified protocols not accepted (also `clap` usage errors) |
 | `3` | `comline store migrate --check` only: the migration would be refused (`2` there means it would migrate) |
+| other | `comline trace run` ends with the code of the command it ran: 128 and the signal's number if it was killed, `127` if there's no such command, `126` if it can't be started |
 
 ## Versioning
 
