@@ -445,6 +445,13 @@ been overwritten during the copy: the reader drops it and goes on from `oldest`.
   default. `/metrics` never shows them.
 - **`/metrics` listens on this machine only,** unless told otherwise.
 
+### Where the region is
+
+On Linux, a file per process in the user's runtime directory
+(`$XDG_RUNTIME_DIR`). It's kept in memory, only that user can open it, and a
+reader finds the processes it can follow by listing it. Other systems need a
+place of their own ([open](#open)).
+
 ### Where it doesn't reach
 
 Another machine, a browser, and a target without shared memory. There the host
@@ -605,17 +612,18 @@ Nothing here changes the wire.
 
 ## Open
 
-- **How a reader finds a process.** The likely answer on Linux is a file per
-  process in the user's runtime directory, which is kept in memory. Other systems
-  need their own place, and someone has to remove what a killed process leaves
-  behind.
+- **Where the region is outside Linux,** and for a Linux process without a user's
+  runtime directory, such as a system service. On any system, someone also has to
+  remove the file a killed process leaves behind, but not before its last records
+  were read.
 - **How following is switched on:** in code only, or also from outside, such as
   by an environment variable a debug build reads.
 - **Many connections in one process.** The ring has one writer at a time, so
   connections on different threads share it through a lock, or each has a ring of
   its own. A lock makes them wait for each other. A ring each costs memory, and
   each connection's totals have to be kept when it closes. Either way, the region
-  needs a limit on how many connections it describes.
+  needs a limit on how many connections it describes. Both are to be measured with
+  the `Recorder` before one is chosen.
 - **An id both ends of a connection know,** to pair their traces. Neither
   handshake carries one, and adding it would change the wire, which nothing else
   here does. The alternatives are per transport: a socket's two addresses over
