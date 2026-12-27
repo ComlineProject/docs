@@ -227,8 +227,8 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
   (Perfetto, pcapng), a running process followed live through shared memory, for
   a viewer or Prometheus, live OpenTelemetry and `tracing` export, and the
   playground, CLI and observatory reading them. Takes over the passive uses of
-  interceptors. *accepted (2026-12-20); the prototype is runtime#182; tracked in
-  runtime#156.*
+  interceptors. *accepted (2026-12-20); observers, the recorder and following a
+  process are built for Rust; tracked in runtime#156.*
 - [Sharing a blocking connection](shared-blocking-connection.md): many threads
   calling the peer over one blocking connection. Providers on the blocking
   `Connection` become `Send`, as on the async driver; a blocking handle, the
