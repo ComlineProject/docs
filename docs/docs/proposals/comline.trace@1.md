@@ -259,9 +259,8 @@ An error is 4 bytes: its code `u8`, `a` `u8`, `b` `u16`.
 
 A region is a [header](#header) with flag bit 0 set, then a layout, then one or
 more **sections**. Each section has **one writer at a time**. Sections are how
-[many connections](observing-connections.md#open) can share a region: all of them
-in one section behind a lock, or in several. The format allows both, so
-measuring which is better doesn't change it.
+[many connections](observing-connections.md#many-connections-in-one-process) share a
+region: about one for each CPU core, each behind a lock, or one for each connection.
 
 ### Layout
 
@@ -307,7 +306,8 @@ knows. They're never reset, so a region's total is the sum over its sections.
 | 4 | bytes received | 10 | frames refused, stale replies and cut-offs |
 | 5 | calls sent | 11 | transport failures |
 
-They count everything, whatever records the recorder keeps.
+They count everything, whatever records the recorder keeps. Frames that aren't kept
+may only be added with their connection's next record, or when it ends.
 
 ### Slots
 
@@ -325,7 +325,8 @@ and its `link` record if it has one.
 - **A slot is used again** once its connection is closed and `oldest` has passed
   "closed at": then no record of that connection is left.
 - **When no slot is free,** or the records don't fit, the connection goes without.
-  The section counts it, and tools show that connection by its numbers.
+  The section counts it, and its `connection` record goes in the ring instead. Once
+  that's overwritten, tools show the connection by its numbers.
 
 ### The ring
 
@@ -464,8 +465,8 @@ also writes it when it sees a new connection.
 - **A slot is 256 bytes** unless the host asks for another size. That fits the
   official names with room to spare. A third party's long ones may not fit.
 - **A recorder that keeps payloads cuts long frames** by default, so one large
-  frame can't push out the rest of the history. Where it cuts is settled with the
-  `Recorder` ([runtime#159](https://github.com/ComlineProject/runtime/issues/159)).
+  frame can't push out the rest of the history: at 4096 bytes, or a quarter of a
+  small ring, unless the host asks for another length.
 
 ## Next
 
