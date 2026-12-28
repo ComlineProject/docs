@@ -29,6 +29,16 @@ to pass too, with fewer of the other rules.
 - `bench / instruction-count gate`: no benchmark, the core's or the C ABI's,
   grows more than 1% unless the pull request accepts it.
 
+## Macs
+
+- Pull requests are tested on Intel Macs. GitHub has too few Apple silicon ones,
+  and cancels a job that doesn't get one, which would block the pull request.
+- Apple silicon is tested once a week in core, generation, cli,
+  language-server, formatter, comline-rust and comline-typescript, by
+  `toolchains.yml`. `runtime` tests it after every merge.
+- So a problem that only Apple silicon has can reach the default branch, and be
+  found up to a week later.
+
 ## The `reports` branch: `runtime`
 
 - Holds the latest of each [report](../reference/conformance/reports.md):
