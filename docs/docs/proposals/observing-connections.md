@@ -278,7 +278,7 @@ is fixed per code and the IR of the package the trace names:
 
 ### What the default prints
 
-*Added 2026-12-28, not built yet.* **One short line for each failure that the
+*Added 2026-12-28.* **One short line for each failure that the
 program isn't told of,** rendered from its code. Those are what a driver
 [recovers from](#where-observations-come-from) without telling anyone: a call whose
 params were refused, a handler that panicked, a call nobody provides, a reply too
@@ -410,8 +410,8 @@ followed should pay as little as possible for it. **So it only writes to memory,
 and another process does the rest:** reading, naming, adding up, drawing and
 exporting.
 
-*As built,* on Linux: `LiveTrace` in `runtime-std-extra` is the process's side, and
-the `comline-trace` crate, in the runtime's repository, is the reader's.
+*As built,* on Linux: `LiveTrace` in `runtime` is the process's side, and the
+`comline-trace` crate, in the runtime's repository, is the reader's.
 
 The [flight recorder](#on-by-default-where-its-cheap) already writes to memory the
 host gives it. When that memory is shared, it can be followed live, and it's still
@@ -524,10 +524,10 @@ Anything else is an error, so a typo doesn't look like a program without calls.
 - **A program with more rights than whoever started it ignores it,** such as a setuid
   one: it would write where the caller says.
 
-*As built,* neither is there yet: every build needs a `LiveTrace::from_env()`, whose
-recordings the connections are given ([how](../reference/tools/cli/index.md)). `FromEnv`
-replaces it. `LiveTrace` itself stays, for a program that wants payloads or other
-settings of its own, and `LiveTrace::builder()` can still ask the environment.
+*As built,* generated code has the default since `comline/rust` 0.3.0
+([how to use it](../reference/tools/cli/index.md#following-a-program)). `LiveTrace` stays,
+for a program that wants payloads or other settings of its own, and
+`LiveTrace::builder()` can still ask the environment.
 
 `comline trace run -- <command>` is the short way while developing. It starts the
 command with the variable set and shows what `watch` shows, from the first call and
@@ -554,7 +554,7 @@ without looking up a process id.
 
 ### One trace for the process
 
-*Added 2026-12-28, not built yet.* What `FromEnv` and the default record goes to one
+*Added 2026-12-28.* What `FromEnv` and the default record goes to one
 trace, which the runtime keeps for as long as the process runs.
 
 - **It's opened at the first thing one of them observes,** which takes about a
@@ -742,10 +742,10 @@ language, and a host only adds what happens outside it.**
 | An observer that keeps call latencies | runtime | no | |
 | The `Recorder`, in the core, with its flight-recorder ring in memory the host gives it, laid out so another process can follow it | runtime | no | [runtime#243](https://github.com/ComlineProject/runtime/pull/243), [runtime#244](https://github.com/ComlineProject/runtime/pull/244) |
 | The host's side of a shared region, in `runtime-std-extra`: creating it, its permissions, mapping it | runtime | no | [runtime#245](https://github.com/ComlineProject/runtime/pull/245) |
-| Two observers on one connection, `(A, B)` | runtime | no | |
-| `FromEnv`, the same observer by default in debug builds, and the fixed text per error code; `LiveTrace` moved into `runtime`, its system calls into a crate below ([runtime#180](https://github.com/ComlineProject/runtime/issues/180)) | runtime | no | |
-| That default in the connections and clients of generated code | comline-rust | no | |
-| All the traces of a process in `watch` and `run` ([cli#259](https://github.com/ComlineProject/cli/issues/259)) | cli | no | |
+| Two observers on one connection, `(A, B)` | runtime | no | [runtime#254](https://github.com/ComlineProject/runtime/pull/254) |
+| `FromEnv`, the same observer by default in debug builds, and the fixed text per error code; `LiveTrace` moved into `runtime`, its system calls into a crate below ([runtime#180](https://github.com/ComlineProject/runtime/issues/180)) | runtime | no | [runtime#253](https://github.com/ComlineProject/runtime/pull/253), [runtime#254](https://github.com/ComlineProject/runtime/pull/254) |
+| That default in the connections and clients of generated code | comline-rust | no | [comline-rust#228](https://github.com/ComlineProject/comline-rust/pull/228) |
+| All the traces of a process in `watch` and `run` ([cli#259](https://github.com/ComlineProject/cli/issues/259)) | cli | no | [cli#261](https://github.com/ComlineProject/cli/pull/261) |
 | `Observed<T, O>` around a transport, with the layer stack ([runtime#150](https://github.com/ComlineProject/runtime/issues/150)) | runtime | no | |
 | The ABI: the buffer observer, the config switch, the drain call and its flag, the record view; costs against the stage 1 gates | runtime (ffi) | no | |
 | The simulator on the runtime's observations; `classify` removed | simulator | no | |

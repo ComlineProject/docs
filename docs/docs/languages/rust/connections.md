@@ -227,11 +227,50 @@ impl Observer for Latency {
 - **Frame contents are left out** unless the observer asks for them with
   `const PAYLOAD: bool = true;`. They hold whatever your calls carry, so think
   twice before logging them.
-- **Without an observer it costs nothing:** the hooks aren't compiled in. With one,
-  the cost is what the observer does, and reading the clock is usually most of it
-  ([measurements](../../proposals/observing-connections.md)).
+- **In a release build it costs nothing without an observer:** the hooks aren't
+  compiled in. With one, the cost is what the observer does, and reading the clock is
+  usually most of it ([measurements](../../proposals/observing-connections.md)).
 
 [Async connections](#watching-an-async-connection) take one the same way.
+
+### In debug builds
+
+A connection that's given no observer has the runtime's default one in debug builds. It
+does two things:
+
+- **It prints failures that your program isn't told of,** one line each on stderr. Here a
+  handler panicked, and only the caller got an error:
+
+  ```text
+  comline: connection 1, request 7 (protocol 2 function 5): its handler panicked
+  ```
+
+- **It lets you follow the program** with
+  [`comline trace`](../../reference/tools/cli/index.md#following-a-program), without
+  changing it:
+
+  ```sh
+  comline trace run -- cargo run
+  ```
+
+  The failures are shown there then, and not printed.
+
+Any observer you set replaces it. `.observer(())` sets none.
+
+### Following a running program
+
+To follow a release build too, give its connections `FromEnv`. It's what the default is
+made of, so in debug builds it does the same. In release builds it only records, and only
+when the program is started by `comline trace run` or with `COMLINE_TRACE=1`:
+
+```rust
+use comline_runtime::observe::FromEnv;
+
+serve_on(builder(transport).observer(FromEnv::new()), Services { chat: ChatImpl })?;
+```
+
+A connection can have an observer of yours as well, since a pair of observers is one:
+`.observer((Latency::default(), FromEnv::new()))`.
 
 ## What codegen emits
 
@@ -266,12 +305,14 @@ pub type Envelope = comline_runtime::contract::Call3Envelope;
 
 /// The package's connection over the transport `T`: what [`accept`] and [`connect`]
 /// return, written `Connection<Tcp>`: [`Format`] over [`Envelope`]. `O` is the
-/// observer watching it, none by default.
-pub type Connection<T, O = ()> = comline_runtime::connection::Connection<T, Format, Envelope, O>;
+/// observer watching it: unless another is set, the runtime's
+/// [`DefaultObserver`](comline_runtime::observe::DefaultObserver), which does nothing
+/// in release builds.
+pub type Connection<T, O = comline_runtime::observe::DefaultObserver> = comline_runtime::connection::Connection<T, Format, Envelope, O>;
 
 /// A [`Connection`] before its handshake, to set an observer on: what [`builder`]
 /// returns, and [`accept_on`], [`serve_on`] and [`connect_on`] open.
-pub type ConnectionBuilder<T, O = ()> = comline_runtime::connection::ConnectionBuilder<T, Format, Envelope, O>;
+pub type ConnectionBuilder<T, O = comline_runtime::observe::DefaultObserver> = comline_runtime::connection::ConnectionBuilder<T, Format, Envelope, O>;
 
 /// A protocol left out of [`Services`] or [`ClientServices`]: it isn't provided,
 /// and the `comline.handshake@2` handshake doesn't list it unless this end calls it.
@@ -458,8 +499,10 @@ pub type Envelope = comline_runtime::envelope::JsonRpcEnvelope;
 
 /// The package's connection over the transport `T`: what [`accept`] and [`connect`]
 /// return, written `Connection<Tcp>`: JSON over [`Envelope`]. `O` is the
-/// observer watching it, none by default.
-pub type Connection<T, O = ()> = comline_runtime::connection::Connection<T, comline_runtime::format::Json, Envelope, O>;
+/// observer watching it: unless another is set, the runtime's
+/// [`DefaultObserver`](comline_runtime::observe::DefaultObserver), which does nothing
+/// in release builds.
+pub type Connection<T, O = comline_runtime::observe::DefaultObserver> = comline_runtime::connection::Connection<T, comline_runtime::format::Json, Envelope, O>;
 ```
 
 By hand, the rest of this page is unchanged:
