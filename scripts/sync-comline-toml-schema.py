@@ -23,8 +23,9 @@ from __future__ import annotations
 
 import argparse
 import sys
-import urllib.request
 from pathlib import Path
+
+from fetch import fetch_or_exit
 
 ROOT = Path(__file__).resolve().parent.parent
 # (served copy, source URL template, which `--...rev` pins it)
@@ -52,8 +53,7 @@ def main() -> int:
     drifted = False
     for copy, raw, pin in SCHEMAS:
         url = raw.format(rev=getattr(args, pin))
-        with urllib.request.urlopen(url, timeout=30) as r:
-            upstream = r.read()
+        upstream = fetch_or_exit(url)
         name = copy.relative_to(ROOT)
 
         if args.write:

@@ -60,12 +60,15 @@ Stdlib only: no Rust toolchain needed, so CI runs it per pull request.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import re
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+
+from fetch import fetch, fetch_or_exit, give_up
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = ROOT / "docs/docs/reference/languages"
@@ -165,14 +168,7 @@ NOT_REPORTED = {"state": "not_reported"}
 def read_json(file: Path | None, repo: str, rev: str, path: str) -> dict:
     if file:
         return json.loads(file.read_text(encoding="utf-8"))
-    url = RAW.format(repo=repo, rev=rev, path=path)
-    try:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        sys.exit(f"error: fetching {url} failed ({error.code} {error.reason})")
-    except urllib.error.URLError as error:
-        sys.exit(f"error: fetching {url} failed ({error.reason})")
+    return json.loads(fetch_or_exit(RAW.format(repo=repo, rev=rev, path=path)).decode("utf-8"))
 
 
 def read_optional_json(file: Path | None, repo: str, rev: str, path: str) -> dict | None:
@@ -181,14 +177,11 @@ def read_optional_json(file: Path | None, repo: str, rev: str, path: str) -> dic
         return json.loads(file.read_text(encoding="utf-8"))
     url = RAW.format(repo=repo, rev=rev, path=path)
     try:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            return json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
+        return json.loads(fetch(url).decode("utf-8"))
+    except (OSError, http.client.HTTPException) as error:
+        if isinstance(error, urllib.error.HTTPError) and error.code == 404:
             return None
-        sys.exit(f"error: fetching {url} failed ({error.code} {error.reason})")
-    except urllib.error.URLError as error:
-        sys.exit(f"error: fetching {url} failed ({error.reason})")
+        give_up(url, error)
 
 
 def fetch_report(repo: str, rev: str, path: str) -> dict | None:

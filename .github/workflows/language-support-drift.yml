@@ -16,6 +16,7 @@ on:
     paths:
       - 'docs/docs/reference/languages/**'
       - 'scripts/sync-language-support.py'
+      - 'scripts/fetch.py'
       - '.github/workflows/language-support-drift.yml'
   workflow_dispatch:
 
