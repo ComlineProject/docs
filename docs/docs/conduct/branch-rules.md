@@ -1,20 +1,38 @@
 # Branch rules
 
-How changes reach a repository's default branch. These are the rules of
-[`runtime`](https://github.com/ComlineProject/runtime). core, generation,
-comline-rust, comline-typescript, cli and language-server require their checks
-to pass too, with fewer of the other rules.
+How changes reach a repository's default branch. The first two sections apply to
+every active public repository.
+[`runtime`](https://github.com/ComlineProject/runtime) is stricter: the sections
+named after it are its own.
 
 ## Every change
 
-- Goes through a pull request. Nobody pushes to the default branch directly.
+- Goes through a pull request, the admin's too. Nobody pushes to the default
+  branch directly.
 - The default branch can't be deleted or force-pushed.
-- Merges only when every required check passes. Nobody can skip them,
-  admins included.
-- Is up to date with the default branch before it merges, so the checks ran
-  against what it merges into.
+- Needs no approval, except in `runtime`.
+
+The `default branch` ruleset enforces this, and nobody can bypass it. `runtime`
+has the same rules in two rulesets of its own, `main: required checks` and
+`main: code-owner review`.
+
+## Required checks
+
+- A pull request merges only when every required check passes: the
+  `default branch: required checks` ruleset. brand has no checks to require.
+- The admin may merge without them, through a pull request only. It's for a
+  check that can't run, such as one that [gets no Mac](#macs), not for one that
+  fails.
+- A check is required only if it runs on every pull request. One that a path
+  filter skips never reports, and would block the merge.
+- A renamed or removed job has to be changed in the ruleset too, or every pull
+  request waits for the old name.
+- The branch doesn't have to be up to date with the default branch.
 
 ## Required checks: `runtime`
+
+Nobody can skip these, admins included, and the branch has to be up to date
+with the default branch, so the checks ran against what it merges into.
 
 - `ci / test (…)`: build and test, on Linux (x86-64 and Arm), Windows and macOS.
 - `lint / actionlint`: the workflow files.
@@ -56,7 +74,7 @@ to pass too, with fewer of the other rules.
 - One commit per publish, so its history is the series. A wrong report is
   corrected by publishing another on top.
 
-## Review
+## Review: `runtime`
 
 - A pull request needs one approval, from the code owner where it touches an
   owned file.
