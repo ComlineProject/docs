@@ -29,6 +29,16 @@ to pass too, with fewer of the other rules.
 - `bench / instruction-count gate`: no benchmark, the core's or the C ABI's,
   grows more than 1% unless the pull request accepts it.
 
+## Macs
+
+- Pull requests are tested on Intel Macs. GitHub has too few Apple silicon ones,
+  and cancels a job that doesn't get one, which would block the pull request.
+- Apple silicon is tested once a week, by `toolchains.yml`, in `runtime`, core,
+  generation, cli, language-server, formatter, comline-rust and
+  comline-typescript. So are Rust's beta and nightly. A failure opens an issue.
+- So a problem that only Apple silicon has can reach the default branch, and be
+  found up to a week later.
+
 ## The `reports` branch: `runtime`
 
 - Holds the latest of each [report](../reference/conformance/reports.md):
@@ -36,10 +46,15 @@ to pass too, with fewer of the other rules.
   `rust.compile.json`, and the conformance claims, `rust.claims.json` and
   `c-abi.claims.json`. The docs fetch the first two each time the site builds,
   and the Observatory reads them all.
-- Not the default branch, so no ruleset covers it.
+- Can't be deleted, force-pushed or given a merge commit, by admins either:
+  the `reports branch` ruleset. core, generation, cli, language-server,
+  formatter, simulator, comline-rust, comline-typescript and comline-vscode
+  have the same one.
 - Written only by CI: the bench, fuzz and reports workflows, on every push to
-  the default branch or a manual run. Never by a pull request's run.
-- One commit per publish, never force-pushed, so its history is the series.
+  the default branch or a manual run. Never by a pull request's run. The
+  ruleset doesn't enforce this.
+- One commit per publish, so its history is the series. A wrong report is
+  corrected by publishing another on top.
 
 ## Review
 
