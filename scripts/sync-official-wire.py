@@ -28,9 +28,9 @@ import argparse
 import json
 import re
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
+
+from fetch import fetch_or_exit
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs/docs/reference/wire/official-wire-profiles.md"
@@ -68,14 +68,7 @@ def read(path: str, checkout: Path | None, rev: str) -> str:
             sys.exit(f"error: {local} not found; is --checkout a `core` checkout?")
         return local.read_text(encoding="utf-8")
 
-    url = f"{RAW}/{rev}/{path}"
-    try:
-        with urllib.request.urlopen(url, timeout=30) as response:
-            return response.read().decode("utf-8")
-    except urllib.error.HTTPError as error:
-        sys.exit(f"error: fetching {url} failed ({error.code} {error.reason})")
-    except urllib.error.URLError as error:
-        sys.exit(f"error: fetching {url} failed ({error.reason})")
+    return fetch_or_exit(f"{RAW}/{rev}/{path}").decode("utf-8")
 
 
 def entries(checkout: Path | None, rev: str) -> list[dict]:

@@ -20,6 +20,7 @@ on:
     paths:
       - 'docs/docs/reference/wire/official-wire-profiles.md'
       - 'scripts/sync-official-wire.py'
+      - 'scripts/fetch.py'
       - '.github/workflows/wire-drift.yml'
   workflow_dispatch:
 
