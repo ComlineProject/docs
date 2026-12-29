@@ -18,7 +18,9 @@ variant, a struct, a list) wherever a value of that type is expected?
    `const LOBBY: World = { id = 1, name = "lobby" }`.
 4. **[A constant is named from annotations and `config.idp`](#4-a-constant-is-named-from-annotations-and-configidp).**
 
-Steps 1 and 2 are worth doing whatever is decided about the others.
+Step 1 is worth doing whatever is decided about the others. Step 2 builds on
+[What an enum is](https://github.com/ComlineProject/docs/pull/307).
+Refusing a default of the wrong type needs neither, and can be done now.
 
 The Rust and TypeScript under "Generated" were written by hand, then compiled and
 run. None of this is built, and generated names are open to change.
@@ -122,6 +124,12 @@ struct Message {
     ```ts
     export const FALLBACK: Language = Language.English;
     ```
+
+**A variant isn't an integer,** even where a language makes it one. The constant has
+whatever type the enum has in that language: in C, `#define FALLBACK LANGUAGE_ENGLISH`.
+A `u8` constant or a size can't be `Language::English`.
+[What an enum is](https://github.com/ComlineProject/docs/pull/307) says why, and
+where a variant's number comes from.
 
 **The frozen format likely stays as it is.** It already keeps a name written as a
 value by its path, which is how `Language::English` is stored now.
