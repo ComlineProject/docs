@@ -234,6 +234,7 @@ what to do with them. `comline inspect` shows them for the latest build.
 | line | per protocol: the release at which it last had a breaking change |
 | since | per function: the release it first appeared in, in its protocol |
 | number | per protocol (unique in the package) and per function (unique in its protocol): a `u16` wire number |
+| identity | per protocol and per function: what its number stands for |
 | shape hash | per protocol: a hash of what it puts on the wire |
 | parameter hash | per encoding: a hash of its name and parameters |
 
@@ -309,6 +310,28 @@ number out. It's optional: Comline numbers everything anyway.
 
 No envelope requires `@id`s today. An envelope whose profile demands explicit
 ids may require them.
+
+### Identity
+
+Two builds made from the same release can each add a function, and both
+functions get the next free number. An **identity** says what a number stands
+for, so that a handshake can tell the two apart. It's a blake3 hash, and only
+ever compared with the peer's for the same number.
+
+- **A protocol's** is a hash of the path its number was first released under.
+  A renamed namespace or protocol keeps it.
+- **A function's** is a hash of its name and what its calls carry, as the
+  [shape hash](#shape-hash) has them: arguments, return type, thrown errors,
+  `@provider`/`@consumer` and every declaration they reach. It's taken from the
+  first release that has the number under the protocol's current line, so a
+  compatible change made after that release keeps it.
+- **What no release has yet** is identified by what the build declares.
+
+It doesn't cover what two builds add to a type that a released function uses.
+If each adds another variant to the same enum, both variants have the same
+position and the function's identity is the same in both builds.
+
+An identity is computed when asked for, not stored.
 
 ### Releases only
 

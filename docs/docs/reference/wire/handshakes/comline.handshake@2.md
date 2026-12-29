@@ -9,26 +9,33 @@ whole IR:
 - for each protocol: its **wire number**, its **line** (the release at
   which it last broke) and its **wire-shape hash**;
 - for each function: its **wire number**;
+- for each of those numbers: its **identity**, which says what the number
+  stands for;
 - for each wire entry (format, envelope, the handshake itself): its
   **parameter hash**, which covers its name and parameters.
 
 The namespace isn't compared, so renaming one doesn't stop peers from
-connecting.
+connecting: a protocol's identity is made from the path its number was first
+released under. [Compatibility facts](../../versioning.md#compatibility-facts)
+says how each of these is made.
 
 ## What decides
 
 1. Different package ids: refused.
 2. Different wire entries (format, envelope or handshake, by parameter hash):
    refused.
-3. Per protocol both ends have:
+3. Where the two ends' identities of a number differ, it's two different
+   protocols or functions, and each end lacks the other's. That happens when
+   two builds of the same release each add one: both get the next free number.
+4. Per protocol both ends have:
    - **Lines differ:** the protocol broke between the two versions, so it's
      refused. A line moves at a major release from 1.0, and at a minor
      release while the package is 0.x.
    - **Same package version, but the shape hash differs:** one end isn't
      what its version claims. `same_version_differs` decides.
-   - **The consumer has functions the provider lacks**, by function number:
-     `newer_consumer` decides.
-4. A protocol only one end lists is `unknown_protocol`, refused on its own.
+   - **The consumer has functions the provider lacks**, by function number
+     and identity: `newer_consumer` decides.
+5. A protocol only one end has is `unknown_protocol`, refused on its own.
    A Hello lists what its end provides and calls, which can be fewer protocols
    than the package has ([below](#what-an-ends-hello-lists)).
 
@@ -141,8 +148,9 @@ sends its refusal and stops.
 
 Every message starts with `"CO"`, the version byte `02` and a type byte.
 Numbers and counts are shortest-form varints, a hash is 16 bytes (the
-first 128 bits of core's blake3 hash), and a release is three varints:
-major, minor, patch. Bytes after a message's last field make it malformed.
+first 128 bits of core's blake3 hash), an identity is 4 (the first 32 bits of
+its hash), and a release is three varints: major, minor, patch. Bytes after a
+message's last field make it malformed.
 
 **Hello** (type `01`):
 
@@ -152,7 +160,7 @@ major, minor, patch. Bytes after a message's last field make it malformed.
 | package id | 16 |
 | package version | a release, then the pre-release (`dev.2`): length varint + UTF-8, `00` for none |
 | wire | count, then each: kind (1: `00` format, `01` envelope, `02` handshake) + parameter hash (16), ascending |
-| protocols | count, then each: number, line (a release), shape hash (16), function numbers (count + numbers, ascending), ascending by number |
+| protocols | count, then each: number, identity (4), line (a release), shape hash (16), functions (count, then each: number, identity (4), ascending by number), ascending by number |
 
 **Answer** (type `02`, from the responder under `offer`):
 
@@ -195,7 +203,7 @@ Stable: a code is never renumbered or reused.
 | 6 | `line_mismatch` | a protocol | The protocol's lines differ. |
 | 7 | `same_version_differs` | a protocol | The versions are equal but the shape hash differs, under `same_version_differs = refuse`. |
 | 8 | `newer_consumer` | a protocol | The consumer has functions the provider lacks, under `newer_consumer = refuse`. |
-| 9 | `unknown_protocol` | a protocol | Only one end has the protocol. |
+| 9 | `unknown_protocol` | a protocol | Only one end has the protocol. Its number may be another protocol's at the other end. |
 
 In the Rust runtime, a refusal is `RuntimeError::Refused { reason, side }`
 on both ends. After a successful handshake, `Negotiated::check_call`
@@ -218,8 +226,12 @@ The `handshake-2` vectors in the specification's corpus
 - a Hello listing a subset of the package's protocols (specification 0.12):
   its bytes, offers and answers that name fewer protocols than an end has,
   an answer that goes beyond its offer, and a verdict refusing a protocol
-  never listed.
+  never listed;
+- a number that stands for another protocol or another function at the other
+  end (specification 0.29), and a Hello from before there were identities,
+  which is malformed.
 
 `comline.handshake@2`'s profile states `schema_agreement` and `wire_agreement`,
 proven by an accepted peer and by peers refused for a moved line, another
-package, other wire entries or another exchange.
+protocol under the same number, another package, other wire entries or another
+exchange.

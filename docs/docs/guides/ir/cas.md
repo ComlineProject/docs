@@ -339,7 +339,9 @@ between releases carries the lines of the release it leads to.
 
 The rest of what `comline.handshake@2` exchanges is computed from the version itself when
 read, not stored: the package `id` from `config.idp`, each protocol's shape
-hash, and each wire entry's name and parameter hash (both blake3, as hex).
+hash, and each wire entry's name and parameter hash (both blake3, as hex). What
+each wire number stands for is computed too, from the releases that led to the
+version.
 
 See [Compatibility facts](../../reference/versioning.md#compatibility-facts) for
 what they mean and how they are compared. The `config.idp` keys are in the
