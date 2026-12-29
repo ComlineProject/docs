@@ -34,12 +34,20 @@ key. `method_names` is for JSON-RPC only.
 
 ## Its profile
 
-An envelope's profile states both of these facts:
+An envelope's profile states every one of these facts:
 
-| Fact | Values | Says |
-| --- | --- | --- |
-| `calls` | `by_index`, `by_name`, `by_id` | how a request names the function it calls: by its position in the protocol, by its name, or by a wire number the build assigns |
-| `errors` | `by_ordinal`, `by_name` | how an error reply names the error: by its ordinal, or by its name |
+<!-- envelope-facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
+
+| Fact | Says | Values |
+|---|---|---|
+| `calls` | How a request names the function it calls. | `by_index`: by the function's position<br>`by_name`: by the function's name<br>`by_id`: by the protocol's and function's wire numbers |
+| `directions` | Whether a frame says if it's a request or a response. | `both`: it does, so calls can go both ways on one transport<br>`one`: it doesn't |
+| `errors` | How an error response names its error. | `by_ordinal`: by its position in the declaration<br>`by_name`: by its name |
+| `payload` | What an envelope needs of a payload, which a format's `output` must fit. | `opaque`: any bytes, carried as they are<br>`json`: JSON text, written into the frame |
+| `protocol` | Whether a request's frame names the protocol it calls into. | `named`: it does, by number or wire id, so several protocols can share one transport<br>`unnamed`: it doesn't: a call names only its function |
+
+<!-- envelope-facts:end -->
 
 `calls` decides which schema changes break the wire. Inserting a function
 before others is a breaking change when calls go `by_index`, and not when they
@@ -49,6 +57,21 @@ An envelope that calls `by_id` gets its wire numbers from the package's build
 history: generated code for it receives them as the request's
 [`facts`](../../reference/generator-protocol.md#generate), so the numbers match
 what peers built from other versions use.
+
+`directions` and `protocol` decide how a protocol runs:
+
+| `directions` | `protocol` | A protocol on the envelope runs |
+| --- | --- | --- |
+| `both` | `named` | on a [connection](../../guides/idl/protocol.md#calls-in-both-directions), which it can share with others |
+| `both` | `unnamed` | in lockstep, one call at a time, unless a protocol on the same envelope is provided by the client: then on a connection |
+| `one` | either | in lockstep, so the client can't provide it |
+
+A connection uses another type than lockstep does: see
+[Implementing it](#implementing-it).
+
+`payload` decides which format it takes. With `opaque` that is the package's,
+whatever it writes. With `json` the format has to write JSON
+([a format's `output`](formats.md#its-profile)).
 
 See [Write the profile](wire.md#2-write-the-profile) for the file itself.
 
@@ -94,6 +117,10 @@ which encodes the parts, while the envelope writes what surrounds them:
 - `encode_response_fault` and `encode_request_body` have no default on
   purpose: each envelope decides its own wire shape for them. Whatever
   `encode_response_fault` writes, `decode_response` must read back as a fault.
+- An envelope whose `directions` are `both` can run on a connection, which takes
+  a `ConnectionEnvelope` instead. It frames a request with its protocol's
+  number, has one `encode_reply` for every outcome, and one `decode` that says
+  whether a frame is a request or a reply.
 - An envelope type must implement `Default`. Generated code names it as a bare
   path, such as `acme_lines::LinesEnvelope`, so it needs to be a unit struct
   or a constant.
@@ -116,7 +143,9 @@ interface Envelope {
 ```
 
 The parameters arrive already encoded, and the rules are the same as in Rust:
-a fault has no default shape, and must decode back as a fault.
+a fault has no default shape, and must decode back as a fault. On a connection
+the class implements `ConnectionEnvelope`: `encodeRequest`, `encodeReply` and
+`decode`.
 
 Generated code builds the class with `new`, imported from the mapping's
 `package` ([Map it to a type](wire.md#5-map-it-to-a-type)).

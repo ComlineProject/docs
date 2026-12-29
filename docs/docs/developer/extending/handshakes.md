@@ -127,15 +127,21 @@ declared with `@handshake` in the schema.
 
 ## Giving up guarantees
 
-A handshake can establish two things between peers:
+A handshake's profile says what it establishes between two peers:
 
-| Fact | Means |
-| --- | --- |
-| `schema_agreement` | both ends were built from compatible schemas (the IR hash is checked) |
-| `wire_agreement` | both ends use the same format and envelope (both are checked) |
+<!-- handshake-facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
 
-A profile states each as a JSON boolean, and a fact it leaves out counts as
-`false`. This is the official `comline.handshake@1` profile, which states both true:
+| Fact | Says | Values |
+|---|---|---|
+| `schema_agreement` | Whether the handshake checks both ends were built from compatible schemas. | `true`: it does, and refuses a peer that wasn't<br>`false`: it doesn't |
+| `wire_agreement` | Whether the handshake checks both ends use the same format and envelope. | `true`: it does, and refuses a peer that doesn't<br>`false`: it doesn't |
+| `schema_comparison` | What the handshake compares to judge two ends' schemas, which decides whether a change in one protocol can refuse the others: sets of protocols on their own connections need `per_protocol`. A profile that doesn't state it is `whole_schema`, the safe reading: such a handshake can't carry sets. | `per_protocol`: each protocol on its own, by its line and shape, so a protocol that differs is refused and the rest connect<br>`whole_schema`: the whole package at once, by one fingerprint, so any change refuses every protocol |
+
+<!-- handshake-facts:end -->
+
+The two agreements are JSON booleans, and one a profile leaves out counts as
+`false`. This is the official `comline.handshake@1` profile:
 
 ```json title="comline.handshake@1.json"
 {
@@ -145,23 +151,30 @@ A profile states each as a JSON boolean, and a fact it leaves out counts as
     "wire_agreement": {
       "value": true,
       "proven_by": [
-        "handshake/check-agree",
-        "handshake/check-reject-format",
-        "handshake/check-reject-envelope"
+        "handshake-1/check-agree",
+        "handshake-1/check-reject-format",
+        "handshake-1/check-reject-envelope"
       ]
     },
     "schema_agreement": {
       "value": true,
       "proven_by": [
-        "handshake/check-agree",
-        "handshake/check-reject-ir-hash"
+        "handshake-1/check-agree",
+        "handshake-1/check-reject-ir-hash"
+      ]
+    },
+    "schema_comparison": {
+      "value": "whole_schema",
+      "proven_by": [
+        "handshake-1/check-agree",
+        "handshake-1/check-reject-ir-hash"
       ]
     }
   }
 }
 ```
 
-A fact stated `true` is **proven by vectors**: cases of the decode-only op
+An agreement stated `true` is **proven by vectors**: cases of the decode-only op
 `handshake_check`, in the profile's `.vectors.json`. One case is a peer that
 agrees, which the handshake accepts. For each thing the fact covers there is
 a peer frame that differs in only that, which it refuses: the IR hash for

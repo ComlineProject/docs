@@ -8,51 +8,84 @@ facts its encoding states about how it encodes, each proven by the
 conformance vectors in the specification's corpus. A package can declare its own
 the same way ([Wire](../../developer/extending/wire.md)).
 
-The tables below are generated from those profiles, as core embeds them.
+The tables below are generated from those profiles, as core embeds them, and
+from the specification's catalog of facts.
 
 ## What the facts mean
 
-| Fact | Values |
-| --- | --- |
-| `struct_fields` | A struct's fields are identified `by_position` or `by_name`. |
-| `unknown_field` | A field the reader doesn't know is `rejected` or `ignored`. |
-| `missing_optional` | An optional field left out is `rejected` or read as `absent`. |
-| `enum_variants` | A variant is identified `by_name` or `by_index`. |
-| `unknown_variant` | A variant the reader doesn't know is `rejected` or `tolerated`. |
-| `integer_width` | An integer is encoded `by_value` (any width that fits) or at its `exact` width. |
-| `calls` | An envelope names a call `by_index`, `by_name` or `by_id`. |
-| `errors` | An envelope names an error `by_ordinal` or `by_name`. |
-| `schema_agreement` | The handshake checks both ends were built from compatible schemas. |
-| `wire_agreement` | The handshake checks both ends use the same format and envelope. |
+### Of a format
+
+<!-- format-facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
+
+| Fact | Says | Values |
+|---|---|---|
+| `struct_fields` | How a struct's fields are written. | `by_position`: back to back, in declaration order<br>`by_name`: each keyed by its name |
+| `unknown_field` | What a reader does with a field its type doesn't have. | `rejected`: refuses the value<br>`ignored`: skips the field |
+| `missing_optional` | What a reader does when an optional field isn't there. | `rejected`: refuses the value<br>`absent`: reads it as absent |
+| `enum_variants` | How an enum's variant is written. | `by_name`: by its name<br>`by_index`: by its position in the declaration |
+| `unknown_variant` | What a reader does with a variant its type doesn't have. | `rejected`: refuses the value<br>`tolerated`: reads it without failing |
+| `integer_width` | Whether an integer reads into another width. | `by_value`: any width the value fits<br>`exact`: only the width it was written as |
+| `output` | The grammar a format writes in, which an envelope's `payload` must take. | `bytes`: bytes in no grammar an envelope reads<br>`json`: JSON text |
+
+<!-- format-facts:end -->
+
+### Of an envelope
+
+<!-- envelope-facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
+
+| Fact | Says | Values |
+|---|---|---|
+| `calls` | How a request names the function it calls. | `by_index`: by the function's position<br>`by_name`: by the function's name<br>`by_id`: by the protocol's and function's wire numbers |
+| `directions` | Whether a frame says if it's a request or a response. | `both`: it does, so calls can go both ways on one transport<br>`one`: it doesn't |
+| `errors` | How an error response names its error. | `by_ordinal`: by its position in the declaration<br>`by_name`: by its name |
+| `payload` | What an envelope needs of a payload, which a format's `output` must fit. | `opaque`: any bytes, carried as they are<br>`json`: JSON text, written into the frame |
+| `protocol` | Whether a request's frame names the protocol it calls into. | `named`: it does, by number or wire id, so several protocols can share one transport<br>`unnamed`: it doesn't: a call names only its function |
+
+<!-- envelope-facts:end -->
+
+### Of a handshake
+
+<!-- handshake-facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
+
+| Fact | Says | Values |
+|---|---|---|
+| `schema_agreement` | Whether the handshake checks both ends were built from compatible schemas. | `true`: it does, and refuses a peer that wasn't<br>`false`: it doesn't |
+| `wire_agreement` | Whether the handshake checks both ends use the same format and envelope. | `true`: it does, and refuses a peer that doesn't<br>`false`: it doesn't |
+| `schema_comparison` | What the handshake compares to judge two ends' schemas, which decides whether a change in one protocol can refuse the others: sets of protocols on their own connections need `per_protocol`. A profile that doesn't state it is `whole_schema`, the safe reading: such a handshake can't carry sets. | `per_protocol`: each protocol on its own, by its line and shape, so a protocol that differs is refused and the rest connect<br>`whole_schema`: the whole package at once, by one fingerprint, so any change refuses every protocol |
+
+<!-- handshake-facts:end -->
 
 ## The profiles
 
 <!-- wire:start -->
-<!-- Rendered from ComlineProject/core's official wire package by scripts/sync-official-wire.py - don't edit by hand. -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
 
 ### Formats
 
-| format | `struct_fields` | `unknown_field` | `missing_optional` | `enum_variants` | `unknown_variant` | `integer_width` |
-|---|---|---|---|---|---|---|
-| `comline.packed@1` | `by_position` | `rejected` | `rejected` | `by_index` | `rejected` | `exact` |
-| `json@1` | `by_name` | `ignored` | `absent` | `by_name` | `rejected` | `by_value` |
-| `msgpack@1` | `by_position` | `rejected` | `rejected` | `by_name` | `rejected` | `by_value` |
+| format | `struct_fields` | `unknown_field` | `missing_optional` | `enum_variants` | `unknown_variant` | `integer_width` | `output` |
+|---|---|---|---|---|---|---|---|
+| `comline.packed@1` | `by_position` | `rejected` | `rejected` | `by_index` | `rejected` | `exact` | `bytes` |
+| `json@1` | `by_name` | `ignored` | `absent` | `by_name` | `rejected` | `by_value` | `json` |
+| `msgpack@1` | `by_position` | `rejected` | `rejected` | `by_name` | `rejected` | `by_value` | `bytes` |
 
 ### Envelopes
 
-| envelope | `calls` | `errors` |
-|---|---|---|
-| `jsonrpc@1` | `by_name` | `by_ordinal` |
-| `comline.call@1` | `by_index` | `by_ordinal` |
-| `comline.call@2` | `by_index` | `by_ordinal` |
-| `comline.call@3` | `by_id` | `by_ordinal` |
+| envelope | `calls` | `directions` | `errors` | `payload` | `protocol` |
+|---|---|---|---|---|---|
+| `jsonrpc@1` | `by_name` | `both` | `by_ordinal` | `json` | `unnamed` |
+| `comline.call@1` | `by_index` | `one` | `by_ordinal` | `opaque` | `unnamed` |
+| `comline.call@2` | `by_index` | `both` | `by_ordinal` | `opaque` | `named` |
+| `comline.call@3` | `by_id` | `both` | `by_ordinal` | `opaque` | `named` |
 
 ### Handshakes
 
-| handshake | `schema_agreement` | `wire_agreement` | establishes |
+| handshake | `schema_agreement` | `wire_agreement` | `schema_comparison` |
 |---|---|---|---|
-| `comline.handshake@1` | true | true | schema agreement, wire agreement |
-| `comline.handshake@2` | true | true | schema agreement, wire agreement |
+| `comline.handshake@1` | true | true | `whole_schema` |
+| `comline.handshake@2` | true | true | `per_protocol` |
 
 <!-- wire:end -->
 

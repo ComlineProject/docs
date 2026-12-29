@@ -28,18 +28,29 @@ a language feature.
 
 ## Its profile
 
-A format's profile states every one of these facts. They describe what a
+A format's profile states every one of these facts. Most describe what a
 reader does with bytes another version of the schema wrote, which is what the
 version comparison reads:
 
-| Fact | Values | Says |
-| --- | --- | --- |
-| `struct_fields` | `by_position`, `by_name` | whether a struct's fields are told apart by their order or by their names |
-| `unknown_field` | `rejected`, `ignored` | what a reader does with a field its schema doesn't have |
-| `missing_optional` | `rejected`, `absent` | what a reader does when an optional field isn't there |
-| `enum_variants` | `by_name`, `by_index` | whether an enum's variants are told apart by name or by position |
-| `unknown_variant` | `rejected`, `tolerated` | what a reader does with a variant its schema doesn't have |
-| `integer_width` | `by_value`, `exact` | whether an integer written wider than the reader's type is read when its value fits, or refused |
+<!-- format-facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
+
+| Fact | Says | Values |
+|---|---|---|
+| `struct_fields` | How a struct's fields are written. | `by_position`: back to back, in declaration order<br>`by_name`: each keyed by its name |
+| `unknown_field` | What a reader does with a field its type doesn't have. | `rejected`: refuses the value<br>`ignored`: skips the field |
+| `missing_optional` | What a reader does when an optional field isn't there. | `rejected`: refuses the value<br>`absent`: reads it as absent |
+| `enum_variants` | How an enum's variant is written. | `by_name`: by its name<br>`by_index`: by its position in the declaration |
+| `unknown_variant` | What a reader does with a variant its type doesn't have. | `rejected`: refuses the value<br>`tolerated`: reads it without failing |
+| `integer_width` | Whether an integer reads into another width. | `by_value`: any width the value fits<br>`exact`: only the width it was written as |
+| `output` | The grammar a format writes in, which an envelope's `payload` must take. | `bytes`: bytes in no grammar an envelope reads<br>`json`: JSON text |
+
+<!-- format-facts:end -->
+
+`output` decides which envelopes the format fits. An envelope whose `payload` is
+`json`, such as `jsonrpc@1`, writes the format's output into its own JSON. A
+protocol on one encodes with the package's format if that format's `output` is
+`json`, and with `json@1` if it isn't.
 
 See [Write the profile](wire.md#2-write-the-profile) for the file itself.
 

@@ -60,7 +60,9 @@ wire = {
 - the profile is readable, parses, is of the same `kind`, and is named for the
   same entry;
 - the profile states exactly the facts its kind needs, each with a value that
-  fact may take.
+  fact may take;
+- the [vectors file](#3-writing-vectors), if there is one, has every case the
+  profile names, and none for another entry.
 
 The entry is frozen with the profile's hash, so a published version carries
 what it declared.
@@ -76,8 +78,14 @@ prove it.
   "name": "com.acme.lines@1",
   "kind": "envelope",
   "facts": {
-    "calls":  { "value": "by_name",    "proven_by": ["lines/request"] },
-    "errors": { "value": "by_ordinal", "proven_by": ["lines/error"] }
+    "calls": { "value": "by_name", "proven_by": ["lines/request"] },
+    "directions": {
+      "value": "both",
+      "proven_by": ["lines/request", "lines/ok", "lines/reject-ok-as-request", "lines/reject-request-as-ok"]
+    },
+    "errors": { "value": "by_ordinal", "proven_by": ["lines/error"] },
+    "payload": { "value": "opaque", "proven_by": ["lines/request-params-msgpack"] },
+    "protocol": { "value": "unnamed", "proven_by": ["lines/request"] }
   }
 }
 ```
@@ -85,8 +93,9 @@ prove it.
 The facts are fixed per kind, and each kind's page lists them with what they
 mean: [format](formats.md#its-profile), [envelope](envelopes.md#its-profile),
 [handshake](handshakes.md#giving-up-guarantees). A format or envelope profile
-must state all of its kind's facts. A handshake profile may leave either fact
-out, which reads as `false`.
+must state all of its kind's facts. A handshake profile may leave any fact
+out: an agreement then reads as `false`, and `schema_comparison` as
+`whole_schema`.
 
 The facts are what the version comparison reads, so a profile is fixed for its
 version: changing a fact means a new `@n`. The comparison rules themselves are
@@ -128,7 +137,14 @@ path with `.json` replaced by `.vectors.json`, so `profiles/lines.json` has
   `handshake_check` ([Handshakes](handshakes.md#giving-up-guarantees)).
 - `bytes` is lowercase hex. 64-bit integers are decimal strings.
 - `"expect": "reject"` says the bytes must be refused.
-- Every `proven_by` entry in the profile names a case in this file.
+- Every `proven_by` entry in the profile names a case in this file. The file
+  above is cut short: of the cases that profile names, it has `lines/error`.
+
+`comline package build` refuses a vectors file that couldn't prove the profile
+beside it: one with no cases, without a case the profile names, or with a case
+for another wire entry. It runs no implementation, so a file it takes says what
+an implementation has to do, and not that one does it. Only running it shows
+that.
 
 The case format is a public, versioned spec: see the
 [conformance reference](../../reference/conformance/wire.md) for the ops, the value
@@ -175,7 +191,8 @@ gives up wire conformance (envelope `com.acme.lines@1` ships no conformance vect
 ```
 
 Adding the vectors file restores the guarantee, and the marker is then
-needless.
+needless. No run of an implementation is asked for or recorded: whether yours
+passes is for you to check, with `comline conformance` in your CI.
 
 ## 4. Use it in a schema
 
