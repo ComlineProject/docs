@@ -179,5 +179,6 @@ The plan that was agreed:
 - **[Extending the call system](../extensibility.md)** defines an encoding as
   a name, a profile and vectors. That still holds. Whether a third-party
   encoding can also plug its rules into the layout plan, instead of shipping a
-  codec per language, is an open question for
+  codec per language, is proposed in
+  [A format described by its rules](format-rules.md), for
   [stage 3](generated-codecs.md).

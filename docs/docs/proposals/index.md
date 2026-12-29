@@ -80,6 +80,9 @@ reference. One proposal in stages, read in order:
 - [Stage 3 — generated codecs](shared-runtime-core/generated-codecs.md):
   native per-type codecs and protocol glue rendered from one plan in the
   codegen kernel. *under discussion.*
+- [A format described by its rules](shared-runtime-core/format-rules.md): a
+  custom format states its bytes as data, and needs no codec per language. Part
+  of stage 3. *under discussion.*
 - [Stage 4 — TypeScript on the core](shared-runtime-core/index.md#stage-4-moving-typescript):
   `Connection`, the name hash and the handshake run on the core through wasm.
   ***built.***
