@@ -1,10 +1,10 @@
 name: Wire profiles drift
 
-# The tables in `reference/wire/official-wire-profiles.md` are rendered from the
-# official wire package core embeds (`core_stdlib/packages/comline`):
-# its `config.idp` and the profiles it declares. This fails when the page no
-# longer matches what core says, so a profile that changes in core reaches
-# the docs.
+# The tables in `reference/wire/official-wire-profiles.md` and in the pages on
+# extending the wire are rendered from the official wire package core embeds
+# (`core_stdlib/packages/comline`) and from the facts of the catalog it pins.
+# This fails when a page no longer matches what core says, or writes out a
+# profile core refuses, so a profile or a fact that changes reaches the docs.
 #
 # Like the IDL drift check it needs no Rust build, only a source fetch, so it
 # runs per-PR as well as weekly. Separate from the Docs workflow because that
@@ -19,6 +19,7 @@ on:
   pull_request:
     paths:
       - 'docs/docs/reference/wire/official-wire-profiles.md'
+      - 'docs/docs/developer/extending/*.md'
       - 'scripts/sync-official-wire.py'
       - 'scripts/fetch.py'
       - '.github/workflows/wire-drift.yml'
@@ -50,7 +51,8 @@ jobs:
         with:
           python-version: 3.14.10
 
-      # Reads the package straight from `core` (default branch), stdlib only.
+      # Reads the package straight from `core` (default branch), and the catalog
+      # from `specification` at the revision core pins. Stdlib only.
       - name: Check for drift
         # `shell: bash` for pipefail: the `if !` must see the checker's exit
         # status, not tee's.
