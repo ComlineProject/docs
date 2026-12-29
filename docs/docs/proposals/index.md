@@ -320,6 +320,13 @@ How phases are written. Two competing proposals:
   declaration lists each phase in one place. *rejected: a new construct and a
   second table.*
 
+#### [Values of any type](typed-values.md)
+
+Writing an enum's variant, a struct or a list wherever a value of that type is
+expected: a field's default, a constant, an annotation and `config.idp`. In four
+steps, starting with defaults, which generated code ignores today.
+*under discussion.*
+
 #### [Tagged unions](tagged-unions/index.md)
 
 Whether "one of several shapes, with a tag" is a feature of `enum` or of
