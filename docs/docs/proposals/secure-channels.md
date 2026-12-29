@@ -300,10 +300,16 @@ logs, so the exception is never hidden.
    isn't, as a refused protocol is today, and the rest of the connection works.
 3. **In the schema:** an annotation such as `@confidential` on a protocol, so
    both ends enforce it and generated clients refuse before connecting. It names
-   a property, not a transport, so transports stay out of the contract. Telling
-   the peer *why* it was refused needs a new refusal reason in
-   `comline.handshake@2`, a wire change. Its own proposal, once steps 1 and 2 have
-   been used.
+   a property, not a transport, so transports stay out of the contract. Its own
+   proposal, once steps 1 and 2 have been used.
+
+**The peer isn't told why it was refused.** It sees a generic refusal; the
+specific cause stays in the local error and logs. A detailed trust refusal helps
+whoever is probing, as "unknown user" against "wrong password" does, so
+`comline.handshake@2` gets no refusal reason for one
+([decided 2026-12-19](https://github.com/ComlineProject/runtime/issues/148#issuecomment-7863286611)).
+Compatibility refusals still name their reason, since both ends already
+exchanged what they're worked out from.
 
 ## Split out of this page
 
