@@ -96,15 +96,18 @@ Generate one target. A `GenerateRequest` holds:
   are what its next build would record.
 
 `facts`, `dependencies` and `provenance` were added after the others and are
-left out when empty, so a request from an older sender still decodes. A
+left out when empty, so a request from an older sender still decodes. So does
+one whose facts have no `identity`, but a generator can't write a
+`comline.handshake@2` connection from it and says to update `comline`. A
 `PackageFacts` holds:
 
 | Field | Meaning |
 | --- | --- |
 | `id` | the package's `id` from `config.idp`; absent for a version built without one |
 | `version` | the version these are the facts of: `0.3.0`, `0.4.0-dev.2` |
-| `protocols` | the package's own protocols, in schema and declaration order, each `{ path, namespace, name, line, number, shape_hash, functions }`: `line` is the release it last broke at, `number` its wire number, unique in the package, and `shape_hash` the blake3 hex of its wire shape |
-| `functions` (per protocol) | each `{ name, since, number }`: the release it first appeared in, and its wire number, unique in its protocol |
+| `protocols` | the package's own protocols, in schema and declaration order, each `{ path, namespace, name, line, number, identity, shape_hash, functions, additions }`: `line` is the release it last broke at, `number` its wire number, unique in the package, `identity` the blake3 hex of [what that number stands for](versioning.md#identity), and `shape_hash` the blake3 hex of its wire shape |
+| `functions` (per protocol) | each `{ name, since, number, identity }`: the release it first appeared in, its wire number, unique in its protocol, and what that number stands for |
+| `additions` (per protocol) | [what its functions' calls gained](versioning.md#additions) since they were released, by path, each `{ path, place, functions, added }`: the enum or the error, the blake3 hex that says which place it is in every version, the functions by number, and each number `added`, a `{ name, number, identity }`. Left out when there are none |
 | `wire_entries` | every wire entry the protocols use, by kind then name, each `{ kind, name, params, param_hash }`: `kind` is `format`, `envelope` or `handshake`, `name` is canonical, and `param_hash` is the blake3 hex of the kind, name and parameters |
 
 ### `Render`

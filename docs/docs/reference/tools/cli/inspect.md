@@ -146,18 +146,28 @@ build:
 ```json
 {
   "id": "3f2a9c41d07e4b1c8a65f2e0d91b7c34",
-  "version": "0.2.0-dev.1",
+  "version": "0.2.1-dev.1",
   "protocols": [
     {
       "path": "api::Orders",
       "namespace": "api",
       "name": "Orders",
       "line": "0.2.0",
+      "number": 0,
+      "identity": "c81f0e6b…",
       "shape_hash": "5a13d1c4…",
       "functions": [
-        { "name": "place", "since": "0.1.0" },
-        { "name": "cancel", "since": "0.1.0" },
-        { "name": "track", "since": "0.2.0" }
+        { "name": "place", "since": "0.1.0", "number": 0, "identity": "07be42d9…" },
+        { "name": "cancel", "since": "0.1.0", "number": 1, "identity": "e25c7a10…" },
+        { "name": "track", "since": "0.2.0", "number": 2, "identity": "9d3f6b84…" }
+      ],
+      "additions": [
+        {
+          "path": "api::Status",
+          "place": "41b80e7d…",
+          "functions": [2],
+          "added": [{ "name": "Returned", "number": 3, "identity": "d6027fa9…" }]
+        }
       ]
     }
   ],

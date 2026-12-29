@@ -234,6 +234,8 @@ what to do with them. `comline inspect` shows them for the latest build.
 | line | per protocol: the release at which it last had a breaking change |
 | since | per function: the release it first appeared in, in its protocol |
 | number | per protocol (unique in the package) and per function (unique in its protocol): a `u16` wire number |
+| identity | per protocol and per function: what its number stands for |
+| additions | per protocol: the enum variants and errors its functions' calls gained since they were released |
 | shape hash | per protocol: a hash of what it puts on the wire |
 | parameter hash | per encoding: a hash of its name and parameters |
 
@@ -309,6 +311,55 @@ number out. It's optional: Comline numbers everything anyway.
 
 No envelope requires `@id`s today. An envelope whose profile demands explicit
 ids may require them.
+
+### Identity
+
+Two builds made from the same release can each add a function, and both
+functions get the next free number. An **identity** says what a number stands
+for, so that a handshake can tell the two apart. It's a blake3 hash, and only
+ever compared with the peer's for the same number.
+
+- **A protocol's** is a hash of the path its number was first released under.
+  A renamed namespace or protocol keeps it.
+- **A function's** is a hash of its name and what its calls carry, as the
+  [shape hash](#shape-hash) has them: arguments, return type, thrown errors,
+  `@provider`/`@consumer` and every declaration they reach. It's taken from the
+  first release that has the number under the protocol's current line, so a
+  compatible change made after that release keeps it. What such a change adds is
+  listed on its own, as [additions](#additions).
+- **What no release has yet** is identified by what the build declares.
+
+An identity is computed when asked for, not stored.
+
+### Additions
+
+After a function's identity is fixed, its calls can still gain two things that
+travel by a number:
+
+- a variant at the end of an enum, where the format writes a variant's position
+  (`comline.packed@1`);
+- an error the function can end with, which every official envelope sends by its
+  ordinal.
+
+Two builds can each give one number to a different variant or error, and the
+function's identity is the same in both. So each protocol also lists what was
+added, by **place**, which is one enum or one error:
+
+- the place, a hash that is the same in every version on this line, even when the
+  enum's schema is renamed;
+- the functions whose calls carry it;
+- each number added there, with an identity of its own: for a variant, a hash of
+  its name, and for an error, a hash of its name and what it holds.
+
+An enum's variants count as added when the first release whose calls carried the
+enum didn't have them. The list keeps what later releases added, for as long as
+the protocol's line stays: a build made from `0.1.0` can meet a `0.1.1` that added
+something else. A function that no release has isn't in the list, because its
+identity covers everything it carries.
+
+Nothing else needs to be listed. Where fields or variants travel by name, the
+name already says which one it is, and any other change to what a call carries
+moves the line.
 
 ### Releases only
 

@@ -78,10 +78,10 @@ confusing decode error partway through a real call. Capability bits are
 exchanged too, but a difference there is advisory.
 
 `comline.handshake@2` checks compatibility instead of identity. It compares each
-protocol's line, shape hash and wire numbers, so a newer consumer can still
-call an older provider. It's the default, with its companion envelope
-`comline.call@3`, which addresses calls by wire number: see
-[Handshakes](../../reference/wire/handshakes/index.md) and
+protocol's line, shape hash and wire numbers, and what each number stands for,
+so a newer consumer can still call an older provider. It's the default, with
+its companion envelope `comline.call@3`, which addresses calls by wire number:
+see [Handshakes](../../reference/wire/handshakes/index.md) and
 [Datagram envelopes](../../reference/wire/envelopes/index.md).
 
 A protocol talking to a peer that can't take part (a legacy service, say)
