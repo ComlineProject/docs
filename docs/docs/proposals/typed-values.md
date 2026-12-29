@@ -295,6 +295,10 @@ nothing on the wire minor.
   nothing, and add the function if people ask.
 - **`= default` for a struct.** Recommended: the same as `{}`, so an error if one of
   its fields has no default. It passes unchecked today.
+- **`= default` for an enum** is its first variant, so reordering the enum changes
+  the default, and nothing reports that today. Step 1 makes it matter.
+  [What an enum is](https://github.com/ComlineProject/docs/pull/307) proposes reporting it as a
+  changed default.
 - **Validators on a written value.** They run in generated code, not in the
   compiler. A constant that breaks its own struct's validator would only be found
   when it's sent. Recommended: say so in the guide, and check it at build time
