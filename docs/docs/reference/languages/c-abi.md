@@ -97,7 +97,7 @@ the wire.
 | `COMLINE_ERR_POISONED` | 22 | An earlier call on this handle panicked. Drop the handle. On wasm32 it is the whole instance, see [below](#wasm32-and-the-js-glue). |
 | `COMLINE_ERR_BUSY` | 23 | The request wasn't made: `max_waiting` calls already wait. Nothing written, no request id spent. Queueing is the host's choice. |
 | `COMLINE_ERR_REFUSED` | 25 | `comline.handshake@2` refused the connection, this side or the peer: `comline_connection_refusal` says why. It can leave a last message to send (`COMLINE_EVENT_SEND`); after that the connection is closed. |
-| `COMLINE_ERR_UNAVAILABLE` | 26 | `comline_connection_check_call`: the peer lacks the function, or the protocol was refused. |
+| `COMLINE_ERR_UNAVAILABLE` | 26 | `comline_connection_check_call`: the peer lacks the function as this end has it, or the protocol was refused. |
 
 Every call that takes a handle can also return `COMLINE_ERR_INVALID_ARGUMENT`
 (a null handle or pointer), `COMLINE_ERR_POISONED`, and `COMLINE_ERR_STATE` on a

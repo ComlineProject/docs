@@ -11,6 +11,8 @@ whole IR:
 - for each function: its **wire number**;
 - for each of those numbers: its **identity**, which says what the number
   stands for;
+- for each protocol: its **additions**, the enum variants and errors that its
+  functions' calls gained since the functions were released;
 - for each wire entry (format, envelope, the handshake itself): its
   **parameter hash**, which covers its name and parameters.
 
@@ -27,7 +29,11 @@ says how each of these is made.
 3. Where the two ends' identities of a number differ, it's two different
    protocols or functions, and each end lacks the other's. That happens when
    two builds of the same release each add one: both get the next free number.
-4. Per protocol both ends have:
+4. The same goes for [additions](../../versioning.md#additions). Where both ends
+   list one number at one place with different identities, one end would misread
+   the other, so each end lacks the functions that either lists for that place.
+   What only one end lists changes nothing.
+5. Per protocol both ends have:
    - **Lines differ:** the protocol broke between the two versions, so it's
      refused. A line moves at a major release from 1.0, and at a minor
      release while the package is 0.x.
@@ -35,7 +41,7 @@ says how each of these is made.
      what its version claims. `same_version_differs` decides.
    - **The consumer has functions the provider lacks**, by function number
      and identity: `newer_consumer` decides.
-5. A protocol only one end has is `unknown_protocol`, refused on its own.
+6. A protocol only one end has is `unknown_protocol`, refused on its own.
    A Hello lists what its end provides and calls, which can be fewer protocols
    than the package has ([below](#what-an-ends-hello-lists)).
 
@@ -148,9 +154,9 @@ sends its refusal and stops.
 
 Every message starts with `"CO"`, the version byte `02` and a type byte.
 Numbers and counts are shortest-form varints, a hash is 16 bytes (the
-first 128 bits of core's blake3 hash), an identity is 4 (the first 32 bits of
-its hash), and a release is three varints: major, minor, patch. Bytes after a
-message's last field make it malformed.
+first 128 bits of core's blake3 hash), an identity or a place is 4 (the first
+32 bits of its hash), and a release is three varints: major, minor, patch. Bytes
+after a message's last field make it malformed.
 
 **Hello** (type `01`):
 
@@ -160,7 +166,9 @@ message's last field make it malformed.
 | package id | 16 |
 | package version | a release, then the pre-release (`dev.2`): length varint + UTF-8, `00` for none |
 | wire | count, then each: kind (1: `00` format, `01` envelope, `02` handshake) + parameter hash (16), ascending |
-| protocols | count, then each: number, identity (4), line (a release), shape hash (16), functions (count, then each: number, identity (4), ascending by number), ascending by number |
+| protocols | count, then each, ascending by number: number, identity (4), line (a release), shape hash (16), functions, additions |
+| functions, per protocol | count, then each, ascending by number: number, identity (4) |
+| additions, per protocol | count, then each, ascending by place: place (4), functions (count, then their numbers, ascending), added (count, then each, ascending by number: number, identity (4)) |
 
 **Answer** (type `02`, from the responder under `offer`):
 
@@ -208,8 +216,8 @@ Stable: a code is never renumbered or reused.
 In the Rust runtime, a refusal is `RuntimeError::Refused { reason, side }`
 on both ends. After a successful handshake, `Negotiated::check_call`
 returns `RuntimeError::Unavailable` for a call the peer can't take, with its
-`cause`: the peer lacks the function (`PeerLacks`), the protocol isn't in the
-result (`NotListed`), or it was refused (`Refused(reason)`). `Negotiated::accepts` says whether a protocol is in the result and
+`cause`: the peer lacks the function as this end has it (`PeerLacks`), the protocol
+isn't in the result (`NotListed`), or it was refused (`Refused(reason)`). `Negotiated::accepts` says whether a protocol is in the result and
 not refused, and `Negotiated::check_provide` returns the same error for one a
 connection mustn't provide. `Hello::build(header, provided, called)` makes a
 Hello from the header and the two lists of protocols. In the TypeScript runtime
@@ -229,7 +237,9 @@ The `handshake-2` vectors in the specification's corpus
   never listed;
 - a number that stands for another protocol or another function at the other
   end (specification 0.29), and a Hello from before there were identities,
-  which is malformed.
+  which is malformed;
+- calls that gained another variant or error at the other end, more of them, or
+  none (specification 0.29).
 
 `comline.handshake@2`'s profile states `schema_agreement` and `wire_agreement`,
 proven by an accepted peer and by peers refused for a moved line, another
