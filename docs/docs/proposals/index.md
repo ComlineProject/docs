@@ -333,9 +333,9 @@ Whether "one of several shapes, with a tag" is a feature of `enum` or of
 
 #### [What an enum is](enums.md)
 
-A variant has a name and a number: assigned once and kept, as a function's is, or
-chosen with `@id`. What formats send, what a variant is in each language, and what
-editors show. *under discussion.*
+A variant has a name and a number, its position unless `@id` states it, so the
+schema file alone decides what is sent. When the build warns, what a variant is in
+each language, and what editors show. *under discussion.*
 
 #### [Bounds on types](type-bounds/index.md)
 

@@ -1,23 +1,24 @@
 # What an enum is
 
 Status: **under discussion** · Raised by
-[values of any type](https://github.com/ComlineProject/docs/pull/306) · Extends the wire numbers of
-[core#127](https://github.com/ComlineProject/core/issues/127) to enums
+[values of any type](https://github.com/ComlineProject/docs/pull/306) · Related:
+[core#126](https://github.com/ComlineProject/core/issues/126) (unions) and
+[core#127](https://github.com/ComlineProject/core/issues/127) (function ids)
 
 **The question:** an enum's variant has a name, and some formats send a number for
 it. Where does that number come from, can an author choose it, and what is a
 variant in each language?
 
-**Recommended:** a variant has a name and a number, by the
-[rules that protocols and functions already follow](../reference/versioning.md#number):
+**Recommended:** a variant has a name and a number, and the schema file alone says
+what both are.
 
-1. **[Every variant has a number](#1-every-variant-has-a-number).** Comline assigns
-   it, starting from its position, and it never changes once released.
-2. **[`@id` chooses it](#2-id-chooses-it),** for numbers someone else decided.
+1. **[The number is the position, unless `@id` states it](#1-the-number-is-the-position-unless-id-states-it).**
+2. **[The build says when a number changes](#2-the-build-says-when-a-number-changes),**
+   and offers to write the `@id`s that keep it.
 3. **[A variant is never an integer in a schema](#3-a-variant-is-never-an-integer-in-a-schema),**
    whatever a language makes of it.
-4. **[Editors always show the number](#4-editors-always-show-the-number),** and where
-   it comes from.
+4. **[Editors always show the number](#4-editors-always-show-the-number),** also when
+   it was inferred.
 
 None of this is built. Whether a variant can carry data is a separate question,
 in [Tagged unions](tagged-unions/index.md).
@@ -31,7 +32,7 @@ enum Language {
 }
 ```
 
-A variant is a name with no number of its own. What travels depends on the format:
+What travels depends on the format:
 
 | Format | Sends for `English` |
 |---|---|
@@ -39,49 +40,19 @@ A variant is a name with no number of its own. What travels depends on the forma
 | `comline.packed@1`, the default | `1`, its position counted from 0 |
 
 A position isn't written anywhere, so an edit can change it. Insert `French`
-between the two, and an old program reading `1` gets `English` where `French` was
-meant. Nothing fails: the value is just wrong. Comline reports the change as major,
-but it can't be avoided other than by adding at the end.
+between the two, and `English` goes from 1 to 2:
 
-`@id` on a variant is a syntax error today.
+- **On a connection,** nothing is misread, but the two versions can't talk. The
+  build reports a breaking change, and the default handshake refuses the older
+  program.
+- **Anywhere else,** such as a file, a queue or a protocol with
+  `@handshake = "none"`, an old program reads `French` as `English`, and nothing
+  says so.
 
-## 1. Every variant has a number
+The only way out is to add variants at the end. `@id` on a variant is a syntax
+error.
 
-Protocols and functions had this same problem, and it's solved for them: each gets
-a number that Comline assigns once and keeps in the version's facts. Variants get
-one by the same rules, unique in their enum:
-
-- **A first version numbers from 0,** in the order written. So a number starts as
-  the position.
-- **A release fixes it.** A variant that moves afterwards keeps its number.
-- **A new variant** gets the next number above every one the enum has ever had.
-- **A removed variant's number is never reused.**
-
-| | Position, before → after inserting `French` | Number, before → after |
-|---|---|---|
-| `Dutch` | 0 → 0 | 0 → 0 |
-| `French` | new: 1 | new: 2 |
-| `English` | **1 → 2** | 1 → 1 |
-
-An old program that receives `2` doesn't know it, and refuses it. No annotation is
-needed for this.
-
-### In formats
-
-A format says how it identifies a variant, in its `enum_variants` fact. A new value,
-`by_id`, sends the number, as `calls = by_id` does for functions:
-
-| `enum_variants` | Sends | Reordering is |
-|---|---|---|
-| `by_name` | the name | no change |
-| `by_index` | the position | major |
-| `by_id` (new) | the number | no change |
-
-**`comline.packed@1` keeps sending the position,** since a released format doesn't
-change its meaning. A `comline.packed@2` would send the number. Until a variant
-moves, the two write the same bytes for an enum with no `@id`.
-
-## 2. `@id` chooses it
+## 1. The number is the position, unless `@id` states it
 
 ```ids
 /// Minecraft's handshake sends 1, 2 or 3.
@@ -97,15 +68,59 @@ enum NextState {
 }
 ```
 
-- **It's for numbers someone else decided:** an existing protocol, a device, a C
-  header. An enum of your own doesn't need it.
-- **The rules are those of `@id` on a function:** 0 to 65535, unique in the enum,
-  and an id that belonged to another variant in an earlier release is refused.
-- **Only some variants can have one.** The others are assigned numbers that skip
-  the ids taken. They never count on from the variant above, as C's do.
-- **A packet format can require it,** as a packet envelope can for functions. A
-  format that sends the position or the name ignores it, and the build should warn
-  that it does.
+`@id` is for two cases: numbers someone else decided, as here, and an enum whose
+order should be free to change:
+
+```ids
+enum Language {
+    @id = 0
+    Dutch
+
+    @id = 2
+    French
+
+    @id = 1
+    English
+}
+```
+
+- **All the variants of an enum have an `@id`, or none do.** In a mix, a variant's
+  number would depend on its neighbours again. The error offers the next free
+  number for each one missing.
+- **Ids are 0 to 65535 and unique in the enum,** as a function's are in its
+  protocol.
+- **Writing the current positions as `@id`s changes nothing,** on the wire or in
+  generated code. From then on the order is free.
+
+### In formats
+
+**`comline.packed@1` sends the number.** That is the position for every enum
+without `@id`s, so no bytes change for a schema that exists today. No new format is
+needed either: before 1.0, a format may be
+[extended in place](../conduct/phases.md#early-days) when its vectors and every
+runtime change with it.
+
+Formats that send names aren't affected.
+
+## 2. The build says when a number changes
+
+Comline keeps every release, so a build can compare with the last one:
+
+| Since the last release | The build reports |
+|---|---|
+| a variant's number changed: it moved, or its `@id` was edited | major where a format sends numbers, a patch elsewhere |
+| a variant has a new name and the same number | major, naming both: a rename and a different variant in its place look the same |
+| a new variant has the number of one that an earlier release removed | a warning that names both |
+| variants were reordered, and all have `@id`s | nothing, unless a field uses `= default` |
+
+- **For a variant that moved, it offers the `@id`s that keep the old numbers.** It
+  never writes them by itself, which was
+  [decided for functions](https://github.com/ComlineProject/core/issues/127).
+- **The history only checks.** Without it, the numbers are still right. The build
+  just can't warn.
+- **`= default` means the first variant,** so reordering changes a default even
+  when no number moves. Today nothing reports it. It should count as a changed
+  default, which is a patch.
 
 ## 3. A variant is never an integer in a schema
 
@@ -146,54 +161,53 @@ typedef enum Language {
 #define FALLBACK LANGUAGE_ENGLISH
 ```
 
-- **The numbers are the variants' own,** so they're stable across releases, and
-  the same in every language that has them.
+- **These are the variants' own numbers,** the same ones a format sends. A variant
+  never has two.
 - **C accepts any `int` as a `Language`.** A decoder has to check what it reads.
   That's true of every enum field, not only of constants.
 - **`#define`, not `static const`:** C11 doesn't accept the second as a `case`.
 
 ## 4. Editors always show the number
 
-After a release, a variant's number can't be read off the schema: it may differ
-from the position, and nothing in the file says so. So the tooltip **always** shows
-both, also when they were inferred. Today, pointing at a variant shows nothing.
-
-An enum nobody numbered by hand:
+Counting lines to find a variant's number is easy to get wrong, so the tooltip
+**always** shows it, and where it comes from:
 
 > `Language::English`
 >
-> number **1**, assigned by Comline · position **2**
->
-> `comline.packed@1` sends the position, **2**
-
-A variant that isn't released yet:
-
-> `Language::French`
->
-> number **2**, assigned by Comline, may change until it's released · position **1**
->
-> `comline.packed@1` sends the position, **1**
-
-One with an `@id`:
+> number **1**, from its position
 
 > `NextState::Login`
 >
-> number **2**, from `@id` · position **1**
->
-> `comline.packed@2` sends the number, **2**
+> number **2**, from `@id`
 
-- **The third line appears when the package's format sends a number,** and says
-  which one. For a format that sends names there's nothing to say.
-- **The enum's own tooltip** lists the number beside each variant.
-- **Protocols and functions get the same,** as their numbers are just as invisible.
-- **Generated documentation** shows them too.
+- **The enum's own tooltip** lists the number beside each variant, and so does the
+  generated documentation.
+- **It needs no build and no history,** as the file says it all. So it's right while
+  typing, and for an enum of a dependency.
 
-Core already works the numbers out for a working tree without writing anything, for
-`comline generation`. The language server would ask the same function, so it can't
-disagree with a build.
+Today, pointing at a variant shows nothing. Showing the position needs nothing else
+on this page, so it can come first.
 
-**A first step needs none of the rest:** showing the position, which exists today and
-is what the default format sends.
+## Why not the rule functions have
+
+Protocols and functions get their numbers
+[another way](../reference/versioning.md#number): Comline assigns each one once,
+keeps it in the package's history, and never changes it after a release. An earlier
+draft of this page proposed that for enums too. Variants could then be reordered
+without writing any `@id`.
+
+Trying that rule with protocols and functions, on comline 0.2.0, showed why it
+doesn't suit enums:
+
+| Case | What happened | For an enum |
+|---|---|---|
+| The same source, generated without its `.comline/` | Two functions got each other's numbers. The default handshake accepted the connection, and calling `b` ran `c` | Worse: a value in a file has no handshake at all |
+| A protocol renamed in the same release that adds a function | Its functions were numbered again from their positions. Old calls can't reach them, since the protocol's own number is new | An enum has no number of its own, so old values would be misread |
+| `@id = 1` written after a release that gave 1 to another function | Refused | A released enum could never take on numbers someone else decided |
+| A declaration from a dependency | Its numbers are in the dependency's history, which a generator isn't given | A dependency's enum couldn't be encoded |
+
+**What the recommended rule costs instead:** to reorder an enum after a release, its
+author writes an `@id` on every variant.
 
 ## What it costs
 
@@ -201,10 +215,10 @@ is what the default format sends.
 |---|---|
 | Schema grammar | annotations on a variant, which [phases](phase-syntax/enum-and-annotations.md) (`@initial`) need too |
 | Frozen format | a new version, to keep a variant's annotations. `@open` on an enum needs the same ([core#155](https://github.com/ComlineProject/core/issues/155)) |
-| Version facts | each enum's numbers, and the retired ones |
-| Specification | `enum_variants = by_id`, and `comline.packed@2` with its vectors |
-| Generators and runtimes | the number in the encoding, and in enums of languages that have them |
-| Version comparison | a changed number is major under `by_id`, as it is for functions |
+| Version comparison | compares numbers instead of positions, and notices `= default` |
+| Size limits | a variant's largest size comes from the largest number, not from how many there are |
+| Specification | `comline.packed@1`'s definition, and vectors with `@id`s |
+| Generators and runtimes | the number in the packed encoding, and in enums of languages that have them |
 
 The new frozen format is worth sharing with
 [values of any type](https://github.com/ComlineProject/docs/pull/306), whose struct values need one
@@ -212,9 +226,7 @@ as well.
 
 ## Alternatives
 
-- **The position, unless `@id` states a number.** Simpler: the file says it all,
-  with no history to consult. But the silent shift stays for every enum without
-  `@id`, and enums would follow a different rule from functions.
+- **Numbers from the history,** as [above](#why-not-the-rule-functions-have).
 - **`Status = 1`,** as in C. Shorter, but it reads as if the variant were the
   integer, and it would be a second way to write what `@id` writes.
 - **Names only,** with no numbers. The packed format has to send something short, and
@@ -226,8 +238,8 @@ as well.
   shapes" is a `union`, the leaning in [Tagged unions](tagged-unions/index.md). If
   variants could carry data, a constant of an enum's type would be a struct with a
   tag in C, not an `int`.
-- **`comline.packed@2` as the default.** Recommended: yes, for new packages, once
-  the runtimes have it.
+- **Union members and errors** are sent by position too, with the same problem.
+  Recommended: the same rule, decided together with tagged unions.
 - **Negative and larger numbers.** A C header may have `-1`, or values above 65535.
   Recommended: keep to functions' range until someone needs more.
 - **Flags** (`READ | WRITE`). A set of variants is a different type from one variant.
