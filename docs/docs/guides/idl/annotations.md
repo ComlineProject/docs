@@ -35,7 +35,7 @@ build.
 |---|---|---|---|
 | `@validators` | a field, a `type` alias | runs named checks on the value | [Validators](validator.md#using-one-validators) |
 | `@max_depth` | a struct | how deeply a struct that can contain itself nests | [`@max_depth`](#max_depth) |
-| `@deprecated` | a struct, a `type` alias | warns wherever it's used; the value is `true` or a message | [Types](types.md#type-aliases) |
+| `@deprecated` | a struct, an error, a protocol, a `type` alias, a field, a function | shown in the generated documentation; using a deprecated struct or alias is a warning too. The value is `true` or a message | [Types](types.md#type-aliases) |
 | `@settings` | any declaration | applies a named settings preset | [Settings](settings.md#named-presets-settings) |
 | `@envelope` | a protocol | how calls are framed on the wire | [Protocols](protocol.md#annotations) |
 | `@handshake` | a protocol | what runs before the first call, with [its parameters](../../reference/wire/handshakes/comline.handshake@2.md#parameters) if it takes any | [Protocols](protocol.md#annotations) |
@@ -49,8 +49,15 @@ build.
 [settings](settings.md#the-built-in-default), since each changes what peers
 can rely on.
 
-Any other `@key` is allowed and kept in the frozen schema, so a tool of your
-own can read it. Comline doesn't check it.
+Any other `@key` fails the build too, so a misspelled annotation can't go
+unnoticed:
+
+```text
+[annotations::unknown] Error: there is no annotation `@timout_ms`
+    Help: did you mean `@timeout_ms`?
+```
+
+A package can't declare annotations of its own yet.
 
 ## `@max_depth`
 
