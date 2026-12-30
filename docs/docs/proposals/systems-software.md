@@ -203,7 +203,8 @@ format from what Comline has. When 3 is taken up, it likely starts from
 
 ## Phasing
 
-1. **[IPC](ipc.md):** transports, handles, peer identity, peer death. Use 1.
+1. **[IPC](ipc.md):** transports, handles, peer identity, peer death. Use 1,
+   which IPC is [proven against first](ipc.md#first-use-user-space-drivers).
 2. **Target constraints,** with `no_std` generated code
    (comline-rust#83) as the first target.
 3. **The exact-layout format.** Use 2.

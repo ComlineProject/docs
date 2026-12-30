@@ -1,7 +1,8 @@
 # IPC
 
 Status: **draft** · Handles are typed, one type per kind (decided
-2026-11-02) · Builds on [Transports](transports.md) and
+2026-11-02), with `read` and `write` rights (decided 2026-12-26) · First use:
+[user-space drivers](#first-use-user-space-drivers) · Builds on [Transports](transports.md) and
 [Connections](connections.md) · Handles answer part of the open
 [capabilities design](https://github.com/ComlineProject/docs/issues/98) · The
 first step of [Comline for systems software](systems-software.md) ·
@@ -37,6 +38,90 @@ Where things stand:
 | A peer that dies | noticed by a timeout | **reported by the OS** at once |
 | Versions | independent deployments | often shipped together, but partial updates still mix versions |
 | Latency | milliseconds | microseconds: per-call overhead dominates |
+
+### What a call costs
+
+One round trip of a small call (a 23-byte struct, echoed) between two Linux
+processes, with the Rust runtime, `comline.call@2` and `comline.packed@1`.
+Measured once on 2026-12-26, on a desktop in use (i7-6700K), with test
+transports except for TCP. Read them as orders of magnitude, not as a benchmark:
+
+| | Median |
+|---|---|
+| Comline's own work, both ends, no OS | 0.4 µs |
+| A Unix socket, without Comline | 13 to 14 µs |
+| Comline over a Unix socket | 16 to 18 µs |
+| Comline over TCP loopback | 32 to 34 µs |
+| Comline over shared memory, sleeping until woken | 11 µs |
+| Comline over shared memory, busy-waiting | 0.4 µs |
+
+Waking the other process is most of the cost. So a shared-memory ring gains
+little by itself: it pays off when a side busy-waits, or when one wake-up
+covers many calls.
+
+## First use: user-space drivers
+
+Decided 2026-12-26: the first use IPC is designed and proven against is a
+**user-space driver and its clients**. This is use 1 of
+[Comline for systems software](systems-software.md). Comline describes the
+boundary between the driver and its clients. The driver's other side, the
+hardware (VFIO, libusb, registers), stays hand-written.
+
+The rest of this section is proposed, for Linux first.
+
+### Calls for control, shared memory for data
+
+The driver hands its buffers over once. After that, calls only say which buffer
+is meant:
+
+```ids
+protocol Camera {
+    function start(width: u32, height: u32) -> bool;
+    /// Every frame buffer, in one region the client can only read.
+    function buffers() -> memory(read)[max 33554432];
+    /// Gives a buffer back to the driver.
+    function release(buffer: u32);
+}
+
+@provider = Client
+protocol CameraEvents {
+    function frame_ready(buffer: u32, length: u32, sequence: u64);
+}
+```
+
+- **Backpressure comes from the buffers.** Their number is fixed, and the
+  driver can't announce a frame until one is free, so a slow client can't make
+  a queue grow. This needs no streams.
+- **Events with no buffer,** such as key presses, still need a limit on the
+  queue and a rule for what happens when it's full.
+- **What it suits:** at tens of microseconds per round trip, cameras, input,
+  sensors, serial and most USB devices. Fast storage and networking need many
+  operations per wake-up.
+- **The client's indices are untrusted.** The driver checks that a released
+  buffer exists and is one that client holds.
+
+### What a driver needs
+
+| Need | What it asks |
+|---|---|
+| **A client dies** | the driver takes its buffers back, but reuses one only once the device has stopped using it |
+| **The driver restarts** | clients reconnect, and ask for the buffers again: the old region belongs to the old driver |
+| **Several clients** | one slow call mustn't hold up the others. A blocking `Connection` handles one request at a time, so this is the async driver, with a limit on its send queue, which has none today |
+| **Cancellation** | a call waiting on the device can be given up, and the driver told. Not designed yet |
+| **Who may open the device** | the [identity the OS reports](#who-the-peer-is), checked before any call is served |
+
+### Order of work
+
+1. **`unix-stream@1`,** once framing works over any byte stream
+   ([runtime#149](https://github.com/ComlineProject/runtime/issues/149)).
+2. **Peer identity and peer death.**
+3. **`memory` and `file` handles,** with their rights. The runtime's `Transport`
+   sends and receives only bytes, so its interface changes.
+4. **A simulated camera driver,** so CI covers crashes and buffer reuse without
+   hardware.
+5. **A driver for one real USB device.**
+
+`remote`, `receiver`, D-Bus and the shared-memory ring come after.
 
 ## IPC transports
 
@@ -128,7 +213,9 @@ map but not execute. It matters most for handing a sandboxed process a
 **read-only** view of a buffer or a file. Some systems attach rights to every
 handle (Zircon: read, write, map, duplicate; Mach: send and receive rights).
 
-Open, to be settled after the rest of IPC:
+**Decided 2026-12-26: R2,** `read` and `write`, designed together with handles.
+Adding rights later would tighten existing protocols, a breaking change, and
+read-only sharing is the real security need.
 
 | | Option | Trade-off |
 |---|---|---|
@@ -136,9 +223,12 @@ Open, to be settled after the rest of IPC:
 | **R2** | a small portable set in the schema (`read`, `write`), as in `memory(read)` | the sender drops extra rights before sending, and the decoder verifies them. Every platform can express read and write: a file's open mode and sealed shared memory (`memfd` seals) on Linux, access masks on Windows, rights on Zircon |
 | **R3** | each platform's full set of rights | the most precise, but not portable |
 
-Adding rights later tightens existing protocols, a breaking change, so it's
-best settled before 1.0. If rights come, R2 is the recommendation: read-only
-sharing is the real security need, and its small set works everywhere.
+**A right binds the receiver, not the sender.** `memory(read)` stops the receiver
+from writing. The sender may still write, as a driver filling its buffers does,
+so a read-only region can still change while it's being read
+([Zero copy](#zero-copy)).
+
+What a handle allows when its type states no right is open.
 
 ## Envelopes
 
@@ -250,7 +340,8 @@ by_binding`. They also need values Part 1 doesn't have (below).
 ### A shared-memory ring
 
 `memory-ring@1` carries frames in its slots. `comline.call@4`'s frames fit
-unchanged, and its fixed header can be read in place in shared memory.
+unchanged. The peer can write to a slot at any time, so a receiver copies a
+frame out before checking it ([Zero copy](#zero-copy)).
 
 Handles can't cross the ring, so a frame carrying handles goes over the side
 channel, and two channels lose the order between them.
@@ -283,10 +374,10 @@ way to say so.
 
 **D-Bus is the first platform envelope** (decided 2026-11-14). It brings
 `errors = by_name`, `handles = counted` with a `handles_per_frame` limit, and
-**instances**, through object paths. Instances are therefore the next design
-this needs, and no longer deferred: how a schema or a connection says which
-object a call addresses, and how generated code serves several objects of one
-protocol.
+**instances**, through object paths. D-Bus comes after Comline to Comline is
+proven over Unix sockets (decided 2026-12-26), and instances are the design it
+needs: how a schema or a connection says which object a call addresses, and how
+generated code serves several objects of one protocol.
 
 ## Who the peer is
 
@@ -321,6 +412,26 @@ A `memory` handle shares a region; reading a value **in place** in it needs a
 memory layout both sides agree on byte for byte. That's the exact-layout format
 in [Comline for systems software](systems-software.md#an-exact-layout-format).
 
+**Decided 2026-12-26: a value is never checked in memory the peer can still
+change.** The peer could change it after the check: text that was valid UTF-8
+stops being so while a Rust `&str` still points at it. So:
+
+| Memory | How it's read |
+|---|---|
+| **sealed against writing,** checked on arrival | typed values in place |
+| **anything else** | as raw bytes, copied out before they're decoded or checked |
+
+- **Reused buffers can't be sealed.** A driver, or its device, keeps writing to
+  them, so they're the second kind. For a frame of pixels, raw bytes are what
+  the client wants anyway.
+- **On Linux,** `F_SEAL_WRITE` seals a `memfd` against all writing.
+  `F_SEAL_FUTURE_WRITE` only stops new writers, and the sender's existing
+  mapping keeps working: right for `memory(read)`, not enough to read typed
+  values in place.
+- **The size must be fixed too.** Reading a mapping past the end of a region
+  the peer has shrunk raises `SIGBUS`, which kills the process by default, so a
+  `memfd` is also sealed against shrinking (`F_SEAL_SHRINK`).
+
 ## Prior art
 
 | System | What to learn |
@@ -336,9 +447,15 @@ in [Comline for systems software](systems-software.md#an-exact-layout-format).
 
 - ~~**Handles**~~: decided, H2. The spellings (`file`, `memory`, `channel`,
   `remote P`, `receiver P`) are as proposed.
-- **Rights** on handles: R1, R2 or R3 ([above](#rights)), settled later.
+- ~~**Rights** on handles~~: decided, R2 ([above](#rights)). Open: what a handle
+  allows when its type states no right.
+- **Cancellation:** how a caller gives up a call and the provider learns of it
+  ([above](#what-a-driver-needs)).
+- **Events with no buffer:** the queue's limit, and what happens when it's full
+  ([above](#calls-for-control-shared-memory-for-data)).
 - **Which platform IPCs** get official profiles: D-Bus first (decided
-  2026-11-14, [above](#facts-ipc-adds)); the order after it is open.
+  2026-11-14, [above](#facts-ipc-adds)), once Comline to Comline is proven over
+  Unix sockets (decided 2026-12-26); the order after it is open.
 - **A shared-memory ring** of Comline's own, and its side channel for peer
   death.
 - **Requiring a peer identity check:** how a protocol states it.
@@ -349,4 +466,4 @@ in [Comline for systems software](systems-software.md#an-exact-layout-format).
 - ~~**The ring's order**~~: decided, a marker in the ring
   ([above](#a-shared-memory-ring)).
 - **Instances:** how a call addresses one of several objects serving a
-  protocol. Needed for D-Bus, so it's next ([above](#facts-ipc-adds)).
+  protocol. Needed for D-Bus, so it comes with it ([above](#facts-ipc-adds)).
