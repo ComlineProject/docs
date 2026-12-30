@@ -269,6 +269,7 @@ nav:
       - 'Proposal A': 'proposals/tagged-unions/union-declaration.md'
       - 'Proposal B': 'proposals/tagged-unions/enum-variants.md'
       - 'Proposal C': 'proposals/tagged-unions/both.md'
+    - What an enum is: 'proposals/enums.md'
     - Bounds on types:
       - 'proposals/type-bounds/index.md'
       - 'How bounds work': 'proposals/type-bounds/model.md'

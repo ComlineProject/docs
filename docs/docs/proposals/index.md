@@ -348,6 +348,12 @@ Whether "one of several shapes, with a tag" is a feature of `enum` or of
   as in Rust and Swift.
 - [Proposal C — both](tagged-unions/both.md).
 
+#### [What an enum is](enums.md)
+
+A variant has a name and a number, its position unless `@id` states it, so the
+schema file alone decides what is sent. When the build warns, what a variant is in
+each language, and what editors show. *under discussion.*
+
 #### [Bounds on types](type-bounds/index.md)
 
 How a size limit is written on a type (`Order[max 100]`, a string of at most 64
