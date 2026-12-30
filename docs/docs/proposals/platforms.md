@@ -324,8 +324,9 @@ nested. At its largest that's 2 MB, so it fits. Both limits apply:
   nothing there.
 - **Changing it changes the type,** so it's a breaking change, as with any
   maximum.
-- **The IR format doesn't change.** The frozen schema already keeps annotations it
-  doesn't know: `@max_total = 1000` builds today, and nothing reads it.
+- **The IR format doesn't change.** A frozen schema keeps `@max_total` as it keeps any
+  other annotation. Until core knows it, writing it is an error
+  ([core#431](https://github.com/ComlineProject/core/pull/431)).
 
 The error suggests the largest total that fits:
 
