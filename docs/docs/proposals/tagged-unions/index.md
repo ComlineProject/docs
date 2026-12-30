@@ -27,7 +27,7 @@ Three proposals answer the question, written to the same shape. Tracked in
 
 | | Shape | In one line |
 |---|---|---|
-| [Proposal A](union-declaration.md) | `union EntityAction { attack: Attack … }` | a `union` declaration; members written like struct fields, tagged with `@id` |
+| [Proposal A](union-declaration.md) | `union EntityAction { Attack: Attack … }` | a `union` declaration; members written like struct fields, tagged with `@id` |
 | [Proposal B](enum-variants.md) | `enum EntityAction { Attack(target: u32) … }` | enum variants carry data, as in Rust and Swift |
 | [Proposal C](both.md) | both of the above | `union` for "one of these types", enums that may carry data |
 
@@ -54,6 +54,12 @@ All three share:
   with the same caveat as enum variants. `@open` applies to unions too,
   generating an `Unknown` case
   ([schema compatibility](../schema-compatibility.md#enums)).
+
+[Errors](../errors.md) use the same syntax for their variants, each with an
+optional message. Agreed with them on 2026-12-24, whichever proposal is chosen:
+
+- A member is on one line, `Interact(target: u32, hand: Hand)`.
+- It starts with a capital, as an enum's variants do.
 
 ## Open, whichever is chosen
 

@@ -13,9 +13,9 @@ best for.
 ```ids
 union Value {
     @id = 0
-    text: string
+    Text: string
     @id = 1
-    number: s64
+    Number: s64
 }
 
 enum EntityAction {

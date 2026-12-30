@@ -359,6 +359,10 @@ the wire for debuggability and for envelopes that are name-oriented (JSON-RPC);
 
 #### Error grouping — **decided**
 
+> [Errors](../proposals/errors.md) proposes one error per function, with its
+> variants inside, which would replace the two enums below and the numbering by
+> position. Under discussion.
+
 **Generated types.**
 
 - **Per-function schema-error enum** — `<Proto><Fn>Error`, one variant per `! E`
