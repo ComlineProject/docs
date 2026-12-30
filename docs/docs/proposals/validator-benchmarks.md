@@ -35,6 +35,10 @@ Where things stand:
 
 ### What is measured
 
+[Validator checks](validator-checks.md#decoding-stops-at-the-first-failure)
+proposes that decoding always stops at the first failure, which would leave one
+case where `"first"` and `"collect"` are two below.
+
 Every case runs against a baseline, the same value decoded with validation
 off, so the result is the cost validation adds.
 
