@@ -211,7 +211,7 @@ shop-server · process 4242 · running · 3 connections
 ```
 
 - **A release build** records on the connections that are
-  [given `FromEnv`](../../../languages/rust/connections.md#following-a-running-program),
+  [given `FromEnv`](../../../languages/rust/observing.md#following-a-running-program),
   which costs next to nothing when nobody asks for a trace. In a debug build, that's
   only needed where a connection has an observer of its own.
 - **Names come from the package here,** or `--path`'s: the version the program was built
