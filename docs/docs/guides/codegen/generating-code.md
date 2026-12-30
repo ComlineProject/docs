@@ -154,8 +154,23 @@ every declared language worked. `comline package build` never writes the entry.
 - **It's part of the package.** Naming another generator calls for a **patch**
   release, and whoever [pins the package by hash](../packages/index.md#dependencies)
   pins it again.
-- **It isn't an instruction.** It says what the author ran. `comline generation` still
-  uses the generator that's installed, or the one `comline.toml` names.
+- **It's the default, not an order.** `comline generation` uses the generator the
+  package names, and offers to install it when it's missing. A consumer can
+  [name another](../../reference/package/user-configuration.md#generator) in
+  `comline.toml`.
+
+One generator generates a package and its dependencies, and each of them may name
+its own:
+
+| The packages name | `comline generation` uses |
+|---|---|
+| nothing | the installed generator, Comline's own first |
+| versions of one generator | the newest of those versions |
+| different generators | none: it stops, and `comline.toml` has to name one |
+
+Each package that was proven with another file than the one that ran is listed in a
+warning: what it guarantees doesn't cover that output. `comline config show` says
+which generator a target gets.
 
 ### Raising the version in `comline.toml`
 
