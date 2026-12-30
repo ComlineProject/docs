@@ -37,6 +37,10 @@ every package on it.
   [release](https://github.com/ComlineProject/comline-rust/releases) and add that
   file. A file can have any name, so it's [unsafe](#unsafe-components) until you
   trust it, at the hash that the release's `.json` states.
+- **A package can name the version** it was
+  [proven with](../../../guides/codegen/generating-code.md#naming-the-generator).
+  `generation` then needs exactly that one, and doesn't use another installed version
+  in its place unless `comline.toml` says so.
 - **To update** what's installed, run `comline component update`.
 - **Someone else's** needs `--from <repository>`, and is
   [unsafe](#unsafe-components) until you trust it.

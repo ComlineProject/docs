@@ -191,10 +191,11 @@ export function provideServices(conn: Connection, services: Services): void { /*
 
 export async function accept(transport: Transport, services: Services): Promise<Connection> {
     const agreed = handshake(providedEntries(SERVICES_HELLO, services), Object.values(CLIENT_SERVICES_HELLO));
-    const conn = await Connection.accept(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed);
-    conn.extensions.set(agreed.negotiated!);
-    provideServices(conn, services);
-    return conn;
+    // Provided before the peer's first call is read, which can already be waiting.
+    return await Connection.accept(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed, (conn) => {
+        conn.extensions.set(agreed.negotiated!);
+        provideServices(conn, services);
+    });
 }
 
 /** {@link accept}, then serve every call until the peer leaves. */
@@ -268,7 +269,7 @@ you call: the `…ParamsLayout` constants, the `…_CALLS` tables, the Hello ent
 (`SERVICES_HELLO`, `CLIENT_SERVICES_HELLO`), and the
 dispatchers (`provideServices` builds them, so you don't name one). With
 `comline.call@2` and `comline.handshake@1`, the comment is the same, `accept` and `connect`
-call `Connection.accept(transport, Format, CONNECTION_IR_HASH)` without a
+call `Connection.accept` and `Connection.connect` without an envelope or a
 handshake of their own, and there is no `checkCall`.
 
 It differs from a client and server in three ways:
@@ -303,18 +304,28 @@ import { handshake, SERVICES_HELLO, CLIENT_SERVICES_HELLO } from "./generated/co
 
 // The side that accepts provides `Chat` and calls `Events`: its Hello lists those two.
 const agreed = handshake([SERVICES_HELLO.chat], [CLIENT_SERVICES_HELLO.events]);
-const server = await Connection.accept(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed);
-server.extensions.set(agreed.negotiated!);
-new ChatDispatcher(chatImpl).provideOn(server);
+const server = await Connection.accept(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), agreed, (conn) => {
+    conn.extensions.set(agreed.negotiated!);
+    new ChatDispatcher(chatImpl).provideOn(conn);
+});
 
 // The side that dials.
-const client = await Connection.connect(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), handshake([CLIENT_SERVICES_HELLO.events], [SERVICES_HELLO.chat]));
-new EventsDispatcher(eventsImpl).provideOn(client);
+const dialled = handshake([CLIENT_SERVICES_HELLO.events], [SERVICES_HELLO.chat]);
+const client = await Connection.connect(transport, Format, CONNECTION_IR_HASH, new Call3Envelope(), dialled, (conn) => {
+    conn.extensions.set(dialled.negotiated!);
+    new EventsDispatcher(eventsImpl).provideOn(conn);
+});
 const sent = await new ChatSender(client).send({ n: 3 });
 
 // The server calls the client on its own.
 await new EventsSender(server).shown({ n: 7 });
 ```
+
+Provide in the function given last: it runs once the handshake is done, and before
+the peer's first call is handled. That call can already be waiting by the time
+`accept` or `connect` resolves, and with nothing provided yet it's answered with
+a fault. A runtime from before the generator's 0.2.0 doesn't take that function,
+and never runs it.
 
 `handshake(provided, called)` builds the Hello from the entries of the protocols
 this end provides and the ones it calls, so a connection wired by hand lists
@@ -322,14 +333,15 @@ what you tell it to. `Connection.provide`, and so `provideOn`, throws
 `unavailable` for a protocol the `comline.handshake@2` handshake didn't accept, one this
 end's Hello didn't list or the peer refused.
 The package's `accept` and `connect` keep what `comline.handshake@2` agreed in the
-connection's [extensions](extensions.md#what-the-generated-code-keeps-there), as the `server.extensions.set(…)` line does, for
+connection's [extensions](extensions.md#what-the-generated-code-keeps-there), as the `conn.extensions.set(…)` lines do, for
 `negotiated` and `warnings` to read and for each sender to check before it
 calls. A connection opened without it has nothing to check against for calls,
 and every call goes. With no Hello at all (`comline.handshake@1`, `none`), `provide` takes
 any protocol. On `comline.call@2` and `comline.handshake@1` there's nothing to keep, and
-`Connection.accept(transport, Format, CONNECTION_IR_HASH)` is all of it.
+the envelope and handshake are the defaults:
+`Connection.accept(transport, Format, CONNECTION_IR_HASH, undefined, undefined, (conn) => …)`.
 
-A connection starts reading as soon as it's made, and `closed` resolves when
+A connection starts reading as soon as its handshake is done, and `closed` resolves when
 the transport closes. Calls still waiting then reject with a `transport`
 error. A request to a protocol this side doesn't provide is answered with a
 fault.
@@ -345,8 +357,12 @@ do, with a `JsonCodec`); the rest of this page is unchanged:
 ```ts
 import { Connection, JsonCodec, JsonRpcConnectionEnvelope } from "@comline/runtime";
 
-const server = await Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope());
-const client = await Connection.connect(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope());
+const server = await Connection.accept(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope(), undefined, (conn) => {
+    new ChatDispatcher(chatImpl).provideOn(conn);
+});
+const client = await Connection.connect(transport, new JsonCodec(), CONNECTION_IR_HASH, new JsonRpcConnectionEnvelope(), undefined, (conn) => {
+    new EventsDispatcher(eventsImpl).provideOn(conn);
+});
 ```
 
 - **Each call table holds method names:** `["send"]`, or under

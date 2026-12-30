@@ -48,11 +48,12 @@ on the connection.
 ### Messages
 
 Every message starts with `"CO"`, the version byte `03`, and a type byte.
-Numbers and counts are shortest-form varints, and a hash is 16 bytes (the
-first 128 bits of core's blake3 hash). A release is three varints (major,
-minor, patch), and a package version is a release followed by its pre-release
-(length varint and UTF-8, or `00` for none). Bytes after a message's last
-field make it malformed.
+Numbers and counts are shortest-form varints, a hash is 16 bytes (the
+first 128 bits of core's blake3 hash), and an
+[identity](../../reference/versioning.md#identity) or a place is 4 (the first 32 bits of
+its hash). A release is three varints (major, minor, patch), and a package
+version is a release followed by its pre-release (length varint and UTF-8, or
+`00` for none). Bytes after a message's last field make it malformed.
 
 **Hello** (type `01`):
 
@@ -61,7 +62,7 @@ field make it malformed.
 | `exchange` | 1: `00` offer, `01` symmetric |
 | wire | the connection's format, envelope and handshake: count, then each kind (1: `00` format, `01` envelope, `02` handshake) and parameter hash (16), ascending |
 | packages | count, then each: package id (16), package version, protocols; ascending by package id |
-| protocols, per package | count, then each: wire number, line (a release), shape hash (16), function numbers (count, then numbers, ascending); ascending by wire number |
+| protocols, per package | count, then each as in [`comline.handshake@2`](../../reference/wire/handshakes/comline.handshake@2.md#messages): wire number, identity (4), line (a release), shape hash (16), functions, additions; ascending by wire number |
 
 **Answer** (type `02`, from the responder under `offer`):
 
@@ -105,7 +106,8 @@ counting across packages in order.
    refused, `handshake_version`.
 2. Different wire entries, by parameter hash: refused, `wire_mismatch`.
 3. Per package both ends list, and per protocol of it both have, comparing
-   **that package's** versions:
+   **that package's** versions. A number whose identities differ is two
+   different things, as in `comline.handshake@2`:
    - the lines differ: the protocol is refused, `line_mismatch`;
    - same package version but a different shape hash: `same_version_differs`
      decides;

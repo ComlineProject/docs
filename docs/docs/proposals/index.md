@@ -282,7 +282,8 @@ addressed):
 
 - [IPC](ipc.md): interfaces between processes on one machine: IPC transports,
   typed handles (files, shared memory, endpoints to call or serve), the peer's
-  identity as the OS reports it, and peers that die. *draft.*
+  identity as the OS reports it, and peers that die. Proven first against
+  user-space drivers. *draft.*
 - [Comline for systems software](systems-software.md): drivers and kernel
   interfaces. User-space drivers first through IPC; then an exact-layout
   format and target constraints (no allocation, no floating point, no
@@ -319,6 +320,13 @@ How phases are written. Two competing proposals:
 - [Proposal B — a `phase` block](phase-syntax/phase-block.md): a new
   declaration lists each phase in one place. *rejected: a new construct and a
   second table.*
+
+#### [Values of any type](typed-values.md)
+
+Writing an enum's variant, a struct or a list wherever a value of that type is
+expected: a field's default, a constant, an annotation and `config.idp`. In four
+steps, starting with defaults, which generated code ignores today.
+*under discussion.*
 
 #### [Tagged unions](tagged-unions/index.md)
 

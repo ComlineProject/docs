@@ -63,6 +63,15 @@ nav:
       - Envelope & format: 'languages/typescript/envelope-and-format.md'
 
     - C: 'languages/c/index.md'
+
+  - Recipes:
+    - Overview: 'recipes/index.md'
+    - Environments:
+      - 'recipes/environments/index.md'
+    - Integrations:
+      - 'recipes/integrations/index.md'
+    - Patterns:
+      - 'recipes/patterns/index.md'
   
   - Developer Guides:
     - 'developer/index.md'
@@ -252,6 +261,7 @@ nav:
       - 'proposals/phase-syntax/index.md'
       - 'Proposal A': 'proposals/phase-syntax/enum-and-annotations.md'
       - 'Proposal B': 'proposals/phase-syntax/phase-block.md'
+    - Values of any type: 'proposals/typed-values.md'
     - Tagged unions:
       - 'proposals/tagged-unions/index.md'
       - 'Proposal A': 'proposals/tagged-unions/union-declaration.md'
