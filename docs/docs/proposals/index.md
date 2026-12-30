@@ -196,7 +196,7 @@ to [core#277](https://github.com/ComlineProject/core/issues/277) and
 What a compiled schema stores for a type in another schema: which package it's in, and the path inside that package,
 instead of one text whose first word can be either a folder or a dependency. A schema can then be named like a
 dependency, and what else the dependency graph holds never renames a package's schemas or stops its build. In generated
-code, inlined dependencies go under `deps`. *under discussion; two points agreed 2026-12-25, nothing built.*
+code, inlined dependencies go under `deps`. Part of IR format 4. ***accepted*** 2026-12-31, nothing built.
 
 ### Connections
 

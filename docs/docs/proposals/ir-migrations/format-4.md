@@ -29,6 +29,10 @@ Format 3 freezes what core worked out as a **set**, and where it was written:
 Format 4 freezes, per the decision, **(guarantee, scope path, chain to each cause, reason)**, so that a comparison sees
 narrowing and widening and an acknowledgement is pinned to what it covered.
 
+Format 4 also stores each name as [a package and a path](../use-paths-and-groups/package-and-path.md), with the
+package each schema came from. That was decided on 2026-12-31, and its step is on
+[that page](../use-paths-and-groups/package-and-path.md#from-format-3).
+
 ## The step
 
 | Item | In format 3 | In format 4 | What `up` writes |

@@ -1,9 +1,8 @@
 # A name is a package and a path
 
-Status: **under discussion** · two points [agreed](#agreed) 2026-12-25, nothing
-built · Follows up on [provenance](provenance.md), and
-[revises](#what-it-revises) four decisions · Changes the frozen IR, together
-with [format 4](../ir-migrations/format-4.md) or right after it
+Status: **accepted** · [decided](#decided) 2026-12-31, nothing built · Follows up
+on [provenance](provenance.md), and [revises](#what-it-revises) four decisions ·
+Changes the frozen IR, as part of [format 4](../ir-migrations/format-4.md)
 
 **The question:** a compiled schema names types in other schemas. What does it
 have to store, so that a name means the same to everyone who reads it, and
@@ -74,7 +73,7 @@ And some rules are only there so that the guess comes out right:
 - If this package gives `base` the name `units`, a dependency that uses `base`
   can't have a folder `units` of its own.
 
-## Agreed
+## Decided
 
 On 2026-12-25:
 
@@ -83,7 +82,21 @@ On 2026-12-25:
 2. **Generated code has no `package` in its paths.** The package's own modules
    stay where they are, and a dependency's get a place of their own.
 
-The rest of this page is how that could work.
+On 2026-12-31:
+
+1. **A compiled name stores the package and the path separately,** as described
+   below. The four decisions that this [revises](#what-it-revises) change with it.
+2. **Inlined dependencies go under `deps`.** Linked crates are already written to
+   a folder with that name.
+3. **Two different packages with the same name can't both be inlined,** since both
+   would be `crate::deps::base`. Only inlining refuses that, and the error says to
+   link them. TypeScript can't link yet, so there it has no way around it for now.
+4. **It's part of format 4,** together with provenance
+   ([core#319](https://github.com/ComlineProject/core/issues/319)).
+5. **The old paths of inlined code stop working at once,** since nothing is stable
+   before 1.0.
+
+The rest of this page is how that works.
 
 ## A name has two parts
 
@@ -185,8 +198,8 @@ paths once, and a package with a `deps` directly in `src` has to rename it.
 - **Going back down needs today's rewriting.** Format 3 holds a dependency's
   schemas a second time, under this package's names, so the step has to keep a
   frozen copy of the code that writes them.
-- **It belongs in the same format as provenance.** Otherwise every stored name
-  changes twice, and provenance per schema is built only to be replaced.
+- **It's in the same format as provenance.** Otherwise every stored name would
+  change twice, and provenance per schema would be built only to be replaced.
 
 ## What it revises
 
@@ -203,7 +216,7 @@ got 11 of 19 test packages wrong.
 
 ## Other ways
 
-- **Provenance per schema, and nothing more.** That's what is accepted now. It
+- **Provenance per schema, and nothing more.** That's what was accepted before. It
   fixes the first row of [the table](#what-goes-wrong). The names inside a
   schema are still guessed.
 - **`package::` in front of the package's own names, only where they clash.**
@@ -218,18 +231,6 @@ got 11 of 19 test packages wrong.
   stored schema without looking up what each `id` stands for.
 - **`deps` only where names clash.** Then a new dependency moves modules, which
   is the same mistake again, in generated code.
-
-## Open questions
-
-1. **What if two different packages called `base` are both inlined?** Both would
-   be `crate::deps::base`. Proposed: only inlining refuses that, and says to
-   link them. TypeScript can't link yet, though.
-2. **Is `deps` the right word?** It's proposed because linked crates are already
-   written to a folder with that name.
-3. **Which format?** Proposed: the one that gets provenance, whether that's 4 or
-   5.
-4. **Do the old paths of inlined code keep working for a while?** Proposed: no,
-   since nothing is stable before 1.0.
 
 ## Rollout
 
