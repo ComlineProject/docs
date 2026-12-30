@@ -1,6 +1,9 @@
 # Config keys as language items
 
-Status: **under discussion** · Raised by
+Status: **implemented** 2026-12-30 in [core#437](https://github.com/ComlineProject/core/pull/437),
+[core#438](https://github.com/ComlineProject/core/pull/438) and
+[core#439](https://github.com/ComlineProject/core/pull/439), except
+[steps 6 and 7](#steps) · Raised by
 [core#386](https://github.com/ComlineProject/core/issues/386) · Builds on typed annotation values
 ([core#124](https://github.com/ComlineProject/core/issues/124)) and
 [a shared vocabulary](shared-vocabulary/index.md)
@@ -18,8 +21,8 @@ Three parts:
    resolved as the names in a schema are.
 3. **[Editors ask one question](#3-editors-ask-one-question):** what can go here?
 
-The Rust under "Proposed" was compiled and run as a small standalone program.
-None of it is in core, and its names are open to change.
+"The problem" and "Today" describe core before this was built. The Rust under
+"Proposed" is the proposal's own, so names in core can differ.
 
 ## The problem
 
@@ -153,7 +156,8 @@ use std::config::Registry
 const MAINSTREAM_REGISTRY: Registry = { uri = "https://registry.example" }
 ```
 
-(The address is a placeholder: the official one isn't decided.)
+(The address is a placeholder: the official one isn't decided. Until it is, `std`
+declares the registry as `{}`.)
 
 `Registry` is a **config type**: a type for values that configure a package,
 never sent on the wire. Core defines the config types, and they live in
@@ -199,6 +203,8 @@ dependencies = { acme = { path = "../acme" } }
 publish_registries = { internal = acme::publish::INTERNAL }
 ```
 
+This isn't built yet: it's [step 7](#steps).
+
 ### In schemas
 
 `Ref` is what core#124 needs for annotations. Their table stays as it is, and its
@@ -220,7 +226,7 @@ own to resolve, complete or rename.
 | Where | What it has |
 |---|---|
 | The VS Code extension | A generated copy of core's table, and its own scanner to find which key the cursor is in |
-| The language server | A scanner for `connections`, one for `code_generation`, and one more for registries ([language-server#223](https://github.com/ComlineProject/language-server/pull/223)) |
+| The language server | A scanner for `connections`, one for `code_generation`, and one more for registries (the first version of [language-server#223](https://github.com/ComlineProject/language-server/pull/223)) |
 
 A new key works in an editor once someone writes the code for it there.
 
@@ -252,9 +258,9 @@ extension's table and scanner go away, so every editor gets the same as VS Code.
 
 ## How an item is declared
 
-Two forms could work. This is the main decision to make.
+Two forms could work. The typed constant is the one that was built.
 
-**A typed constant (recommended).**
+**A typed constant (built).**
 
 ```ids
 const MAINSTREAM_REGISTRY: Registry = { uri = "https://registry.example" }
@@ -275,7 +281,7 @@ registry MAINSTREAM_REGISTRY {
 | New reserved words | none | one per kind, which a schema may already use as a name |
 | Reads as | a constant with an unusual type | exactly what it is |
 
-A keyword reads better. The constant is recommended because every kind after the
+A keyword reads better. The constant was chosen because every kind after the
 first is cheaper, and nothing that is a valid name today stops being one.
 `settings` keeps its block: it exists, and its content is a tree and not a record.
 
@@ -295,7 +301,7 @@ first is cheaper, and nothing that is a valid name today stops being one.
 
 ## Steps
 
-Each step works without the next.
+Each step works without the next. Steps 1 to 5 are built.
 
 1. **Values keep their position** in the `config.idp` parser, and `ValueType` gains
    lists, chosen names and references.
@@ -307,8 +313,8 @@ Each step works without the next.
    with the last.
 5. **The question for editors** in core, then the language server on it, then the
    extension without its table.
-6. **Annotations:** `Ref` and lists in their table (core#124).
-7. **A package's own items,** with the IR format change.
+6. **Annotations,** not built: `Ref` and lists in their table (core#124).
+7. **A package's own items,** not built, with the IR format change.
 
 ## Not proposed
 
@@ -318,15 +324,14 @@ encoding. Config needs "an address or a name", names the user chooses, and
 defaults. Adding those to schema types would put them in front of every generator,
 for one file only core reads.
 
-**A Rust list of names for each kind of item,** which is what core#436 does for
+**A Rust list of names for each kind of item,** which is what core#436 did for
 registries. It works for one name, with no docs page, no go-to-definition and no
 way for a package to add its own.
 
 ## Open questions
 
-1. A typed constant, or a keyword per kind?
-2. Should `settings = acme::settings::Strict` become the block's real path, such as
+1. Should `settings = acme::settings::Strict` become the block's real path, such as
    `acme::policy::Strict`? The `settings` in the middle is made up today. Changing
    it breaks packages that use it.
-3. Should `comline.toml` be described the same way? The language server keeps a
+2. Should `comline.toml` be described the same way? The language server keeps a
    table of its keys too, and it's TOML, so only parts 1 and 3 would apply.

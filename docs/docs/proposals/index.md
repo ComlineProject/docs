@@ -119,7 +119,7 @@ reference. One proposal in stages, read in order:
   declared once, as a typed field that reading, errors and editors follow from; a
   name such as `std::publish::MAINSTREAM_REGISTRY` as a reference to a declared
   item, resolved as a schema's names are; and the same references for
-  annotations. *under discussion.*
+  annotations. ***built***, except annotations and a package's own items.
 
 #### [Marking a given-up guarantee](guarantee-marker/index.md)
 
