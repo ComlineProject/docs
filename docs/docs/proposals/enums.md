@@ -201,7 +201,7 @@ doesn't suit enums:
 
 | Case | What happened | For an enum |
 |---|---|---|
-| The same source, generated without its `.comline/` | Two functions got each other's numbers. The default handshake accepted the connection, and calling `b` ran `c` | Worse: a value in a file has no handshake at all |
+| The same source, generated without its `.comline/` | Two functions got each other's numbers. The default handshake accepted the connection, and calling `b` ran `c`. It now compares [what each number stands for](../reference/versioning.md#identity), so the call fails instead | Worse: a value in a file has no handshake at all |
 | A protocol renamed in the same release that adds a function | Its functions were numbered again from their positions. Old calls can't reach them, since the protocol's own number is new | An enum has no number of its own, so old values would be misread |
 | `@id = 1` written after a release that gave 1 to another function | Refused | A released enum could never take on numbers someone else decided |
 | A declaration from a dependency | Its numbers are in the dependency's history, which a generator isn't given | A dependency's enum couldn't be encoded |
