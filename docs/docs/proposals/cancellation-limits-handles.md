@@ -5,7 +5,8 @@ Status: **under discussion** · Builds on [Connections](connections.md),
 Amends `comline.call@4`, which is accepted but not implemented (decided
 2026-12-26) · Also decided 2026-12-26: one-way requests
 [over the limit](#3-limits-on-unanswered-calls), and
-[signalling handlers](#4-telling-the-handler)
+[signalling handlers](#4-telling-the-handler) · The limits and the signal are
+[built](#order-of-work)
 
 **The question:** what has to change in how a call travels, before Comline
 runs over IPC transports? Some of it changes the wire format or public
@@ -18,27 +19,21 @@ than it can take, and none of that may harm the driver or its other clients.
 
 ## Where things stand
 
-Checked against `runtime` `main` @ `0c12aa1`:
+The async driver now has the [limits](#3-limits-on-unanswered-calls)
+([runtime#226](https://github.com/ComlineProject/runtime/pull/226)) and the
+[signal](#4-telling-the-handler)
+([runtime#225](https://github.com/ComlineProject/runtime/pull/225)), on today's
+envelopes. What's still missing:
 
-- **A peer can exhaust memory.** The async driver queues requests and replies
-  without a limit
-  ([runtime#217](https://github.com/ComlineProject/runtime/issues/217)).
-- **A handler isn't told that its caller is gone**
-  ([runtime#220](https://github.com/ComlineProject/runtime/issues/220)).
 - **A caller can give up, but only locally.** After a timeout or a dropped
   future, the provider goes on working on a call nobody waits for.
 - **A fault says nothing.** A caller can't tell "try again" from "this
   failed".
+- **A one-way request over the limit can be lost unseen.** `comline.call@2` and
+  `@3` don't mark one-way requests, so the provider answers with a fault, which the
+  caller ignores.
 - **Only bytes travel.** Transports send and receive a frame's bytes, with no
   place for the [handles](ipc.md#handles) IPC needs.
-
-Three more problems need no design and are left to their issues: nested requests
-that overflow the stack
-([runtime#216](https://github.com/ComlineProject/runtime/issues/216)), sends
-that ignore the timeout
-([runtime#218](https://github.com/ComlineProject/runtime/issues/218)) and a
-timeout reported as an I/O error
-([runtime#219](https://github.com/ComlineProject/runtime/issues/219)).
 
 ## Summary
 
@@ -139,21 +134,24 @@ it, merge it with the next, or wait.
 The limits are settings of a connection with defaults, not part of the schema.
 Peers don't exchange them.
 
+**As built:** 1,024 requests or 64 MiB, whichever comes first, and the same for this
+side's own queue. The connection ends past 1 MiB of refusals the peer hasn't read.
+
 ## 4. Telling the handler
 
 What an async handler is given gets a future to await beside its own work:
 
 ```rust
-// Illustrative: the names aren't settled.
 select! {
     frame = device.next_frame() => Ok(frame),
-    _ = peer.caller_gone() => { device.stop(); Err(Fault::Internal) }
+    _ = peer.caller_gone() => { device.stop(); Err(Stopped) }
 }
 ```
 
 It completes when the caller **cancels** the call, when the **peer disconnects or
 dies**, and when **this side closes** the connection. For the handler all three
-mean the same: nobody is waiting for the answer.
+mean the same: nobody is waiting for the answer. The first isn't built, since it needs
+`comline.call@4`.
 
 | | Option | Trade-off |
 |---|---|---|
@@ -227,14 +225,16 @@ byte stream without handles, and shouldn't be called `unix-stream@1`.
 
 ## Order of work
 
-1. The three fixes that need no design (runtime#216, #218 and #219).
-2. The limits and the signal, on today's envelopes.
+1. **Done:** the three fixes that need no design ([runtime#216](https://github.com/ComlineProject/runtime/issues/216),
+   [#218](https://github.com/ComlineProject/runtime/issues/218) and
+   [#219](https://github.com/ComlineProject/runtime/issues/219)).
+2. **Done:** the limits and the signal, on today's envelopes.
 3. `comline.call@4`, with cancel and reasons from its first version.
 4. Handles in the transport interfaces, then `unix-stream@1`.
 
 ## Open
 
-- **The default limits,** and whether the number and the bytes are both needed.
+- **The default limits:** whether the ones built are right.
 - **Whether every timeout sends a cancel,** or only when asked.
 - **`jsonrpc@1`:** whether it gets reasons and cancelling.
 - **How other languages express the handle type,** starting with TypeScript, where
