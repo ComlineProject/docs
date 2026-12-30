@@ -77,7 +77,8 @@ and is the first real client of the system.
 | **Hashes** | moved once: every object's address, a dependency pin and `schema_ir_hash` change at the same bump | moved twice |
 | **Timing** | provenance waits for #222, or #222 waits for it | independent; provenance can ship after 4, and the rest of this proposal doesn't wait on the IR |
 
-**Decided: either.** It rides with format 4 if both are ready together, and is format 5 otherwise. Whichever it is, the 1.0 reset applies: stores in today's
+**Decided: either.** It rides with format 4 if both are ready together, and is format 5 otherwise. (Since 2026-12-31 it's
+format 4, with [package and path](package-and-path.md).) Whichever it is, the 1.0 reset applies: stores in today's
 formats aren't migrated, and only the format that exists at 1.0 carries a guaranteed path.
 
 ## What the guard becomes
@@ -95,3 +96,7 @@ no longer protects classification, which provenance does, but it keeps every com
 file, unique, with the message it has today. Narrowing it to equal namespaces, or prefixing a dependency's output, was
 considered and not taken: either lets a package's own `greeting` sit beside a dependency `greeting`, which a reader of
 the generated code would confuse as easily as the tools once did.
+
+> **Revised 2026-12-31:** [a name is a package and a path](package-and-path.md). The package is stored with every name,
+> and inlined dependencies are generated under `deps`, so the guard goes. Both come with format 4. Until then the guard
+> stays.

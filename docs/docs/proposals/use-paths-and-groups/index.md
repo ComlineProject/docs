@@ -73,7 +73,7 @@ Settled with the user (2026-11-15), while drafting and in answer to the open que
 | Import order | `std`, then the package's own, then dependencies: groups in first-declared order, then ungrouped dependencies; alphabetical within a tier |
 | Configuration | a `[format]` table in `comline.toml` (not `config.idp`), for example `imports.order = ["std", "package", "dependencies"]`; the project's configuration, then the defaults, with no per-user override; read by the language server's formatter and any `comline fmt` |
 | Groups and `std` | a group orders dependencies only; `std` is always a tier of its own |
-| The shadowing guard | stays as it is: a package's own schema named like a dependency, or `std`, is still refused, which also keeps two schemas from compiling to one namespace and one generated file |
+| The shadowing guard | stays as it is until format 4 ([revised](package-and-path.md) 2026-12-31): a package's own schema named like a dependency, or `std`, is still refused, which also keeps two schemas from compiling to one namespace and one generated file |
 
 ## Open questions
 
@@ -84,7 +84,8 @@ None. The six left open in the draft were answered on 2026-11-15 and are in the 
 3. **A per-user override:** none. With `[format]` in `comline.toml`, the project's configuration is what formats.
 4. **Groups and `std`:** a group doesn't order `std`.
 5. **The edition for the error:** no edition. It is an error at once, since Comline is before 1.0.
-6. **Equal namespaces:** the shadowing guard stays.
+6. **Equal namespaces:** the shadowing guard stays. *Revised 2026-12-31: it goes with
+   format 4, see [A name is a package and a path](package-and-path.md).*
 
 ## Rollout
 
