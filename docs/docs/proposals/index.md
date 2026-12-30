@@ -115,6 +115,11 @@ reference. One proposal in stages, read in order:
   defined through the same public mechanism as third-party ones, and generators
   outside the CLI over one stdio protocol. ***implemented***; registry names
   wait for the registry.
+- [Config keys as language items](typed-config.md): each `config.idp` key
+  declared once, as a typed field that reading, errors and editors follow from; a
+  name such as `std::publish::MAINSTREAM_REGISTRY` as a reference to a declared
+  item, resolved as a schema's names are; and the same references for
+  annotations. ***built***, except annotations and a package's own items.
 
 #### [Marking a given-up guarantee](guarantee-marker/index.md)
 
