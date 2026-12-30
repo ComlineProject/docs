@@ -1,7 +1,7 @@
 # Validator checks
 
-Status: **under discussion** · the outline [agreed](#agreed) 2026-12-24,
-nothing built · Would change how generated code
+Status: **under discussion** · the outline [agreed](#agreed) 2026-12-24, and what
+a validator promises 2026-12-31, nothing built · Would change how generated code
 [runs validators](../design/validators.md#phase-4-runtime-enforcement-design) ·
 Treats a message as the Errors proposal does
 ([docs#259](https://github.com/ComlineProject/docs/pull/259))
@@ -75,6 +75,16 @@ On 2026-12-24:
   enum variants. They can't calculate for now.
 - Mixing `and` with `or` needs parentheses.
 - A rule that can never pass is a build error.
+
+On 2026-12-31:
+
+**What a validator promises**
+
+- It's a promise between both sides, not a local check: it means exactly the same in
+  every language. Shared test values, some that must pass and some that must fail,
+  prove it for each generator.
+- The handshake doesn't compare validators for now. Two sides whose validators
+  differ still connect, and a refused value leaves its code in the log.
 
 The rest of this page says how that works. Details that aren't in this list are
 suggestions.

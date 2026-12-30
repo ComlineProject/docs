@@ -385,7 +385,8 @@ the language side is shipped and documented in the
 What a validator can check, where its check runs and what a failure reports:
 rules that compare a struct's fields, sets of characters, validators on arguments
 and returned values, decoding that stops at the first failure, and checks that
-allocate nothing. *under discussion; the outline agreed 2026-12-24, nothing built.*
+allocate nothing. *under discussion; the outline agreed 2026-12-24, what a validator
+promises 2026-12-31, nothing built.*
 
 ### Performance
 
