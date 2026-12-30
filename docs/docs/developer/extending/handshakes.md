@@ -112,8 +112,8 @@ interface Handshake {
 }
 ```
 
-Pass it as the last argument to `Client.connect`, `Server.serve`,
-`Connection.connect` or `Connection.accept`. Each defaults to
+Pass it as the last argument to `Client.connect` or `Server.serve`, or after the
+envelope to `Connection.connect` or `Connection.accept`. Each defaults to
 `new Handshake1()`.
 
 ## Skipping a handshake
