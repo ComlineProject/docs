@@ -36,6 +36,7 @@ nav:
       - 'guides/runtime/index.md'
       - Call systems & serialization: 'guides/runtime/call-system.md'
       - Extensions: 'guides/runtime/extensions.md'
+      - Observing & tracing: 'guides/runtime/observing.md'
     
     - Documenting: 'guides/documenting.md'
 
@@ -54,6 +55,7 @@ nav:
       - Envelope & format: 'languages/rust/envelope-and-format.md'
       - Sync, async & concurrency: 'languages/rust/concurrency.md'
       - Application state: 'languages/rust/application-state.md'
+      - Observing connections: 'languages/rust/observing.md'
     
     - TypeScript:
       - 'languages/typescript/index.md'
@@ -61,17 +63,11 @@ nav:
       - Extensions: 'languages/typescript/extensions.md'
       - Lockstep client & server: 'languages/typescript/client-and-server.md'
       - Envelope & format: 'languages/typescript/envelope-and-format.md'
+      - Observing connections: 'languages/typescript/observing.md'
 
-    - C: 'languages/c/index.md'
-
-  - Recipes:
-    - Overview: 'recipes/index.md'
-    - Environments:
-      - 'recipes/environments/index.md'
-    - Integrations:
-      - 'recipes/integrations/index.md'
-    - Patterns:
-      - 'recipes/patterns/index.md'
+    - C:
+      - 'languages/c/index.md'
+      - Observing connections: 'languages/c/observing.md'
   
   - Developer Guides:
     - 'developer/index.md'
@@ -311,6 +307,20 @@ nav:
       - 'Provenance': 'proposals/use-paths-and-groups/provenance.md'
       - 'Dependency groups': 'proposals/use-paths-and-groups/dependency-groups.md'
       - 'Import formatting': 'proposals/use-paths-and-groups/import-formatting.md'
+
+  - Recipes:
+    - Overview: 'recipes/index.md'
+    
+    - Environments:
+      - 'recipes/environments/index.md'
+    
+    - Integrations:
+      - 'recipes/integrations/index.md'
+      - Godot: 'recipes/integrations/godot.md'
+    
+    - Patterns:
+      - 'recipes/patterns/index.md'
+
 
 extra_css:
   - stylesheets/nav.css?v=24   # bump on every nav.css change — it is not cache-busted otherwise
