@@ -537,9 +537,11 @@ This wants its own design pass before `comline-rust`, and it adds a config
 
 **IR.** `FrozenUnit::Function` gains `parameters: Vec<FrozenUnit>` (like
 `Struct` / `Protocol`) holding `@key=value` function annotations as
-`Property { name, expression }`. Open namespace — the runtime documents and
-validates the keys it acts on and ignores the rest (forward-compat, same as the
-generator `options` map in [Generation](generation.md#language-version-dialect)).
+`Property { name, expression }`. Core refuses a key it doesn't know when it
+compiles a schema ([core#171](https://github.com/ComlineProject/core/issues/171)).
+A consumer still ignores one it doesn't act on, since a schema frozen by another
+core may hold it (forward-compat, same as the generator `options` map in
+[Generation](generation.md#language-version-dialect)).
 
 **v1 knob set — two:**
 
