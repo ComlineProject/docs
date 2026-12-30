@@ -1,6 +1,7 @@
 # The registry
 
-Status: **draft** · builds on [Components](components.md),
+Status: **under discussion** · the main points [agreed](#agreed-so-far)
+2026-12-31, nothing built, [hosting](#open-question) still open · builds on [Components](components.md),
 [Trusting components](component-trust.md) and
 [Offline and air-gapped use](offline/index.md) · for
 [1.0](../conduct/readiness.md)
@@ -38,6 +39,13 @@ On 2026-12-27:
   from, beside the built generators.
 - Files come from [more than one place](#more-than-one-source). How many counts towards a
   score, and the official registry requires a minimum of three, for everything in it.
+
+On 2026-12-31:
+
+- Availability and origin are [two scores](#two-scores-not-one), and neither changes a
+  trust level.
+- A published package [includes its `.ids` files](#what-a-copy-holds).
+- Comline's maintainer decides disputes over names, and removals, until there's a team.
 
 Decided earlier:
 
@@ -118,7 +126,7 @@ The hash decides, so it doesn't matter which one answers. Requiring
 | | Copied | Not copied |
 |---|---|---|
 | **Generator** | the `.wasm`, its manifest, its symbols and its source archive | |
-| **Schema package** | its `.comline/` history and `config.idp`, and its `.ids` files (proposed) | generated code |
+| **Schema package** | its `.comline/` history and `config.idp`, and its `.ids` files | generated code |
 
 **A generator's source archive is kept too.** For `comline-gen-rust` 0.1.0 it's 16.9 MB,
 beside 0.6 MB for the generator and 5.3 MB for its symbols. A thousand versions of that
@@ -142,7 +150,7 @@ it again.
   [as decided for migrations](ir-migrations/beyond-the-store.md#published-packages-and-the-registry),
   so that a package whose stored format is too old still builds.
 
-So the proposal is to include them. They're small: the largest in
+So they're included. They're small: the largest in
 [the examples](https://github.com/ComlineProject/examples) is under 1 KB.
 
 **Still to decide:** a size limit.
@@ -182,7 +190,7 @@ a domain, through a DNS record. That's how a reader tells the real `acme`.
 |---|---|---|
 | First come, as crates.io does | simple | people take names that others are known by |
 | The same name at a linked service | hard to take someone's name | needs that service, and `acme` differs between GitHub and GitLab |
-| **First come, except for known names (agreed)** | most people just pick one | someone has to decide disputes |
+| **First come, except for known names (agreed)** | most people just pick one | someone [has to decide](#agreed-so-far) disputes |
 
 "Known" means that an organisation or a domain with that name exists and is in real
 use. Claiming it then needs a proven link to it. `comline` and names that look like it
@@ -263,7 +271,7 @@ registry is always in several, and the number is part of what the registry shows
   domains.
 - **The registry knows it.** The author, or someone who runs a mirror, registers it.
 
-### Two scores, not one (proposed)
+### Two scores, not one
 
 | | Availability | Origin |
 |---|---|---|
@@ -374,12 +382,7 @@ Listed first, so that a host and its cost can be chosen from it later:
 | Proofs | machines that build packages now and then | 6 |
 | People | someone to answer reports of malware, and disputes | 2 |
 
-## Open questions
+## Open question
 
-1. **Are availability and origin two scores,** or do mirrors affect the trust level?
-   Proposed: two scores, and neither changes a trust level.
-2. **Does a published package include its `.ids` files?** Proposed: yes, see
-   [above](#what-a-copy-holds).
-3. **Who pays for hosting, and where is it?** After the list above is complete.
-4. **Who decides** disputes over names, and removals? At crates.io its team does, and the
-   Rust Foundation decides legal matters.
+**Who pays for hosting, and where is it?** To be chosen from the list above. Step 1
+already needs a second host besides GitHub.

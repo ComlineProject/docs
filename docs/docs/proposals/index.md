@@ -377,7 +377,7 @@ the language side is shipped and documented in the
   ***accepted***, not built yet.
 - [The registry](registry.md): plain files to read from, a Comline identity that
   other services link to, publishing from a repository's CI, and companies'
-  own registries. *draft.*
+  own registries. *under discussion; the main points agreed 2026-12-31, hosting open, nothing built.*
 - [Consumer configs outside the package](consumer-configs.md): a
   `comline.toml` names the package it configures (`.` when it names none), so
   each consumer keeps its own settings in its own tree; and workspaces, a root
