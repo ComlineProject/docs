@@ -243,6 +243,7 @@ nav:
       - 'proposals/observing-connections.md'
       - 'comline.trace@1': 'proposals/comline.trace@1.md'
     - Sharing a blocking connection: 'proposals/shared-blocking-connection.md'
+    - Cancellation, limits and handles: 'proposals/cancellation-limits-handles.md'
     - Envelopes: 'proposals/envelopes.md'
     - 'Named connections':
       - 'proposals/named-connections/index.md'
