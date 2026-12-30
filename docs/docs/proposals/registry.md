@@ -1,0 +1,388 @@
+# The registry
+
+Status: **under discussion** · the main points [agreed](#agreed-so-far)
+2026-12-31, nothing built, [hosting](#open-question) still open · builds on [Components](components.md),
+[Trusting components](component-trust.md) and
+[Offline and air-gapped use](offline/index.md) · for
+[1.0](../conduct/readiness.md)
+
+**The question.** Where do published generators and schema packages live, who owns
+their names, and how does something get published, so that people can find and use
+them, mirrors and companies can run their own, and nothing is trusted just for being
+there?
+
+In short:
+
+1. **Reading is plain files:** an index and archives, which any web host can serve.
+   Only publishing needs a server.
+2. **People have a Comline identity.** Accounts at GitHub, GitLab and others are
+   linked to it. None of them is the identity.
+3. **A repository's CI publishes,** without a stored password.
+4. **Being published isn't being trusted.**
+
+## Agreed so far
+
+On 2026-12-26:
+
+- The identity is Comline's own, and ties to other services. A registry that only
+  knows one service's accounts depends on that service.
+- Publishing is from CI first. By hand, with a signing key, can come later.
+- Companies can run their own registry, from the start.
+
+On 2026-12-27:
+
+- Names are first come, first served, except that a known name needs
+  [a proven link](#owners).
+- Publishing ends up in `comline`, with some of its code in
+  [a crate of its own](#where-the-code-lives), a new `comline-registry`.
+- The registry [keeps the source code](#what-a-copy-holds) that generators are built
+  from, beside the built generators.
+- Files come from [more than one place](#more-than-one-source). How many counts towards a
+  score, and the official registry requires a minimum of three, for everything in it.
+
+On 2026-12-31:
+
+- Availability and origin are [two scores](#two-scores-not-one), and neither changes a
+  trust level.
+- A published package [includes its `.ids` files](#what-a-copy-holds).
+- Comline's maintainer decides disputes over names, and removals, until there's a team.
+
+Decided earlier:
+
+- It ships at 1.0.
+- [A hash is the identity, and the location can
+  change](offline/supply.md#identity-is-the-hash-location-is-replaceable).
+- Every generator version that a published package names
+  [stays available](components.md#what-the-promise-also-depends-on).
+- The registry can run newer generators over published packages, and
+  [record that they work](components.md#proven-with-and-generated-with).
+
+## What exists
+
+A [server](https://github.com/ComlineProject/package-registry) stub, on hold, with
+sign-in through GitHub and GitLab begun, and an unfinished
+[website](https://github.com/ComlineProject/package-registry-frontend). `config.idp`
+has `publish_registries`, and core rejects a registry dependency. Generators are
+released on GitHub, each with a [manifest](components.md#what-a-component-is).
+
+## Two kinds, one registry
+
+A generator and a schema package need the same things: a name, versions that never
+change, a hash, a signature and an owner. So they share one registry, one index format
+and one way to publish. Each entry says its kind, and a name belongs to one kind.
+
+**Generators come first.** Their releases already have a manifest that says
+everything an index needs.
+
+## Reading is plain files
+
+```text
+index/config.json             the format, and where the archives are
+index/acme/go.json            every version of acme/go: hash, size, status, evidence
+index/search.json             name, kind, description and newest version of everything
+archives/<hash>.tar.gz
+```
+
+- **`comline component add acme/go`** reads one file, and needs no `--from`.
+- **`comline component search <text>`** downloads the search file and looks through it
+  on your machine. What you search for isn't sent anywhere.
+- **A mirror copies files.** So does an organisation, or a
+  [bundle](offline/supply.md#bundles).
+- **Downloads don't depend on the publishing server.** It can be down, or replaced.
+- **The index is signed,** so a mirror can't change it. Each file says when it was
+  signed, so an old one is noticed.
+
+One search file is enough for thousands of entries. After that it can be split
+without changing the rest.
+
+### Does it hold the archives?
+
+| | For | Against |
+|---|---|---|
+| Only the index, archives stay with their authors ([the first idea](https://github.com/ComlineProject/package-registry/issues/1)) | almost nothing to store | a deleted repository breaks every package that names its generator |
+| Only the registry's copy, as crates.io does | one place, always there | all the traffic is the registry's |
+| **Both (proposed)** | the author's address first, the registry's copy when that fails | the storage, and two places to look |
+
+The hash decides, so it doesn't matter which one answers. Requiring
+[more than one source](#more-than-one-source) needs this as well.
+
+**How crates.io does it:**
+
+- **It holds every file itself,** and calls itself
+  [a permanent archive](https://doc.rust-lang.org/cargo/reference/publishing.html).
+  A crate can be 10 MB at most.
+- **Files are apart from the server.** They're
+  [in object storage behind two CDNs](https://github.com/rust-lang/crates.io/blob/main/docs/ARCHITECTURE.md),
+  so a download normally never reaches the server.
+- **There's a backup at another company,** since 2025: a daily copy at Google, owned by
+  [two people who can't administer the main one](https://blog.rust-lang.org/inside-rust/2025/10/16/infrastructure-team-q3-recap-and-q4-plan/).
+- **Storage isn't what grows, traffic is:** about
+  [18 PB in the first half of 2026](https://opensource.datadoghq.com/projects/rust-foundation/),
+  which was the estimate for the whole year. Fastly
+  [gives its part for free](https://www.fastly.com/customers/rust-foundation).
+
+### What a copy holds
+
+| | Copied | Not copied |
+|---|---|---|
+| **Generator** | the `.wasm`, its manifest, its symbols and its source archive | |
+| **Schema package** | its `.comline/` history and `config.idp`, and its `.ids` files | generated code |
+
+**A generator's source archive is kept too.** For `comline-gen-rust` 0.1.0 it's 16.9 MB,
+beside 0.6 MB for the generator and 5.3 MB for its symbols. A thousand versions of that
+size are about 23 GB, and there won't be very many generators. With the source kept:
+
+- anyone can [rebuild a generator](#rebuilt-by-others) and compare, even when its author
+  is gone;
+- a [bundle](components.md#on-the-offline-routes) can always include it;
+- the registry hands out the source beside the program, as licences such as the GPL ask.
+
+**Generated code is never stored,** since the generators that a package names can make
+it again.
+
+**Is `.comline/` enough without the `.ids` files?** Mostly:
+
+- **It keeps what the schemas say:** every type, protocol and annotation, and the `///`
+  and `//!` documentation.
+- **It doesn't keep `//` comments or the layout,** and nothing turns it back into `.ids`
+  files yet.
+- **Consumers compile a dependency from its `.ids` files,**
+  [as decided for migrations](ir-migrations/beyond-the-store.md#published-packages-and-the-registry),
+  so that a package whose stored format is too old still builds.
+
+So they're included. They're small: the largest in
+[the examples](https://github.com/ComlineProject/examples) is under 1 KB.
+
+**Still to decide:** a size limit.
+
+## Identity
+
+**A Comline account is its own thing,** with a number that never changes. Everything
+else is linked to it:
+
+- **Sign-in services:** GitHub, GitLab, Codeberg, or any that speaks OpenID Connect.
+  Any one of them signs you in.
+- **Passkeys,** so that an account doesn't need any service.
+- **No passwords.** There's nothing to leak or to reuse.
+
+Losing a GitHub account then loses nothing at Comline. Links use the service's number
+for the account, never its name: a deleted name can be taken by someone else.
+
+**Changing who can get in is the sensitive part:**
+
+- Adding or removing a link needs a fresh sign-in, and tells every linked address.
+- The last way in can't be removed.
+- Recovery codes are given once, when the account is made.
+
+The registry keeps an email address to tell people about changes, and never shows it.
+
+### Owners
+
+The `acme` in `acme/go` is an **owner**: one person's account, or an organisation with
+members. Members can publish, and managers can change members too.
+
+An owner can **prove links**, which its page shows: a GitHub or GitLab organisation, or
+a domain, through a DNS record. That's how a reader tells the real `acme`.
+
+**Who gets a name** needs a rule, since it no longer comes from GitHub:
+
+| | For | Against |
+|---|---|---|
+| First come, as crates.io does | simple | people take names that others are known by |
+| The same name at a linked service | hard to take someone's name | needs that service, and `acme` differs between GitHub and GitLab |
+| **First come, except for known names (agreed)** | most people just pick one | someone [has to decide](#agreed-so-far) disputes |
+
+"Known" means that an organisation or a domain with that name exists and is in real
+use. Claiming it then needs a proven link to it. `comline` and names that look like it
+are reserved.
+
+## Publishing
+
+1. **The owner allows a repository,** once: which service, repository and workflow may
+   publish `acme/go`.
+2. **That workflow asks its CI service for a short-lived token,** which says where it
+   runs, and sends it with the archive. Nothing is stored in the repository.
+3. **The server checks the archive:** the token is for an allowed repository, the
+   version is new, the hashes match, a generator describes itself in the sandbox, and
+   a package builds with the generators it names.
+4. **It adds the version to the index,** with the repository and commit it came from.
+
+GitHub and GitLab have such tokens. A service without them has to wait for publishing
+by hand, which needs a signing key linked to the account.
+
+### Versions are final
+
+- **A version is never replaced.** The same version with other content is refused.
+- **It can be marked "don't use",** with a reason. New uses are refused, and packages
+  that already name it keep working, with a warning.
+- **It can be withheld** while someone looks into it. The archive isn't served, the
+  entry says so, and it can be undone. crates.io is
+  [adding this](https://github.com/rust-lang/rfcs/blob/master/text/4016-registry-crate-unavailability.md),
+  because deleting is too final to do quickly.
+- **Only malware, or a legal duty, removes an archive.** The entry stays, with its hash
+  and the reason, so that nobody can publish there again.
+
+A withheld version must be withheld at its author's address too, so a client asks the
+index before it downloads from either place.
+
+crates.io also lets an owner delete a crate
+[in its first 72 hours](https://crates.io/policies), or later if hardly anyone uses it.
+That could be allowed here for a version that no published package names.
+
+### Where the code lives
+
+The CLI, the server and the language server need the same code to read the index and
+check what's in it, so it can't live in the CLI alone.
+
+| | For | Against |
+|---|---|---|
+| `comline-components` | it has the manifest and the store already | it's about what's installed, and has no network code |
+| `comline-package-manager` (`comlinepm`) | it's meant for this | mostly unfinished, and a tool more than a library |
+| **A new `comline-registry` (agreed)** | the client and the server can't disagree on the format | one more crate |
+
+It would sit beside the server, and hold the index format, reading and checking it, and
+the request that publishes. Commands, prompts and downloads stay in the CLI. What
+`comlinepm` does moves there or to the CLI, and `comlinepm` ends.
+
+## Trust
+
+The registry gives [evidence](component-trust.md#what-is-known-isnt-who-is-trusted),
+never a level. `acme/go` from the registry is unsafe until you trust it, and the prompt
+shows more than today: the owner, its proven links, the commit it was built from, and
+whether it's marked "don't use".
+
+- **"Later versions" stays tied to a signing key,** not to the owner. If the owner
+  changes hands, the key doesn't come with it.
+- **A change of owner is shown** at the next version, even for a trusted component.
+- **Comline's own** are still known by Comline's key.
+
+## More than one source
+
+A file that only one place has is lost with that place. So everything in the official
+registry is always in several, and the number is part of what the registry shows.
+
+### What counts as a source
+
+- **It has the file with the right hash.** The registry downloads it again regularly
+  and compares. A source that fails stops counting, and one that serves something else
+  is reported.
+- **It's independent.** Two addresses at the same company count once, since one outage or
+  one closed account takes both. Otherwise anyone could raise their own score with ten
+  domains.
+- **The registry knows it.** The author, or someone who runs a mirror, registers it.
+
+### Two scores, not one
+
+| | Availability | Origin |
+|---|---|---|
+| **The question** | will I still get this file? | is this file what its author made from that source? |
+| **What raises it** | independent sources | a signature, a build attested by its CI, being rebuilt by others |
+| **What it can't say** | whether the file is good | whether the author is honest |
+
+They're shown side by side and never added up. Ten mirrors of a malicious generator are
+ten good copies of it, and one total would let them hide that nobody signed it. For the
+same reason, no score changes a [trust level](component-trust.md#what-is-known-isnt-who-is-trusted):
+that stays the person's decision, made with the scores in the prompt:
+
+```text
+  available  3 independent sources
+  origin     signed, built by its repository's CI, rebuilt by 1 other
+```
+
+### The minimum
+
+**In the official registry: three independent sources, for everything (agreed).** The registry can
+provide two by itself, so an author does nothing extra:
+
+1. where the author publishes, such as a GitHub release;
+2. the registry's own copy;
+3. a second copy at another provider, which is also the registry's backup.
+
+- **A new version is listed once it has its minimum,** which takes minutes after
+  publishing.
+- **Falling below it later is the registry's problem,** not the user's. Its operators are
+  told and add a copy. Builds go on, since the hash still protects them.
+- **Other registries set their own minimum.** A company's own may be happy with one.
+
+### Which one answers
+
+The index lists the sources of each version. The CLI tries them in order, with a
+[configured mirror](offline/supply.md#mirrors) first, and goes on to the next when one
+can't be reached. Wrong content is
+[an error that names the source](offline/supply.md#several-sources-per-dependency).
+
+### Rebuilt by others
+
+Copies show that a file is the same everywhere. A rebuild shows that it comes from the
+source it claims, which is the stronger statement. With the source archives kept, the
+registry or anyone else can rebuild a generator and sign that the bytes came out the same.
+
+This works today. `comline-gen-rust` 0.1.0, rebuilt from its source archive on another
+machine and without a network, is byte for byte the released file with symbols, and the
+small one holds the same program. It took under four minutes, and needs the exact Rust
+version that the archive names. A generator whose build
+can't be repeated simply doesn't get this evidence.
+
+## A company's own registry
+
+It's the same files, on an internal host. Publishing there can be the same server, or a
+script that writes the files. Its accounts are its own.
+
+**One owner comes from one registry.** If `acme/go` could come from either, someone could
+publish a higher version of an internal name on the public one, and every build inside
+the company would take it. So the user's configuration says where an owner lives:
+
+```toml
+[registries]
+acme = "https://registry.acme.internal/comline"
+```
+
+- `acme/…` is then only looked for there, and never falls back to the public registry.
+- Everything else comes from the public one, or its
+  [mirror](offline/supply.md#mirrors).
+- This is in the machine's or the organisation's configuration, not in a project, for
+  the same reason as [trust](component-trust.md#where-trust-is-kept).
+
+## Alternatives
+
+| | Weakness |
+|---|---|
+| Git tags and `--from` (today) | nothing can be searched, and a name means nothing |
+| A list in a Git repository, changed by pull request | someone reviews every entry, and it has no owners |
+| Another registry that exists, such as an OCI one | stores files well, but knows nothing of owners, languages or proofs |
+| A server that answers every request | every download and mirror depends on it |
+
+## Rollout
+
+1. **The file format,** with Comline's two generators in it, served as a static site.
+   `add` and `search` read it.
+2. **Identity and owners.**
+3. **Publishing from CI,** for generators.
+4. **Schema packages,** and registry dependencies in core.
+5. **The website.**
+6. **Proofs:** newer generators run over published packages.
+
+Step 1 needs no server and no accounts, so it can come long before 1.0. Comline's
+generators are on GitHub today, which is one source. A static site hosted there too is no
+second one, so step 1 also needs a place elsewhere.
+
+## What hosting needs
+
+Listed first, so that a host and its cost can be chosen from it later:
+
+| Part | Needs | Starts at step |
+|---|---|---|
+| Index and search file | a static host, HTTPS, short caching | 1 |
+| Signing the index | a key that isn't on the web host | 1 |
+| Archives | object storage, a CDN, old versions kept | 1 |
+| Second copy | another provider, administered by other people | 1 |
+| Checking the sources | a job that downloads and compares, on a schedule | 1 |
+| Accounts and owners | a server, a database and its backup, sending email | 2 |
+| Publishing | the server, and a sandbox that runs generators | 3 |
+| Proofs | machines that build packages now and then | 6 |
+| People | someone to answer reports of malware, and disputes | 2 |
+
+## Open question
+
+**Who pays for hosting, and where is it?** To be chosen from the list above. Step 1
+already needs a second host besides GitHub.
