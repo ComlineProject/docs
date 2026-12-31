@@ -141,7 +141,8 @@ provides:
 - **Memory isn't in here.** `thumbv6m-none-eabi` covers chips with 4 KB and with
   264 KB.
 
-In CI, the files are compared with what `rustc` or the C compiler says.
+In CI, the files are compared with what `rustc`, the C compiler or the
+interpreter says.
 
 ### Your own
 
@@ -158,11 +159,24 @@ provides:
 It needs a name of its own, so a shipped target always means the same thing.
 Since nobody else has checked your file, errors say which file a fact came from.
 
+### What decides the facts
+
+A file has to say enough for its facts to be certain, and what that takes depends
+on the language. The specification lists it for each one:
+
+| Language | What decides the facts | The file also says |
+|---|---|---|
+| Rust | the target's name | nothing |
+| TypeScript | the browser or runtime | nothing |
+| C | the compiler's flags | `compiler`, with the flags |
+| Python and Lua, once they have a generator | the interpreter | `interpreter`, with its version |
+
+A new language adds its own line, and its own facts under `provides`.
+
 ### C
 
-In Rust, a target's name decides its facts. In C, the compiler's flags do:
 `arm-none-eabi` has atomic updates with `-mcpu=cortex-m4` and none with
-`-mcpu=cortex-m0`. So a C file has to say which flags it's about:
+`-mcpu=cortex-m0`, so the name alone isn't enough:
 
 ```yaml title="targets/cortex-m0.yaml"
 target: cortex-m0
@@ -190,6 +204,18 @@ provides:
 ```
 
 `wasm` is there because the runtime compiles its core from WebAssembly.
+
+A page can block that, even in a browser that supports it: a
+`Content-Security-Policy` has to allow it with `'wasm-unsafe-eval'`. If yours
+doesn't, write [your own](#your-own) file:
+
+```yaml title="targets/strict-page.yaml"
+target: strict-page
+extends: browser
+provides:
+  typescript:
+    wasm: none
+```
 
 ## What a feature needs
 
