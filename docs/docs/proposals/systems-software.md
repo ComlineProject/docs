@@ -216,9 +216,8 @@ format from what Comline has. When 3 is taken up, it likely starts from
 - **The exact-layout format:** its name, and how a target ABI is named.
 - **C text:** `c_char` and `c_byte`, and the NUL rule as a validator on by
   default, as [proposed](#c-text-c_char-and-c_byte).
-- **Target constraints:** the list, their defaults per kind of target, and
-  where they're declared. [Platforms](platforms.md#later-memory) adds a table to
-  `config.idp` that they could join.
+- **Target constraints:** [Targets](targets.md) settles where they're declared, and
+  covers the heap, floating point and memory. Panics and stack are left.
 - **Proving no panics:** which checks CI runs.
 - **The C generator:** its place in the plan, and whether it renders from the
   [codec plan](shared-runtime-core/generated-codecs.md) like the others.
