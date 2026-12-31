@@ -125,10 +125,10 @@ for stream in listener.incoming() {
 ```
 
 Async, the connection handles requests only inside `run()`, so values stored
-through its `handle()` before then are there for the first call:
+through its `weak_handle()` before then are there for the first call:
 
 ```rust title="server.rs"
-use comline_runtime::connection::{AsyncPeer, ConnectionOptions}; // AsyncPeer for handle().extensions()
+use comline_runtime::connection::{AsyncPeer, ConnectionOptions}; // AsyncPeer for weak_handle().extensions()
 use comline_runtime::transport::tokio::Tcp;
 
 let listener = tokio::net::TcpListener::bind("0.0.0.0:7000").await?;
@@ -136,7 +136,7 @@ loop {
     let (stream, addr) = listener.accept().await?;
     tokio::spawn(async move {
         let conn = accept(Tcp::new(stream), Services { chat: ChatImpl }, ConnectionOptions::new()).await?;
-        conn.handle().extensions().insert(PeerAddr(addr));
+        conn.weak_handle().extensions().insert(PeerAddr(addr));
         conn.run().await
     });
 }
