@@ -102,6 +102,10 @@ reference. One proposal in stages, read in order:
   guarantee, given up with `@waives`. *accepted (2026-12-23), not implemented;
   tracked in core#373. A limit on the total for structs that hold themselves is
   a draft.*
+- [Targets](targets.md): what generated code runs on. A target says what it has, a
+  generator says what each feature needs, and `comline` compares them before
+  writing any code. *accepted (2026-12-31), not implemented; discussed in
+  docs#313.*
 - [Dependency pins in generated code](dependency-pins.md): how a build that
   uses generated code gets exactly one copy of each Comline runtime package,
   by construction: one Comline dependency per generated package, versions

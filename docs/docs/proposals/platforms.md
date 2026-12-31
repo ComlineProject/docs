@@ -7,7 +7,8 @@ Tracked in [core#373](https://github.com/ComlineProject/core/issues/373) · Rais
 [bounds on types](../design/type-bounds.md) and
 [granular `@unverified`](shared-vocabulary/granular-unverified.md) · Replaces
 the size part of [Transports](transports.md), and includes
-[core#202](https://github.com/ComlineProject/core/issues/202)
+[core#202](https://github.com/ComlineProject/core/issues/202) · Extended by
+[Targets](targets.md)
 
 **The question:** a schema's maxima decide how large its messages can get, but
 a small chip or a datagram only takes so much. How does a package say where it
@@ -129,13 +130,13 @@ protocol History {
 |---|---|---|---|
 | What the package promises | `platforms`, a top-level table in `config.idp` | yes | `wire`, `connections` |
 | A protocol that promises fewer | `@platforms` on the protocol | yes | `@envelope` over `wire.envelope` |
-| What a consumer's device takes | `platform` on a target in `comline.toml` | no | `lang_version` |
+| What a consumer's device takes | `platform` on an output in `comline.toml` | no | `lang_version` |
 
 - **Not in `settings`.** [Settings](../guides/idl/settings.md) are authoring
   policy and are never compared between versions, so a drop written there would
   go unreported.
-- **Not called `targets`.** A target is already a language and its version:
-  `rust#1.85.0`, `[[generate.target]]`, `comline targets`.
+- **Not called `targets`.** A [target](targets.md) is what one consumer's code runs
+  on, such as `thumbv6m-none-eabi`. A platform covers many of them.
 
 ### The default limit
 
@@ -492,7 +493,7 @@ tighten, so any two releases on it can take each other's messages.
 ## The consumer's side
 
 ```toml title="comline.toml"
-[[generate.target]]
+[[generate.output]]
 language = "rust"
 platform = "sensor"
 ```
@@ -606,10 +607,11 @@ absent `optional f64[4096]` is 1 byte on the wire and 32 KiB in Rust
 package that fits `sensor` can still run out of memory on it.
 
 Bounds on types decided on a memory budget per target, and core computes no
-memory sizes yet. When it does, `memory` would be a second number on a platform.
-[Target constraints](systems-software.md#target-constraints) (no allocator, no
-floating point, a stack budget) could join it. Each would be compared on its
-own, and loosening any of them would drop support.
+memory sizes yet.
+
+[Targets](targets.md) settles the rest. `memory` is the consumer's to state,
+because it depends on the language and the chip. A platform gains `heap`,
+`floats` and `languages`.
 
 ## Alternatives considered
 
