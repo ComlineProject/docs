@@ -62,7 +62,7 @@ serve(Tcp::new(stream), Services { chat: ChatImpl })?;
 |---|---|---|
 | [Default](connections.md) | `serve(transport, Services { chat })` | `connect(transport)`, then `ChatSender::new(&mut conn)` |
 | [Client provides protocols too](connections.md#serving-every-protocol) | `accept(transport, Services { chat })` | `connect(transport, ClientServices { events })` |
-| [Async](connections.md#async) | as the default | `ChatAsyncSender::new(&conn.handle())` |
+| [Async](connections.md#async) | as the default | `let handle = conn.handle()`, then `ChatAsyncSender::new(&handle)` |
 | [Lockstep `comline.call@1`](client-and-server.md) | `MailDispatcher(MyMail).serve(&mut transport)` | `MailClient::connect(transport)` |
 | [JSON-RPC](connections.md#over-json-rpc) | `RpcDispatcher(MyRpc).serve(&mut transport)` | `RpcClient::connect(transport)` |
 | [By hand](connections.md#by-hand) | `Connection::accept_with(…)` | `Connection::connect_with(…)` |
