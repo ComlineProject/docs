@@ -249,7 +249,7 @@ Where it could come from, and what would change. It's suggested where it doesn't
 | **A package's history** | every [commit](../guides/ir/cas.md#commit) has the user name of whoever built it, as its `author` | Comline writes `unknown`, and the next format has no `author` |
 | **Histories made before that** | they have the name already | the step to the next format takes it out (agreed), which changes the commits' hashes and no content. Publishing refuses a history that still has one |
 | **A password in an address** | an address in `config.idp` can have one, and it's stored | a user name or password in an address is an error when building (agreed). An SSH address keeps its `git@` |
-| **Where a package is published** | every version keeps its `publish_registries`, which can be a path on someone's computer or an internal host | a `local://` registry, or one marked `private`, is kept by name only (agreed) |
+| **Where a package is published** | every version keeps its `publish_registries`, which can be a path on someone's computer or an internal host | a `local://` registry, or one marked `private`, is kept by name only (agreed). Older versions don't say which `https://` ones are private, so the migration asks (agreed) |
 | **A generator and its symbols** | a build on someone's own computer has the paths it was built at | the build replaces those paths. Comline's releases are built in CI |
 | **A generator's source archive** | it can hold files that were committed by mistake, such as a Python cache, which has the path it was made at | the same check, in binary files too |
 | **The archive itself** | tar records the owner of each file | always `0/0`, as in Comline's releases |
@@ -423,17 +423,29 @@ acme = "local:///srv/comline-registry"
 - **Whoever can write to the directory can publish.** There are no accounts.
 - **`comline` makes all the checks** that it can make without a server. Nothing checks a
   second time.
-- **The index is signed with the organisation's own key,** which its computers are set up to
-  trust, as they are for [bundles](offline/supply.md#bundles).
+- **Everyone who publishes has a key of their own.** The organisation's configuration lists
+  the ones it trusts, as it does for [bundles](offline/supply.md#bundles).
 
 The official registry stays CI first.
 
-**Still to decide:**
+**The index is built from one small file per version (agreed),** so that two people can
+publish at once, and two copies of a disk can be merged:
 
-- **Who has the key.** With one key, everyone who publishes needs a copy. With a key each,
-  the configuration lists them all.
-- **Two people publishing at once,** or to two copies of one disk. Neither may lose the
-  other's version from the index.
+```text
+versions/acme/shop/1.2.0-<hash>.json    one version's entry, signed by who published it
+index/acme/shop.json                    built from those
+archives/<hash>.tar.gz
+```
+
+- **Merging two copies is copying files.** The hash is the archive's, so a copy never
+  replaces a different file. `comline` then builds the index again.
+- **The same version with other content is an error.** There are two files for it then, and
+  `comline` reports both and uses neither.
+- **These files never change.** Marking a version "don't use" adds another signed file
+  (suggested).
+
+**When someone leaves,** their key is removed from the configuration. What they published
+would then no longer be accepted, so someone else signs it again first (suggested).
 
 ## Schema packages
 
@@ -604,9 +616,11 @@ It should be the generators' manifest with another kind, so that one reader hand
 5. **The website.**
 6. **Proofs:** newer generators run over published packages.
 
-Step 1 needs no server and no accounts, so it can come long before 1.0. Comline's
-generators are on GitHub today, which is one source. A static site hosted there too is no
-second one, so step 1 also needs a place elsewhere.
+Step 1 settles [the files for each version](#a-registry-in-a-directory) too, since they're
+part of the format. It needs no server and no accounts, so it can come long before 1.0.
+
+Comline's generators are on GitHub today, which is one source. A static site hosted there
+too is no second one, so step 1 also needs a place elsewhere.
 
 ## What hosting needs
 
