@@ -56,6 +56,8 @@ On 2027-01-01:
   no `-`.
 - A directory and a `private` registry are stored and published
   [by name only](#nothing-private-is-published).
+- A package's owner comes [from publishing](#what-a-package-is-called), and isn't in its
+  `config.idp`.
 - A registry can be [a directory](#a-registry-in-a-directory), which is published to by
   hand from the start. Air-gapped networks need that for their own packages.
 
@@ -449,8 +451,8 @@ would then no longer be accepted, so someone else signs it again first (suggeste
 
 ## Schema packages
 
-**Suggested on 2027-01-01, not agreed.** Most of this page was worked out for
-generators. Schema packages raise six more questions. The first and the last shape the
+**Suggested on 2027-01-01, and not agreed where it doesn't say so.** Most of this page was
+worked out for generators. Schema packages raise six more questions. The first and the last shape the
 file format, so they're needed for [step 1](#rollout). The others can wait until step 4.
 
 ### What a package is called
@@ -460,12 +462,17 @@ owner too, so something has to make `shop` into `acme/shop`.
 
 | | For | Against |
 |---|---|---|
-| **The owner comes from publishing (suggested)** | `config.idp` stays as it is | the file doesn't say where the package is published |
+| **The owner comes from publishing (agreed)** | `config.idp` stays as it is | the file doesn't say where the package is published |
 | `congregation acme/shop` | one name everywhere | the name is frozen, so another owner means a new version and a new hash |
 | A key of its own for the registry's name | the two can differ | every package has two names to explain |
 
 So `acme/shop` is the owner whose repository publishes it, then the package's
-`congregation`, and the server checks that they match.
+`congregation`, and the server checks that they match. Another owner can take the package
+over without a new version or a new hash.
+
+**In [a directory](#a-registry-in-a-directory) there's no account** to take the owner from.
+Suggested: whoever publishes the first version says it, and later versions are matched by
+the package's [id](#the-packages-id).
 
 **It's published in lowercase,** by [the rule for both kinds](#one-rule-for-names). A
 `congregation` can have capitals, so one that does can't be published until it's renamed.
@@ -642,6 +649,7 @@ Listed first, so that a host and its cost can be chosen from it later:
 
 - **Who pays for hosting, and where is it?** To be chosen from the list above. Step 1
   already needs a second host besides GitHub.
-- **How do schema packages fit in?** Six questions, each with a suggestion, in
-  [Schema packages](#schema-packages): their names, their dependencies, their history,
-  their ids, which registry they come from, and what the files say.
+- **How do schema packages fit in?** Where their owner comes from is agreed. Five questions
+  are left, each with a suggestion, in [Schema packages](#schema-packages): their
+  dependencies, their history, their ids, which registry they come from, and what the files
+  say.
