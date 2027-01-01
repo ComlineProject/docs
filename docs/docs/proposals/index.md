@@ -229,12 +229,12 @@ code, inlined dependencies go under `deps`. Part of IR format 4. ***accepted*** 
   optional text for whoever reads a log, never sent. Errors and variants get
   fixed numbers, so a small device logs a few bytes and a tool adds the words.
   *under discussion; the outline agreed 2026-12-24, nothing built.*
-- [Transports](transports.md): optional transport declarations, per protocol, by a
+- [Transports](transports.md): optional transport declarations, per connection, by a
   schema's author and its consumer, with profiles stating each transport's largest
   message and whether it loses, reorders or duplicates; a "transport fit"
-  guarantee checked only where declared. A protocol with handles has to declare
-  one, and is refused over a transport that can't carry them. *draft, partly
-  decided; [Platforms](platforms.md) replaces the part about size.*
+  guarantee checked only where declared. A connection with handles has to declare
+  one, and a transport that can't carry them is refused. A third-party transport
+  proves its facts with tests. *draft, partly decided; [Platforms](platforms.md) replaces the part about size.*
 - [Secure channels](secure-channels.md): TLS under the transport, with framing
   generic over the byte stream; `comline.sealed@1`, Noise end to end through
   relays; a stack of security layers reporting verified credentials, an identity

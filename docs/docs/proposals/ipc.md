@@ -90,8 +90,8 @@ protocol CameraEvents {
 }
 ```
 
-- **`Camera` works on one machine only.** It returns `memory`, so it has to
-  [declare a transport](transports.md#handles-need-a-transport-that-carries-them)
+- **`Camera` works on one machine only.** It returns `memory`, so its connection has
+  to [declare a transport](transports.md#handles-need-a-transport-that-carries-them)
   that carries it, such as `unix-stream@1`.
 - **Backpressure comes from the buffers.** Their number is fixed, and the
   driver can't announce a frame until one is free, so a slow client can't make
@@ -211,12 +211,14 @@ protocol Files {
 - **Transport fit becomes required, not optional:** a protocol that sends a
   handle can only run over a transport that carries that kind. That's checked
   at build, against the transports declared ([Transports](transports.md)), and
-  a protocol using handles must declare one. Any other transport is an
-  [error that can't be given up](transports.md#handles-need-a-transport-that-carries-them)
+  a connection with a protocol that uses handles must declare one. Any other
+  transport is an error that
+  [can't be given up](transports.md#handles-need-a-transport-that-carries-them)
   (decided 2027-01-01).
 - **One handle decides for its whole protocol,** which then works only where
   that handle does. A service that should also work over a network puts the
-  functions that use handles in a protocol of their own.
+  functions that use handles in a protocol of their own, in a
+  [set](named-connections/index.md) that runs over an IPC transport.
 - **Version comparison:** changing a handle's kind is breaking.
 - **Languages:** Rust and C map to the OS types. TypeScript has handles only in
   Node (file descriptors over Unix sockets, in limited cases) and in browsers
