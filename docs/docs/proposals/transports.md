@@ -1,6 +1,9 @@
 # Transports
 
-Status: **draft** · Raised by [bounds on types, issue 13](type-bounds/max-only.md#issues-and-resolutions)
+Status: **draft** · [IPC and network transports](#ipc-and-network-transports),
+[a transport per protocol](#who-declares-and-why-both) and
+[handles refused where they can't be carried](#handles-need-a-transport-that-carries-them)
+decided 2027-01-01 · Raised by [bounds on types, issue 13](type-bounds/max-only.md#issues-and-resolutions)
 · Builds on [Connections](connections.md),
 [Package wire defaults](package-wire-defaults.md) and the
 [given-up guarantee marker](guarantee-marker/index.md)
@@ -47,7 +50,8 @@ run-time failures to build time.
   today, and no give-up is needed: the schema never claimed transport fit.
 - **Once declared, it's checked,** and a failure is an error unless given up
   with `@unverified = "reason"`, for example when the application splits large
-  messages itself.
+  messages itself. A [handle](#handles-need-a-transport-that-carries-them) the
+  transport can't carry is always an error.
 - **Required for a protocol that sends handles** ([IPC](ipc.md#handles)): only
   some transports carry them, so such a protocol must declare one.
 
@@ -67,12 +71,66 @@ envelope profiles:
 | `udp@1` | messages | may lose | may reorder | possible | about 65,507 B on IPv4; a declared budget in practice (below) |
 | `websocket@1` | messages | reliable | ordered | never | set by the server or library |
 | `http@1` | request and response | reliable | per request | never | body limits |
-| `memory` | messages | reliable | ordered | never | configured |
+| `in-process` | messages | reliable | ordered | never | configured |
+
+`in-process` is the runtimes' `InMemory`. It isn't called `memory`, because that's
+a [handle type](ipc.md#h2-a-type-per-kind).
+
+[IPC](ipc.md#ipc-transports) adds the profiles for processes on one machine, and
+three facts that every profile states: which handles it carries, what the OS
+reports about the peer, and whether it reports the peer's exit.
 
 Later ones (QUIC, browser `postMessage`, serial, Bluetooth LE at as little as
 20 bytes) follow the same shape. A third-party transport
 (`com.acme.serial@1`) is unverified by Comline and goes through
 `@unverified`, as third-party formats do.
+
+### IPC and network transports
+
+**Decided 2027-01-01:** two words for how far a transport reaches. What separates
+them is whether the other end can be on another machine.
+
+| Term | Reaches | Examples |
+|---|---|---|
+| **IPC transport** | only processes on the same machine | Unix sockets, pipes, a shared-memory ring, a browser's `postMessage` |
+| **network transport** | other machines, and also the same one, as TCP does on loopback | TCP, UDP, WebSocket, HTTP |
+
+`in-process` is neither, since both of its ends are in one process.
+
+**The words are for documentation and messages. The compiler checks the facts.**
+`pipe@1` is an IPC transport, and still carries no handles.
+
+Words that were turned down:
+
+- **local:** TCP on loopback is local too.
+- **OS transport:** TCP also goes through the OS, and `postMessage` is IPC without
+  being the OS's.
+- **remote:** it's a handle type, [`remote Orders`](ipc.md#h2-a-type-per-kind).
+
+### Handles need a transport that carries them
+
+**Decided 2027-01-01:** a protocol that uses a [handle](ipc.md#handles) compiles
+only for a transport that carries that kind of handle.
+
+| The protocol's transport | Result |
+|---|---|
+| `unix-stream@1` | allowed |
+| `tcp@1` | error |
+| `pipe@1` | error: it stays on one machine, but carries no handles |
+| none declared | error: the protocol has to declare one |
+| `unix-stream@1`, but `tcp@1` in the consumer's `comline.toml` | error in the consumer's project |
+
+```text
+error: `memory` can't be sent over `tcp@1`
+  ...
+  `tcp@1` is a network transport and carries no handles
+  Help: declare a transport that carries `memory`, such as `unix-stream@1`
+```
+
+- **It can't be given up,** unlike a message that's too large. An application can
+  split a message itself, but nothing it does makes a handle work over TCP.
+- **It's found while the schema is written:** in the editor, `check` and `build`.
+  A consumer's own choice is checked before any code is generated.
 
 ### What envelopes need
 
@@ -100,8 +158,16 @@ alone could find a schema unusable on its intended medium only at deployment.
 Illustrative only; the keys aren't settled:
 
 ```ids
-// config.idp: what the protocol is designed for
+// config.idp: what the package's protocols are designed for
 wire = { format = "comline.packed@1", envelope = "comline.call@2", transport = "udp@1" }
+```
+
+```ids
+/// Designed for another transport than the rest of its package.
+@transport = "unix-stream@1"
+protocol Camera {
+    function buffers() -> memory(read)[max 33554432];
+}
 ```
 
 ```toml
@@ -110,6 +176,11 @@ wire = { format = "comline.packed@1", envelope = "comline.call@2", transport = "
 name = "udp@1"
 max_message = 1200
 ```
+
+**Declared per protocol** (decided 2027-01-01). A protocol's own declaration wins
+over its package's default, as
+[its envelope's does](package-wire-defaults.md#1-the-wire-key). If only a package
+could declare one, a single handle would rule out TCP for every protocol in it.
 
 ### Each side's limit
 
@@ -166,12 +237,23 @@ doesn't fit and by how much.
 | Declaring a transport is mandatory | requires a declaration everywhere, even where nothing is claimed; restrictive for no guarantee gained |
 | Only the consumer declares | a schema can be unusable on its intended medium, found only at deployment |
 | Only the author declares | can't see the deployment: a different transport, or a proxy's limit |
+| One transport for the whole package | a single handle would rule out TCP for every protocol in the package |
 | Discovering MTU instead of a budget | a promise checked at build could stop holding mid-connection |
 
 ## Open
 
-- **The keys:** where exactly in `config.idp` and `comline.toml`, and whether
-  per protocol or per package.
+- **The keys:** how a protocol, `config.idp` and `comline.toml` spell a
+  declaration. ~~Per protocol or per package~~: decided, per protocol
+  ([above](#who-declares-and-why-both)).
+- **More than one transport for a protocol:** a driver's protocol may run over
+  Unix sockets on Linux and named pipes on Windows, but a declaration names one.
+- **Serving protocols with different transports:** a connection has one transport,
+  and the generated [`serve`](package-wire-defaults.md#4-services-and-serve) puts
+  every protocol of the package on one connection.
+- **Handles over `in-process`:** whether it carries them, which would let tests run
+  such a protocol without a socket.
+- **Handles over a third-party transport:** Comline can't verify what its profile
+  says, so whether that's enough to allow them.
 - **Profile names and versions:** which profiles are official, and their facts.
 - **Each envelope's needs:** confirmed in each envelope's specification.
 - **Reliability over unreliable transports:** whether Comline provides a

@@ -82,4 +82,5 @@ arise.
 
 Nothing declares a transport today. The [Transports
 proposal](../../../proposals/transports.md) would let a schema's author and its
-consumer declare one under `wire`, so its limits are checked at build.
+consumer declare one for each protocol, so that what it can't carry is refused at
+build.
