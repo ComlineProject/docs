@@ -73,10 +73,11 @@ envelope profiles:
 | `udp@1` | messages | may lose | may reorder | possible | about 65,507 B on IPv4; a declared budget in practice (below) |
 | `websocket@1` | messages | reliable | ordered | never | set by the server or library |
 | `http@1` | request and response | reliable | per request | never | body limits |
-| `in-process` | messages | reliable | ordered | never | configured |
+| `in_process@1` | messages | reliable | ordered | never | configured |
 
-`in-process` is the runtimes' `InMemory`. It isn't called `memory`, because that's
-a [handle type](ipc.md#h2-a-type-per-kind).
+`in_process@1` is the runtimes' `InMemory`. It isn't called `memory`, because that's
+a [handle type](ipc.md#h2-a-type-per-kind). Names use underscores, as the names of
+sets and annotations do.
 
 [IPC](ipc.md#ipc-transports) adds the profiles for processes on one machine, and
 three facts that every profile states: which handles it carries, what the OS
@@ -97,7 +98,7 @@ them is whether the other end can be on another machine.
 | **IPC transport** | only processes on the same machine | Unix sockets, pipes, a shared-memory ring, a browser's `postMessage` |
 | **network transport** | other machines, and also the same one, as TCP does on loopback | TCP, UDP, WebSocket, HTTP |
 
-`in-process` is neither, since both of its ends are in one process.
+`in_process@1` is neither, since both of its ends are in one process.
 
 **The words are for documentation and messages. The compiler checks the facts.**
 `pipe@1` is an IPC transport, and still carries no handles.
@@ -117,11 +118,11 @@ on a connection whose transport carries that kind of handle. Each
 
 | The connection's transport | Result |
 |---|---|
-| `unix-stream@1`, `in-process` | allowed |
+| `unix_stream@1`, `in_process@1` | allowed |
 | `tcp@1` | error |
 | `pipe@1` | error: it stays on one machine, but carries no handles |
 | none declared | error: the connection has to declare one |
-| `unix-stream@1`, but `tcp@1` in the consumer's `comline.toml` | error in the consumer's project |
+| `unix_stream@1`, but `tcp@1` in the consumer's `comline.toml` | error in the consumer's project |
 
 ```text
 error: `memory` can't be sent over `tcp@1`
@@ -129,14 +130,14 @@ error: `memory` can't be sent over `tcp@1`
   `Camera` is in the set `public`, which runs over `tcp@1`: a network transport,
   which carries no handles
   Help: take `Camera` out of `public`, or give `public` a transport that carries
-  `memory`, such as `unix-stream@1`
+  `memory`, such as `unix_stream@1`
 ```
 
 - **It can't be given up,** unlike a message that's too large. An application can
   split a message itself, but nothing it does makes a handle work over TCP.
 - **It's found while the schema is written:** in the editor, `check` and `build`.
   A consumer's own choice is checked before any code is generated.
-- **`in-process` carries every kind.** Its queues hold a frame's handles beside its
+- **`in_process@1` carries every kind.** Its queues hold a frame's handles beside its
   bytes, so a test can check their kinds and who owns them without a socket.
   Passing one between processes still needs a test over a real one.
 
@@ -153,16 +154,42 @@ transport doesn't change any, so it's proven by what it does:
 | Order and duplicates | frames arrive in the order sent, and at most once |
 | Largest message | a frame over it is refused, and the next one still goes through |
 | Peer death | the other end fails once its peer is gone, instead of waiting |
-| Handles | each kind arrives as that kind, and those in a refused message are closed |
+| Handles | each kind arrives as that kind, and those in a refused message are closed. What one end writes to a `memory` region after sending it shows at the other, so it's shared and not copied |
 
-- **The build checks that the tests exist and cover the profile,** as it does for
-  vectors. Running them is up to the author, with `comline conformance`.
-- **Without tests, a transport gives up its conformance,** with a reason that each
+A fact that promises nothing, such as *may lose*, needs no test.
+
+**Comline writes the tests, not the transport's author** (decided 2027-01-01). Each
+format has bytes of its own, so its author has to write its vectors. But *ordered*
+means the same for every transport, so the runner picks the tests from the facts the
+profile states. The author writes only a small program that sends and receives.
+
+`comline conformance` starts two copies of that program, and tells each what to do
+over the [ops protocol](../reference/conformance/wire.md#the-ops-protocol), which
+gains operations for it. Illustrative:
+
+```text
+to A: {"op": "transport_listen"}                                -> {"address": "/tmp/t.sock"}
+to B: {"op": "transport_connect", "address": "/tmp/t.sock"}
+to A: {"op": "transport_send", "bytes": "0102", "handles": [{"memory": "cafe"}]}
+to B: {"op": "transport_recv"}                                  -> {"bytes": "0102", "handles": [{"memory": "cafe"}]}
+```
+
+- **They are real processes,** so handles really cross from one to the other, and the
+  runner can kill one to see that the other notices.
+- **A test can catch a lost frame, but not prove that none will ever be lost.**
+
+**The proof is a report** (decided 2027-01-01). The runner writes it beside the
+profile, `profiles/serial.report.json`, and the package ships it. The build checks
+that it's for that profile, and that it covers every fact. With vectors, the build
+never learns whether anyone ran them.
+
+- **Without a report, a transport gives up its conformance,** with a reason that each
   consumer accepts.
-- **Handles are stricter:** a transport with no tests for them carries none as far
-  as the compiler is concerned, and that can't be given up.
+- **Handles are stricter:** a transport whose report doesn't cover them carries none
+  as far as the compiler is concerned, and that can't be given up.
 - **A claim that's still wrong fails on arrival,** where the receiver checks
   [each handle's kind](ipc.md#h2-a-type-per-kind).
+- **Comline's own transports** are proven by the same tests.
 
 ### What envelopes need
 
@@ -187,30 +214,37 @@ each envelope's specification:
 Either alone falls short: the author can't know the deployment, and a consumer
 alone could find a schema unusable on its intended medium only at deployment.
 
-Illustrative only; the keys aren't settled:
+The keys, decided 2027-01-01:
 
-```ids
+```text
 // config.idp: what the package's connection is designed for
-wire = { format = "comline.packed@1", envelope = "comline.call@2", transport = "udp@1" }
+transport = udp@1
 ```
 
 ```toml
 # comline.toml: what this consumer actually uses
-[transport]
-name = "udp@1"
-max_message = 1200
+[[generate.target]]
+language = "rust"
+transport = "tcp@1"
 ```
 
-**Declared per connection** (decided 2027-01-01). A package with one connection
-states its transport in `wire`. One with [sets](named-connections/index.md) states
-each set's in the `connections` table, beside the set's other wire entries, and a
-set that states none has the package's:
+**Beside `wire`, not in it.** `wire` holds what both ends have to agree on, and
+changing its format or envelope is a major change. The other end never learns which
+transport this one declared. The name has no quotes, as
+[core#458](https://github.com/ComlineProject/core/issues/458) decides for every wire
+name. A third-party transport is declared as an envelope is, under `wire.declares`,
+with `kind = transport`.
+
+**Declared per connection** (decided 2027-01-01). With
+[sets](named-connections/index.md), each set can state its own in the `connections`
+table, and a set that states none has the package's:
 
 ```text
 // config.idp
+transport = tcp@1
+
 connections = {
-    local  = { wire = { transport = "unix-stream@1" } }
-    public = { wire = { transport = "tcp@1" } }
+    local = { transport = unix_stream@1 }
 }
 ```
 
@@ -228,11 +262,26 @@ protocol Status {
 
 - **A protocol never names a transport.** It can be in several sets, so it can't
   settle one.
-- **A protocol that runs over two transports is in two sets,** such as one for Unix
-  sockets and one for Windows named pipes.
 - **Each set is served on its own.** It already generates a module of its own, so
   `local_connection::serve` takes the Unix socket, and `public_connection::serve`
   the TCP stream.
+
+**A consumer says something only where it differs,** in the same shape:
+
+```toml
+# comline.toml
+[[generate.target]]
+language = "rust"
+
+[generate.target.connections.public]
+transport = ["tcp@1", "websocket@1"]
+```
+
+- **Another transport is fine when it carries what the set uses.** A consumer on
+  Windows states `windows_pipe@1` for `local`, and the author needs no second set
+  for it.
+- **It can be a list.** Each connection runs over one transport, but a server can
+  accept the same set over several. Each one is checked.
 
 ### Each side's limit
 
@@ -291,16 +340,19 @@ doesn't fit and by how much.
 | Only the author declares | can't see the deployment: a different transport, or a proxy's limit |
 | One transport for the whole package | a single handle would rule out TCP for every protocol in the package |
 | A transport on each protocol (`@transport`) | a protocol can be in several sets, whose transports differ |
-| A list of transports for one connection | a connection runs over one. A protocol that needs two is in two sets |
+| `transport` inside `wire` | `wire` is what both ends agree on, and the other end never learns the transport |
+| A list of transports in `config.idp` | the author states the one a connection is designed for. A consumer that uses others lists them, and each is checked |
+| Tests written by each transport's author | a fact means the same for every transport, so they would all write the same tests |
 | Discovering MTU instead of a budget | a promise checked at build could stop holding mid-connection |
 
 ## Open
 
-- **The keys:** how `config.idp` and `comline.toml` spell a declaration, and how a
-  consumer states one for each set. ~~Per protocol or per package~~: decided, per
-  connection ([above](#who-declares-and-why-both)).
-- **The form of a transport's tests:** `comline conformance` sends an implementation
-  bytes to encode and decode, so transports need operations of their own.
+- ~~**The keys**~~: decided, `transport` beside `wire`, per connection
+  ([above](#who-declares-and-why-both)).
+- **Changing a transport:** what it means for the package's version, since the other
+  end never learns it.
+- **The operations for testing a transport,** in full, and how a report says where it
+  ran: an IPC transport may exist on one OS only.
 - **Profile names and versions:** which profiles are official, and their facts.
 - **Each envelope's needs:** confirmed in each envelope's specification.
 - **Reliability over unreliable transports:** whether Comline provides a

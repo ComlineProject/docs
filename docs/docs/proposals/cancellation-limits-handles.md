@@ -209,11 +209,11 @@ pub trait Transport {
   so the host keeps the handles. The one exception is stream mode, where the core
   reads the length prefix.
 
-**`unix-stream@1` isn't TCP's framing over another socket.** IPC gives its length
+**`unix_stream@1` isn't TCP's framing over another socket.** IPC gives its length
 prefix a handle count. [runtime#149](https://github.com/ComlineProject/runtime/issues/149)
 makes TCP's framing generic over any byte stream, which TLS needs, but a plain
 `Read + Write` can't pass file descriptors. A Unix socket used through it is a
-byte stream without handles, and shouldn't be called `unix-stream@1`.
+byte stream without handles, and shouldn't be called `unix_stream@1`.
 
 ## Other envelopes
 
@@ -233,7 +233,7 @@ byte stream without handles, and shouldn't be called `unix-stream@1`.
    [#219](https://github.com/ComlineProject/runtime/issues/219)).
 2. **Done:** the limits and the signal, on today's envelopes.
 3. `comline.call@4`, with cancel and reasons from its first version.
-4. Handles in the transport interfaces, then `unix-stream@1`.
+4. Handles in the transport interfaces, then `unix_stream@1`.
 
 ## Open
 

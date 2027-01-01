@@ -233,8 +233,8 @@ code, inlined dependencies go under `deps`. Part of IR format 4. ***accepted*** 
   schema's author and its consumer, with profiles stating each transport's largest
   message and whether it loses, reorders or duplicates; a "transport fit"
   guarantee checked only where declared. A connection with handles has to declare
-  one, and a transport that can't carry them is refused. A third-party transport
-  proves its facts with tests. *draft, partly decided; [Platforms](platforms.md) replaces the part about size.*
+  one, and a transport that can't carry them is refused. Every transport is proven by
+  the same tests, which Comline writes. *draft, partly decided; [Platforms](platforms.md) replaces the part about size.*
 - [Secure channels](secure-channels.md): TLS under the transport, with framing
   generic over the byte stream; `comline.sealed@1`, Noise end to end through
   relays; a stack of security layers reporting verified credentials, an identity

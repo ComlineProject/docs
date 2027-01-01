@@ -92,7 +92,7 @@ protocol CameraEvents {
 
 - **`Camera` works on one machine only.** It returns `memory`, so its connection has
   to [declare a transport](transports.md#handles-need-a-transport-that-carries-them)
-  that carries it, such as `unix-stream@1`.
+  that carries it, such as `unix_stream@1`.
 - **Backpressure comes from the buffers.** Their number is fixed, and the
   driver can't announce a frame until one is free, so a slow client can't make
   a queue grow. This needs no streams.
@@ -116,7 +116,7 @@ protocol CameraEvents {
 
 ### Order of work
 
-1. **`unix-stream@1`,** once framing works over any byte stream
+1. **`unix_stream@1`,** once framing works over any byte stream
    ([runtime#149](https://github.com/ComlineProject/runtime/issues/149)).
 2. **Peer identity and peer death.**
 3. **`memory` and `file` handles,** with their rights. The runtime's `Transport`
@@ -147,11 +147,11 @@ can't do: `tcp@1` carries no handles, and the OS doesn't report who its peer is.
 
 | Profile | Boundaries | Handles | Peer identity | Peer death |
 |---|---|---|---|---|
-| `unix-stream@1` | a stream | file descriptors | process, user, group | on close |
-| `unix-seqpacket@1` | messages | file descriptors | process, user, group | on close |
+| `unix_stream@1` | a stream | file descriptors | process, user, group | on close |
+| `unix_seqpacket@1` | messages | file descriptors | process, user, group | on close |
 | `pipe@1` (anonymous pipes, stdio) | a stream | none | the parent knows its child | on close |
-| `windows-pipe@1` | messages or a stream | handles, duplicated by the sender | the client's process and token | on close |
-| `memory-ring@1` (a shared-memory ring, Comline's own, later) | messages | none in the ring | from the handle that set it up | needs a side channel |
+| `windows_pipe@1` | messages or a stream | handles, duplicated by the sender | the client's process and token | on close |
+| `memory_ring@1` (a shared-memory ring, Comline's own, later) | messages | none in the ring | from the handle that set it up | needs a side channel |
 | Platform IPC, each its own profile: Mach and XPC (macOS), Binder (Android), D-Bus (Linux), ALPC (Windows), Zircon channels (Fuchsia) | messages | each platform's own | each platform's own | each platform's own |
 | `postmessage@1` (browsers, workers, Electron) | messages | transferable objects (`MessagePort`, `ArrayBuffer`) | the origin | page or worker lifetime |
 
@@ -278,7 +278,7 @@ There are three kinds:
 
 | | Who | How | Trade-off |
 | --- | --- | --- | --- |
-| **T1** | the transport | A message transport (`unix-seqpacket@1`, Zircon and Mach channels, Windows message pipes, `postmessage@1`) delivers handles with the message. A stream transport (`unix-stream@1`) sends a frame's handles in the same `sendmsg` as the frame, and its length prefix gains a handle count, so the receiver takes exactly that many | frames are the same bytes over TCP and IPC, and the envelope states nothing new. Each stream transport needs the count |
+| **T1** | the transport | A message transport (`unix_seqpacket@1`, Zircon and Mach channels, Windows message pipes, `postmessage@1`) delivers handles with the message. A stream transport (`unix_stream@1`) sends a frame's handles in the same `sendmsg` as the frame, and its length prefix gains a handle count, so the receiver takes exactly that many | frames are the same bytes over TCP and IPC, and the envelope states nothing new. Each stream transport needs the count |
 | **T2** | the envelope | the frame's header states how many handles it carries, as D-Bus's `UNIX_FDS` field does | every envelope that runs over IPC grows a field, or gets an IPC version of its own |
 
 **Decided 2026-11-14: T1.** It's the model above, where handles travel beside the bytes:
@@ -357,7 +357,7 @@ by_binding`. They also need values Part 1 doesn't have (below).
 
 ### A shared-memory ring
 
-`memory-ring@1` carries frames in its slots. `comline.call@4`'s frames fit
+`memory_ring@1` carries frames in its slots. `comline.call@4`'s frames fit
 unchanged. The peer can write to a slot at any time, so a receiver copies a
 frame out before checking it ([Zero copy](#zero-copy)).
 
