@@ -1,6 +1,7 @@
 # Targets
 
-Status: **accepted** · decided 2026-12-31, not built yet · Discussed in
+Status: **accepted** · decided 2026-12-31, not built yet ·
+[Several targets](#several-targets) decided 2027-01-01 · Discussed in
 [docs#313](https://github.com/ComlineProject/docs/issues/313) · Extends
 [Platforms](platforms.md)
 
@@ -217,6 +218,34 @@ provides:
     wasm: none
 ```
 
+#### The OS
+
+`node-22` runs on several, so its file states no `os`, and nothing minds until
+something needs one, such as the [transport](transports.md#where-a-transport-can-run)
+`unix_stream@1`. Then it's an error, which suggests a file that states it:
+
+```yaml title="targets/node-on-linux.yaml"
+target: node-on-linux
+extends: node-22
+provides:
+  os: linux
+```
+
+### Several targets
+
+**Decided 2027-01-01:** `target` can be a list, since the same generated code can run
+on more than one.
+
+```toml title="comline.toml"
+[[generate.output]]
+language = "rust"
+target   = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+```
+
+Every one of them has to have what the code needs, and an error names the one that
+doesn't. Only [transports](transports.md#where-a-transport-can-run) can differ from
+one to another.
+
 ## What a feature needs
 
 Generators already list the features they support, and from which language
@@ -234,6 +263,7 @@ its output builds without `std` (today everything needs it):
   types and need no heap.
 - `std` includes a heap, so `heap = false` with `json@1` is refused for Rust.
 - Third-party generators say it the same way.
+- A [transport](transports.md#where-a-transport-can-run) does too, in its profile.
 
 ## When it's compared
 
@@ -252,7 +282,7 @@ for both. What the application itself uses isn't counted.
 `comline` only refuses when it's sure:
 
 - **Rust:** when even the smallest layout is too big. The compiler does the exact
-  check, on the declared target only.
+  check, on the declared targets only.
 - **C:** the exact check, since the target decides the layout.
 - **TypeScript:** no check.
 
@@ -272,8 +302,8 @@ there. Without it, the smaller side is compared.
 | `target` in the [generator protocol](../reference/generator-protocol.md) | `language` |
 
 `rust#1.85.0` is a **language version**. The old names fail with an error that
-gives the new one. In the protocol, `target` then carries the target's facts, so
-a generator never has to open the file.
+gives the new one. In the protocol, `target` then carries the facts of each target,
+so a generator never has to open the files.
 
 ## Other options
 
