@@ -48,6 +48,13 @@ On 2026-12-31:
 - A published package [includes its `.ids` files](#what-a-copy-holds).
 - Comline's maintainer decides disputes over names, and removals, until there's a team.
 
+On 2027-01-01:
+
+- [Nothing private is published](#nothing-private-is-published), such as the user name of
+  whoever built a package.
+- Generators are named [by the same rule as packages](#one-rule-for-names), with `_` and
+  no `-`.
+
 Decided earlier:
 
 - It ships at 1.0.
@@ -74,6 +81,17 @@ and one way to publish. Each entry says its kind, and a name belongs to one kind
 
 **Generators come first.** Their releases already have a manifest that says
 everything an index needs.
+
+### One rule for names
+
+A `congregation` can have a `_` but no `-`, and a generator's name is the other way round
+today. **Generators follow packages (agreed).** The name after the `/` is then the same
+for both kinds: lowercase letters, digits and `_`, starting with a letter.
+
+- **`comline/doc-html` becomes `comline/doc_html`.** It's the only released one
+  with a `-`. Its 0.1.0 keeps the old name, so the new name starts with a new release.
+- **An owner can still have a `-`** (suggested), as in `acme-tools/shop`. It isn't part of
+  a package's name, and GitHub's names can have a `-` but no `_`.
 
 ## Reading is plain files
 
@@ -204,12 +222,44 @@ are reserved.
 2. **That workflow asks its CI service for a short-lived token,** which says where it
    runs, and sends it with the archive. Nothing is stored in the repository.
 3. **The server checks the archive:** the token is for an allowed repository, the
-   version is new, the hashes match, a generator describes itself in the sandbox, and
-   a package builds with the generators it names.
+   version is new, the hashes match, [nothing private](#nothing-private-is-published) is
+   in it, a generator describes itself in the sandbox, and a package builds with the
+   generators it names.
 4. **It adds the version to the index,** with the repository and commit it came from.
 
 GitHub and GitLab have such tokens. A service without them has to wait for publishing
 by hand, which needs a signing key linked to the account.
+
+### Nothing private is published
+
+**Agreed:** no archive and no index file holds private information about whoever made it,
+such as their computer's user name, a path in their home directory, a password or an email
+address. A version is final and copied to three places, so it can't be taken back later.
+
+Where it could come from:
+
+| | Today | Suggested |
+|---|---|---|
+| **A package's history** | every [commit](../guides/ir/cas.md#commit) has the user name of whoever built it, as its `author` | Comline writes `unknown`, and the next format has no `author` |
+| **Histories made before that** | they have the name already | it's taken out before the first publish, which changes the commits' hashes and no content |
+| **Addresses in `config.idp`** | every version keeps its `publish_registries`, and a `local://` one is a path on someone's computer | local paths, and addresses with a user name or password, are refused, in older versions too |
+| **A generator and its symbols** | a build on someone's own computer has the paths it was built at | the build replaces those paths. Comline's releases are built in CI |
+| **A generator's source archive** | it can hold files that were committed by mistake, such as a Python cache, which has the path it was made at | the same check, in binary files too |
+| **The archive itself** | tar records the owner of each file | always `0/0`, as in Comline's releases |
+| **The index** | | the repository, workflow and commit, and not who started the run, which a CI token also says |
+
+**It's checked twice:** by `comline` before anything is sent, and by the server before a
+version is listed. Both refuse, and name the file and the line or field. Only `comline` can
+look for the user name and home path of the computer it runs on.
+
+**What an author writes is published as written.** A check can't tell whether a name in a
+comment or a `///` is there on purpose, so the guide to publishing has to say so.
+
+**Still to decide:** private information that gets through anyway. Suggested: it's one more
+reason [to remove an archive](#versions-are-final).
+
+[Migrating a store](ir-migrations/running.md#verifying) checks that each commit's `author`
+stays the same, so that check changes when the field goes.
 
 ### Versions are final
 
@@ -364,12 +414,9 @@ owner too, so something has to make `shop` into `acme/shop`.
 So `acme/shop` is the owner whose repository publishes it, then the package's
 `congregation`, and the server checks that they match.
 
-**The two rules for names don't fit together yet.** A generator's name has lowercase
-letters, digits and `-`. A `congregation` has letters of either case, digits and `_`, and
-can't have a `-`. Suggested:
-
-- A package is published under a lowercase name, which may have `_`.
-- `-` and `_` count as the same when the registry checks whether a name is taken.
+**It's published in lowercase,** by [the rule for both kinds](#one-rule-for-names). A
+`congregation` can have capitals, so one that does can't be published until it's renamed.
+Otherwise two packages could differ by case alone.
 
 **A consumer writes the full name,** with the same keys as for
 [a generator](components.md#a-package-names-its-generators):
@@ -422,14 +469,9 @@ So the server would check that:
 A lost `.comline/` can then be fetched back from the registry. One that was reset can't
 go on under the same name.
 
-**Still to decide:**
-
-- **Fixing an older version.** A `1.2.1` made after `2.0.0` doesn't hold `2.0.0` in its
-  history. Suggested: it's allowed if it follows `1.2.0` and adds no protocol or function,
-  since it then gives out no new numbers.
-- **The author's name.** Every commit in `.comline/` records
-  [the user name of whoever built it](../guides/ir/cas.md#commit), from their computer.
-  Publishing makes that public, so Comline should stop recording it, or say so first.
+**Still to decide:** fixing an older version. A `1.2.1` made after `2.0.0` doesn't hold
+`2.0.0` in its history. Suggested: it's allowed if it follows `1.2.0` and adds no protocol
+or function, since it then gives out no new numbers.
 
 ### The package's id
 
