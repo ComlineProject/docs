@@ -1,7 +1,8 @@
 # IPC
 
 Status: **draft** · Handles are typed, one type per kind (decided
-2026-11-02), with `read` and `write` rights (decided 2026-12-26) · First use:
+2026-11-02), with `read` and `write` rights (decided 2026-12-26), and refused over
+a transport that can't carry them (decided 2027-01-01) · First use:
 [user-space drivers](#first-use-user-space-drivers) · Builds on [Transports](transports.md) and
 [Connections](connections.md) · Handles answer part of the open
 [capabilities design](https://github.com/ComlineProject/docs/issues/98) · The
@@ -89,6 +90,9 @@ protocol CameraEvents {
 }
 ```
 
+- **`Camera` works on one machine only.** It returns `memory`, so its connection has
+  to [declare a transport](transports.md#handles-need-a-transport-that-carries-them)
+  that carries it, such as `unix-stream@1`.
 - **Backpressure comes from the buffers.** Their number is fixed, and the
   driver can't announce a frame until one is free, so a slow client can't make
   a queue grow. This needs no streams.
@@ -125,6 +129,10 @@ protocol CameraEvents {
 
 ## IPC transports
 
+An **IPC transport** reaches only processes on the same machine. A **network
+transport**, such as TCP, can reach another machine
+([the two words](transports.md#ipc-and-network-transports)).
+
 Profiles in the [transports](transports.md#transport-profiles) shape, with three
 facts IPC adds:
 
@@ -133,6 +141,9 @@ facts IPC adds:
   64);
 - **`peer_identity`:** what the OS reports about the peer;
 - **`peer_death`:** whether the OS reports a peer's exit.
+
+Network transports state these facts too, so the compiler can refuse what one
+can't do: `tcp@1` carries no handles, and the OS doesn't report who its peer is.
 
 | Profile | Boundaries | Handles | Peer identity | Peer death |
 |---|---|---|---|---|
@@ -200,7 +211,14 @@ protocol Files {
 - **Transport fit becomes required, not optional:** a protocol that sends a
   handle can only run over a transport that carries that kind. That's checked
   at build, against the transports declared ([Transports](transports.md)), and
-  a protocol using handles must declare one.
+  a connection with a protocol that uses handles must declare one. Any other
+  transport is an error that
+  [can't be given up](transports.md#handles-need-a-transport-that-carries-them)
+  (decided 2027-01-01).
+- **One handle decides for its whole protocol,** which then works only where
+  that handle does. A service that should also work over a network puts the
+  functions that use handles in a protocol of their own, in a
+  [set](named-connections/index.md) that runs over an IPC transport.
 - **Version comparison:** changing a handle's kind is breaking.
 - **Languages:** Rust and C map to the OS types. TypeScript has handles only in
   Node (file descriptors over Unix sockets, in limited cases) and in browsers
@@ -392,7 +410,9 @@ Unlike anything the peer sends, the peer can't forge it.
   kind, `OsPeer`, in the connection's stack of security layers.
 - **A guarantee, when declared:** a protocol can require that a peer's identity
   is checked before any call is served. The check itself is an interceptor;
-  what core guarantees is that the identity comes from the OS.
+  what core guarantees is that the identity comes from the OS. Over a transport
+  that reports none, such as `tcp@1`, the protocol is refused, as one with handles
+  is.
 
 ## A peer that dies
 

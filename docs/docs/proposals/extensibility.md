@@ -436,7 +436,9 @@ declaration.
 
 **Transports stay invisible to the handshake** (decided 2026-10-31). They don't
 change the bytes a format or envelope produces, so they need no name, profile or
-declaration.
+declaration. [Handles](transports.md#handles-need-a-transport-that-carries-them)
+are the exception: only some transports carry them, so a connection with a protocol
+that uses them declares its transport. The handshake still doesn't see it.
 
 - **Transports** stay runtime traits per language. What's missing is a guide:
   the trait, its envelope expectations (a message boundary, or a byte stream),

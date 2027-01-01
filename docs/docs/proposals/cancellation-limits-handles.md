@@ -197,6 +197,9 @@ pub trait Transport {
   list and encodes each as its index, a `u32`. `serde` and the formats only ever
   see the number. On arrival it does the reverse, and checks each handle's
   kind.
+- **The in-process transport carries them too** (decided 2027-01-01). Its queues hold
+  each frame's handles beside its bytes, so tests need
+  [no socket](transports.md#handles-need-a-transport-that-carries-them).
 - **Nothing leaks.** Handles are owned values, so the ones in a refused message are
   closed when the list is dropped.
 - **Dispatch and replies carry the list too:** a request's handles reach the
