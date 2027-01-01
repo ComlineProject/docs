@@ -235,8 +235,8 @@ Given on 2026-11-27, when sets were taken up:
     }
     ```
     Anything a set doesn't state comes from the package's `wire` and `handshake`. *Since
-    2027-01-01 a set's `wire` may also [state its transport](../transports.md#who-declares-and-why-both);
-    not built.* This makes
+    2027-01-01 a set may also [state its transport](../transports.md#who-declares-and-why-both),
+    beside its `wire`; not built.* This makes
     answer 7's dictionary form keyed by the set's name concrete, and adds the handshake per
     set. Settings blocks stay authoring policy: `annotations.connection.allowed = false` in
     one forbids sets, with no new key. That is the lint for organisations that want none,
