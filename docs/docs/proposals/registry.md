@@ -15,7 +15,7 @@ there?
 In short:
 
 1. **Reading is plain files:** an index and archives, which any web host can serve.
-   Only publishing needs a server.
+   Only publishing needs a server, except to a directory.
 2. **People have a Comline identity.** Accounts at GitHub, GitLab and others are
    linked to it. None of them is the identity.
 3. **A repository's CI publishes,** without a stored password.
@@ -54,6 +54,10 @@ On 2027-01-01:
   whoever built a package.
 - Generators are named [by the same rule as packages](#one-rule-for-names), with `_` and
   no `-`.
+- A directory and a `private` registry are stored and published
+  [by name only](#nothing-private-is-published).
+- A registry can be [a directory](#a-registry-in-a-directory), which is published to by
+  hand from the start. Air-gapped networks need that for their own packages.
 
 Decided earlier:
 
@@ -228,7 +232,8 @@ are reserved.
 4. **It adds the version to the index,** with the repository and commit it came from.
 
 GitHub and GitLab have such tokens. A service without them has to wait for publishing
-by hand, which needs a signing key linked to the account.
+by hand, which needs a signing key linked to the account. Publishing to
+[a directory](#a-registry-in-a-directory) is by hand from the start.
 
 ### Nothing private is published
 
@@ -236,13 +241,15 @@ by hand, which needs a signing key linked to the account.
 such as their computer's user name, a path in their home directory, a password or an email
 address. A version is final and copied to three places, so it can't be taken back later.
 
-Where it could come from:
+Where it could come from, and what would change. It's suggested where it doesn't say
+"agreed":
 
-| | Today | Suggested |
+| | Today | Change |
 |---|---|---|
 | **A package's history** | every [commit](../guides/ir/cas.md#commit) has the user name of whoever built it, as its `author` | Comline writes `unknown`, and the next format has no `author` |
-| **Histories made before that** | they have the name already | it's taken out before the first publish, which changes the commits' hashes and no content |
-| **Addresses in `config.idp`** | every version keeps its `publish_registries`, and a `local://` one is a path on someone's computer | local paths, and addresses with a user name or password, are refused, in older versions too |
+| **Histories made before that** | they have the name already | the step to the next format takes it out (agreed), which changes the commits' hashes and no content. Publishing refuses a history that still has one |
+| **A password in an address** | an address in `config.idp` can have one, and it's stored | a user name or password in an address is an error when building (agreed). An SSH address keeps its `git@` |
+| **Where a package is published** | every version keeps its `publish_registries`, which can be a path on someone's computer or an internal host | a `local://` registry, or one marked `private`, is kept by name only (agreed) |
 | **A generator and its symbols** | a build on someone's own computer has the paths it was built at | the build replaces those paths. Comline's releases are built in CI |
 | **A generator's source archive** | it can hold files that were committed by mistake, such as a Python cache, which has the path it was made at | the same check, in binary files too |
 | **The archive itself** | tar records the owner of each file | always `0/0`, as in Comline's releases |
@@ -252,6 +259,12 @@ Where it could come from:
 version is listed. Both refuse, and name the file and the line or field. Only `comline` can
 look for the user name and home path of the computer it runs on.
 
+**A registry kept by name only** has no address in the history, nor in the `config.idp` that's
+published. Publishing reads the address from the package's own `config.idp`, which isn't
+changed, and the package's hash doesn't cover it. So one package can be published inside a
+company and outside it. Generated docs are planned to
+[do the same](auto-documentation/links-overview-highlighting.md#private-registries).
+
 **What an author writes is published as written.** A check can't tell whether a name in a
 comment or a `///` is there on purpose, so the guide to publishing has to say so.
 
@@ -259,7 +272,8 @@ comment or a `///` is there on purpose, so the guide to publishing has to say so
 reason [to remove an archive](#versions-are-final).
 
 [Migrating a store](ir-migrations/running.md#verifying) checks that each commit's `author`
-stays the same, so that check changes when the field goes.
+stays the same, so that check changes when the field goes. Core's part of all this is
+[core#461](https://github.com/ComlineProject/core/issues/461).
 
 ### Versions are final
 
@@ -376,8 +390,8 @@ can't be repeated simply doesn't get this evidence.
 
 ## A company's own registry
 
-It's the same files, on an internal host. Publishing there can be the same server, or a
-script that writes the files. Its accounts are its own.
+It's the same files, on an internal host or in [a directory](#a-registry-in-a-directory).
+An internal host can run the same server, with its own accounts.
 
 **One owner comes from one registry.** If `acme/go` could come from either, someone could
 publish a higher version of an internal name on the public one, and every build inside
@@ -393,6 +407,33 @@ acme = "https://registry.acme.internal/comline"
   [mirror](offline/supply.md#mirrors).
 - This is in the machine's or the organisation's configuration, not in a project, for
   the same reason as [trust](component-trust.md#where-trust-is-kept).
+
+### A registry in a directory
+
+An air-gapped network publishes its own packages, and may have no server to publish them
+to. So a registry can be a directory, on a shared or a removable disk (agreed):
+
+```toml
+[registries]
+acme = "local:///srv/comline-registry"
+```
+
+- **Publishing is by hand, from the start.** `comline` writes the archive and updates the
+  index. CI can run the same command.
+- **Whoever can write to the directory can publish.** There are no accounts.
+- **`comline` makes all the checks** that it can make without a server. Nothing checks a
+  second time.
+- **The index is signed with the organisation's own key,** which its computers are set up to
+  trust, as they are for [bundles](offline/supply.md#bundles).
+
+The official registry stays CI first.
+
+**Still to decide:**
+
+- **Who has the key.** With one key, everyone who publishes needs a copy. With a key each,
+  the configuration lists them all.
+- **Two people publishing at once,** or to two copies of one disk. Neither may lose the
+  other's version from the index.
 
 ## Schema packages
 
@@ -558,7 +599,7 @@ It should be the generators' manifest with another kind, so that one reader hand
 1. **The file format,** with Comline's two generators in it, served as a static site.
    `add` and `search` read it.
 2. **Identity and owners.**
-3. **Publishing from CI,** for generators.
+3. **Publishing from CI,** for generators, and by hand to a directory.
 4. **Schema packages,** and registry dependencies in core.
 5. **The website.**
 6. **Proofs:** newer generators run over published packages.
