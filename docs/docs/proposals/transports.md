@@ -141,6 +141,36 @@ error: `memory` can't be sent over `tcp@1`
   bytes, so a test can check their kinds and who owns them without a socket.
   Passing one between processes still needs a test over a real one.
 
+### Where a transport can run
+
+**Decided 2027-01-01:** a profile states what it needs from the
+[target](targets.md), which is what the generated code runs on, as a generator's
+[features](targets.md#what-a-feature-needs) do.
+
+| Profile | Needs |
+|---|---|
+| `unix_stream@1` | an OS with Unix sockets, such as Linux or macOS |
+| `windows_pipe@1` | Windows |
+| `postmessage@1` | a browser, or another runtime that has it |
+| a serial port | nothing: a chip with no OS has one too |
+
+A consumer names its target in `comline.toml`, and one that can't run the transport
+is an error:
+
+```text
+error: `unix_stream@1` can't run on `thumbv6m-none-eabi`
+  it needs an OS with Unix sockets, and this target has no OS
+```
+
+- **With several of each,** every target needs a transport it can use, and every
+  transport a target it can run on. A consumer on
+  [Linux and Windows](targets.md#several-targets) can list `unix_stream@1` and
+  `windows_pipe@1`.
+- **With no target named,** nothing is compared, and `comline` says so. It doesn't
+  assume the machine it runs on: code for a chip is generated on a PC.
+- **Handles need no rule of their own here.** With no OS there are no processes to
+  pass them between, so a transport for such a chip carries none.
+
 ### Proving a transport
 
 **Decided 2027-01-01:** a third-party transport proves its facts with tests, as
@@ -176,7 +206,16 @@ to B: {"op": "transport_recv"}                                  -> {"bytes": "01
 
 - **They are real processes,** so handles really cross from one to the other, and the
   runner can kill one to see that the other notices.
+- **A chip with no OS can be tested too.** What the runner starts is then an emulator,
+  or a program on the PC that passes the operations on to a board. The runtime's own
+  conformance already runs on emulated chips.
 - **A test can catch a lost frame, but not prove that none will ever be lost.**
+
+!!! note "The test operations aren't designed in full yet"
+    The ones above only show the idea. They're settled while `unix_stream@1` is
+    built, the first step of [IPC's order of work](ipc.md#order-of-work), since it's
+    the first transport to need them all: handles, a process that's killed, and a
+    frame over the limit. Until then, no third-party transport can be proven.
 
 **The proof is a report** (decided 2027-01-01). The runner writes it beside the
 profile, `profiles/serial.report.json`, and the package ships it. The build checks
@@ -190,6 +229,17 @@ never learns whether anyone ran them.
 - **A claim that's still wrong fails on arrival,** where the receiver checks
   [each handle's kind](ipc.md#h2-a-type-per-kind).
 - **Comline's own transports** are proven by the same tests.
+- **The report names each target the tests ran on** (decided 2027-01-01). A transport
+  can behave differently on another one, so its author runs the tests on each, and the
+  report holds them all. A consumer whose target isn't covered gets a warning:
+
+    | The consumer's target | It's covered by a report from |
+    |---|---|
+    | states an OS | any target with the same OS |
+    | has none, or doesn't say | the same target only |
+
+    With no OS, the transport talks to the chip itself, so even the same target isn't
+    full proof: two boards with it can have different serial hardware.
 
 ### What envelopes need
 
@@ -223,10 +273,13 @@ transport = udp@1
 
 ```toml
 # comline.toml: what this consumer actually uses
-[[generate.target]]
+[[generate.output]]
 language = "rust"
 transport = "tcp@1"
 ```
+
+`[[generate.output]]` is today's `[[generate.target]]`, which
+[Targets](targets.md#names-that-change) renames.
 
 **Beside `wire`, not in it.** `wire` holds what both ends have to agree on, and
 changing its format or envelope is a major change. The other end never learns which
@@ -270,10 +323,10 @@ protocol Status {
 
 ```toml
 # comline.toml
-[[generate.target]]
+[[generate.output]]
 language = "rust"
 
-[generate.target.connections.public]
+[generate.output.connections.public]
 transport = ["tcp@1", "websocket@1"]
 ```
 
@@ -281,7 +334,39 @@ transport = ["tcp@1", "websocket@1"]
   Windows states `windows_pipe@1` for `local`, and the author needs no second set
   for it.
 - **It can be a list.** Each connection runs over one transport, but a server can
-  accept the same set over several. Each one is checked.
+  accept the same set over several. Each one has to carry what the set uses, and
+  [run somewhere](#where-a-transport-can-run).
+
+### Changing a transport
+
+**Decided 2027-01-01:** when a new version declares another transport, the facts of
+the two are compared, for the package's connection and for each set's.
+
+| The new transport | Change | Example |
+|---|---|---|
+| promises all that the old one did | minor | `tcp@1` to `unix_stream@1`, which adds handles and who the peer is |
+| promises less in any fact | major | `unix_stream@1` to `tcp@1`, which carries no handles; `tcp@1` to `udp@1`, which may lose frames |
+
+- **Minor, because both ends still understand each other.** The frames are the same,
+  and neither end learns which transport the other declared. The application still
+  has to connect both over the same one.
+- **Major, because code can rely on a fact that the schema doesn't show,** such as the
+  order of one-way calls, or who the peer is.
+- **Two facts aren't compared here.** Frames arrive whole whether the transport is a
+  stream or has messages, and the largest message follows
+  [Platforms](platforms.md).
+- **Nor is where it can run.** A consumer whose target can't run the new one states
+  another that carries what the connection uses, as a raised
+  [language version](platforms.md#languages) only asks for a newer toolchain.
+- **Declaring none promises nothing,** so a first declaration is minor, and removing
+  one is major.
+- **No protocol's [line](../reference/versioning.md#line) moves,** since nothing on the
+  wire changed.
+- **A consumer's own choice** isn't part of the package's version.
+
+Each version has to record these facts, for its sets too. Today a stored version
+doesn't record its sets
+([core#302](https://github.com/ComlineProject/core/issues/302)).
 
 ### Each side's limit
 
@@ -349,10 +434,10 @@ doesn't fit and by how much.
 
 - ~~**The keys**~~: decided, `transport` beside `wire`, per connection
   ([above](#who-declares-and-why-both)).
-- **Changing a transport:** what it means for the package's version, since the other
-  end never learns it.
-- **The operations for testing a transport,** in full, and how a report says where it
-  ran: an IPC transport may exist on one OS only.
+- ~~**Changing a transport**~~: decided, the two transports' facts are compared
+  ([above](#changing-a-transport)).
+- **The operations for testing a transport,** in full: designed with `unix_stream@1`
+  ([above](#proving-a-transport)).
 - **Profile names and versions:** which profiles are official, and their facts.
 - **Each envelope's needs:** confirmed in each envelope's specification.
 - **Reliability over unreliable transports:** whether Comline provides a
