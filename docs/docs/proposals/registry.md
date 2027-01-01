@@ -1,7 +1,8 @@
 # The registry
 
 Status: **under discussion** · the main points [agreed](#agreed-so-far)
-2026-12-31, nothing built, [hosting](#open-question) still open · builds on [Components](components.md),
+2026-12-31, nothing built, [hosting and schema packages](#open-questions) still open ·
+builds on [Components](components.md),
 [Trusting components](component-trust.md) and
 [Offline and air-gapped use](offline/index.md) · for
 [1.0](../conduct/readiness.md)
@@ -343,6 +344,164 @@ acme = "https://registry.acme.internal/comline"
 - This is in the machine's or the organisation's configuration, not in a project, for
   the same reason as [trust](component-trust.md#where-trust-is-kept).
 
+## Schema packages
+
+**Suggested on 2027-01-01, not agreed.** Most of this page was worked out for
+generators. Schema packages raise six more questions. The first and the last shape the
+file format, so they're needed for [step 1](#rollout). The others can wait until step 4.
+
+### What a package is called
+
+A package's name is one word, its `congregation`: `shop`. A name in the registry has an
+owner too, so something has to make `shop` into `acme/shop`.
+
+| | For | Against |
+|---|---|---|
+| **The owner comes from publishing (suggested)** | `config.idp` stays as it is | the file doesn't say where the package is published |
+| `congregation acme/shop` | one name everywhere | the name is frozen, so another owner means a new version and a new hash |
+| A key of its own for the registry's name | the two can differ | every package has two names to explain |
+
+So `acme/shop` is the owner whose repository publishes it, then the package's
+`congregation`, and the server checks that they match.
+
+**The two rules for names don't fit together yet.** A generator's name has lowercase
+letters, digits and `-`. A `congregation` has letters of either case, digits and `_`, and
+can't have a `-`. Suggested:
+
+- A package is published under a lowercase name, which may have `_`.
+- `-` and `_` count as the same when the registry checks whether a name is taken.
+
+**A consumer writes the full name,** with the same keys as for
+[a generator](components.md#a-package-names-its-generators):
+
+```idp title="config.idp"
+dependencies = {
+    shop = {
+        name = "acme/shop"
+        version = "1.2.0"
+        hash = "blake3:…"
+    }
+}
+```
+
+Today a registry dependency is a `version` and a `uri`, and
+[the offline proposal's example](offline/supply.md#several-sources-per-dependency) doesn't
+say what the package is called there. Both would change.
+
+### What it can depend on
+
+| | For | Against |
+|---|---|---|
+| **Only packages in a registry (suggested)** | everything a build needs has its [three sources](#the-minimum) | dependencies have to be published first |
+| Git dependencies too | nothing has to be published first | one deleted repository breaks every package built on it |
+| Git dependencies, copied into the archive | the same, and nothing breaks | the registry hands out packages that their owners never published |
+
+- **In the official registry,** every dependency has to be there too. A company's
+  registry also accepts those from the public one.
+- **A path dependency is always refused,** since nobody else has that path.
+- **`std` doesn't count:** it comes with the toolchain.
+
+**Still to decide:** packages developed side by side depend on each other by `path`.
+Cargo lets a dependency have a path and a version, and leaves the path out when it
+publishes. Here an entry has one source. The same could work, since a package's hash
+[doesn't cover its dependency entries](ir-migrations/hashes-and-history.md#the-hashes-that-depend-on-the-ir).
+
+### What a new version has to follow
+
+A version's [wire numbers](../reference/versioning.md#number), and the release where each
+protocol last broke, come from the history before it. If a package started over under the
+same name, its numbers could stand for other functions than they did before.
+
+So the server would check that:
+
+- **it's a release,** not a `-dev` build;
+- **its history holds the versions published before it,** with the same content. Content,
+  and not the commits' hashes, because
+  [migrating a store](ir-migrations/hashes-and-history.md#object-hashes) changes those.
+
+A lost `.comline/` can then be fetched back from the registry. One that was reset can't
+go on under the same name.
+
+**Still to decide:**
+
+- **Fixing an older version.** A `1.2.1` made after `2.0.0` doesn't hold `2.0.0` in its
+  history. Suggested: it's allowed if it follows `1.2.0` and adds no protocol or function,
+  since it then gives out no new numbers.
+- **The author's name.** Every commit in `.comline/` records
+  [the user name of whoever built it](../guides/ir/cas.md#commit), from their computer.
+  Publishing makes that public, so Comline should stop recording it, or say so first.
+
+### The package's id
+
+[core#119](https://github.com/ComlineProject/core/issues/119) decided that a copied package
+has to change its `id`, "which the registry enforces". Suggested:
+
+- **A new package's id can't belong to another package** in that registry.
+- **Later versions keep it.** Changing it is
+  [a major change](../reference/package/manifest.md#keys), and the new one has to be unused
+  too.
+- **A renamed package keeps its id** under its new name. The old name's entry says where
+  it went, and nobody else can take it.
+
+The search file lists the ids, so a company's registry can also compare with the public one.
+
+**Still to decide:** an id isn't secret, so someone could publish a copy of a package from
+Git, with its id, before its author does. Suggested: it's settled like
+[a dispute over a name](#agreed-so-far).
+
+### Which registry it comes from
+
+Three places name a registry:
+
+| Where | Whose it is | What it says |
+|---|---|---|
+| [`[registries]`](#a-companys-own-registry) | the user's configuration | the one registry that an owner lives in |
+| [`sources`](offline/supply.md#several-sources-per-dependency) | a package that depends on it | where to fetch it, which can be several registries |
+| `publish_registries` | the package itself | where it's published, which can be several |
+
+"One owner comes from one registry" seems to rule out the other two. Suggested: each
+answers a different question, as in
+[choosing and getting](offline/fetching.md#choosing-and-getting).
+
+- **Choosing a version** asks only the registry that `[registries]` gives for the owner, or
+  else the public one. This is where a higher version of an internal name would do harm.
+- **Getting a pinned version** can use any of its `sources`, since the hash decides. For an
+  owner in `[registries]`, only that registry and its mirrors are asked, because every
+  source that's asked learns the name.
+- **`publish_registries`** is only read when publishing.
+
+The official registry also has two names: `comline` in `sources` and mirrors, and
+`std::publish::MAINSTREAM_REGISTRY` in `publish_registries`. Both should mean the address
+that the toolchain knows, so that moving the registry changes no package.
+
+### What the files say
+
+**There are two hashes, and the index needs both:**
+
+- **The archive's** is over its bytes. It finds the file, as in `archives/<hash>.tar.gz`.
+- **The one that `config.idp` names** is the `.wasm`'s for a generator. For a package it's
+  over [its compiled content](offline/fetching.md#hashes), so that a Git checkout has the
+  same one.
+
+Each version's entry in the index would have:
+
+| | Generator | Schema package |
+|---|---|---|
+| **What it is** | kind, name, version | the same, and its id |
+| **The archive** | hash, size, sources | the same |
+| **The hash to name** | the `.wasm`'s | the compiled content's, and the IR format it was made in |
+| **Status** | usable, "don't use", withheld or removed, and why | the same |
+| **Evidence** | repository, commit, signature, attestation | the same |
+| **To choose by** | languages, and the IR format it reads | edition, languages with their generators, dependencies with their versions and hashes |
+
+With the dependencies in the index, `comline deps add` can show everything a package
+brings along, and `comline fetch` can list it, before anything is downloaded.
+
+**A package's archive** holds `config.idp`, the `.ids` files, `.comline/`, and a manifest.
+The manifest states the history's IR format, so that a tool can
+[refuse a newer one without reading it](ir-migrations/beyond-the-store.md#published-packages-and-the-registry).
+It should be the generators' manifest with another kind, so that one reader handles both.
+
 ## Alternatives
 
 | | Weakness |
@@ -382,7 +541,10 @@ Listed first, so that a host and its cost can be chosen from it later:
 | Proofs | machines that build packages now and then | 6 |
 | People | someone to answer reports of malware, and disputes | 2 |
 
-## Open question
+## Open questions
 
-**Who pays for hosting, and where is it?** To be chosen from the list above. Step 1
-already needs a second host besides GitHub.
+- **Who pays for hosting, and where is it?** To be chosen from the list above. Step 1
+  already needs a second host besides GitHub.
+- **How do schema packages fit in?** Six questions, each with a suggestion, in
+  [Schema packages](#schema-packages): their names, their dependencies, their history,
+  their ids, which registry they come from, and what the files say.
