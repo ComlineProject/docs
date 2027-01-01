@@ -178,6 +178,12 @@ to B: {"op": "transport_recv"}                                  -> {"bytes": "01
   runner can kill one to see that the other notices.
 - **A test can catch a lost frame, but not prove that none will ever be lost.**
 
+!!! note "The test operations aren't designed in full yet"
+    The ones above only show the idea. They're settled while `unix_stream@1` is
+    built, the first step of [IPC's order of work](ipc.md#order-of-work), since it's
+    the first transport to need them all: handles, a process that's killed, and a
+    frame over the limit. Until then, no third-party transport can be proven.
+
 **The proof is a report** (decided 2027-01-01). The runner writes it beside the
 profile, `profiles/serial.report.json`, and the package ships it. The build checks
 that it's for that profile, and that it covers every fact. With vectors, the build
@@ -190,6 +196,10 @@ never learns whether anyone ran them.
 - **A claim that's still wrong fails on arrival,** where the receiver checks
   [each handle's kind](ipc.md#h2-a-type-per-kind).
 - **Comline's own transports** are proven by the same tests.
+- **The report names each OS the tests ran on** (decided 2027-01-01). An IPC transport
+  may exist on one OS only, or behave differently on another, so its author runs the
+  tests on each, and the report holds them all. The build warns when a consumer
+  targets an OS that the report doesn't cover.
 
 ### What envelopes need
 
@@ -283,6 +293,34 @@ transport = ["tcp@1", "websocket@1"]
 - **It can be a list.** Each connection runs over one transport, but a server can
   accept the same set over several. Each one is checked.
 
+### Changing a transport
+
+**Decided 2027-01-01:** when a new version declares another transport, the facts of
+the two are compared, for the package's connection and for each set's.
+
+| The new transport | Change | Example |
+|---|---|---|
+| promises all that the old one did | minor | `tcp@1` to `unix_stream@1`, which adds handles and who the peer is |
+| promises less in any fact | major | `unix_stream@1` to `tcp@1`, which carries no handles; `tcp@1` to `udp@1`, which may lose frames |
+
+- **Minor, because both ends still understand each other.** The frames are the same,
+  and neither end learns which transport the other declared. The application still
+  has to connect both over the same one.
+- **Major, because code can rely on a fact that the schema doesn't show,** such as the
+  order of one-way calls, or who the peer is.
+- **Two facts aren't compared here.** Frames arrive whole whether the transport is a
+  stream or has messages, and the largest message follows
+  [Platforms](platforms.md).
+- **Declaring none promises nothing,** so a first declaration is minor, and removing
+  one is major.
+- **No protocol's [line](../reference/versioning.md#line) moves,** since nothing on the
+  wire changed.
+- **A consumer's own choice** isn't part of the package's version.
+
+Each version has to record these facts, for its sets too. Today a stored version
+doesn't record its sets
+([core#302](https://github.com/ComlineProject/core/issues/302)).
+
 ### Each side's limit
 
 A request must fit the client's sending limit and the server's receiving limit;
@@ -349,10 +387,12 @@ doesn't fit and by how much.
 
 - ~~**The keys**~~: decided, `transport` beside `wire`, per connection
   ([above](#who-declares-and-why-both)).
-- **Changing a transport:** what it means for the package's version, since the other
-  end never learns it.
-- **The operations for testing a transport,** in full, and how a report says where it
-  ran: an IPC transport may exist on one OS only.
+- ~~**Changing a transport**~~: decided, the two transports' facts are compared
+  ([above](#changing-a-transport)).
+- **The operations for testing a transport,** in full: designed with `unix_stream@1`
+  ([above](#proving-a-transport)).
+- **How a build learns which OS a consumer targets,** to warn about one that a
+  transport's report doesn't cover. Nothing in `comline.toml` names one today.
 - **Profile names and versions:** which profiles are official, and their facts.
 - **Each envelope's needs:** confirmed in each envelope's specification.
 - **Reliability over unreliable transports:** whether Comline provides a

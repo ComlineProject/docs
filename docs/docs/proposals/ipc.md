@@ -117,7 +117,9 @@ protocol CameraEvents {
 ### Order of work
 
 1. **`unix_stream@1`,** once framing works over any byte stream
-   ([runtime#149](https://github.com/ComlineProject/runtime/issues/149)).
+   ([runtime#149](https://github.com/ComlineProject/runtime/issues/149)). The
+   [operations that test a transport](transports.md#proving-a-transport) are designed
+   with it.
 2. **Peer identity and peer death.**
 3. **`memory` and `file` handles,** with their rights. The runtime's `Transport`
    sends and receives only bytes, so its interface changes.
