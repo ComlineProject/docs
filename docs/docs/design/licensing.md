@@ -7,9 +7,12 @@ Status: **decided** · Supersedes the `MIT OR Apache-2.0` set in
 
 | repo(s) | license | why |
 |---|---|---|
-| `core`, `generation`, `cli`, and each `comline-<lang>` repo's `codegen/` | **GPL-3.0-only** | the **toolchain** — the compiler and code generators; everything that links `comline-core` |
+| `core`, `generation`, `cli`, `formatter`, `language-server`, `playground`, `tutorial`, and each `comline-<lang>` repo's `codegen/` | **GPL-3.0-only** | the **toolchain** — the compiler and code generators; everything that links `comline-core` |
 | `runtime` (`comline-runtime`) and each `comline-<lang>` repo's `runtime/` (e.g. `@comline/runtime`, MPL) | **MPL-2.0** | linked *into user applications* |
 | generated `<namespace>` files | *the user's* — no Comline license attaches | output of a tool is not a derivative of the tool |
+| the `std` schemas (`core_stdlib/packages/std` in `core`) and `examples` | **CC0-1.0** | users copy them, and `std` is generated with their own code |
+| `package-registry`, `package-registry-frontend` | **AGPL-3.0-only** | run as a service: the GPL asks for source only from those who *distribute* a changed version, the AGPL also from those who *host* one |
+| `ci-images`, `.github` | **MPL-2.0** | CI images and shared workflows; using them puts no license on the repo that does |
 | `docs` | **CC-BY-4.0** | prose, not code |
 | `brand` | **not open-licensed** — trademark reserved, nominative use granted (`brand/TRADEMARK.md`) | a fork may copy the code; it may not *be* "Comline" |
 
@@ -65,6 +68,10 @@ Verified by walking every `[dependencies]` and cross-crate `use`:
 - **Your application.** Running `comline generation` to produce bindings no more
   licenses your program than compiling it with GCC does. The GPL covers the
   generator's *own* source, not its output.
+- **The standard library's schemas.** They ship embedded in the toolchain, and a
+  package that imports them gets them generated with its own code. So they are
+  CC0-1.0, which asks nothing of that package (decided 2027-01-03; GPL-3.0-only
+  before). The rest of `comline-core-stdlib` is GPL-3.0-only.
 - **Generated code.** The emitted `<namespace>` files are yours to license as
   you wish. Their only external constraint is `comline-runtime`, which is
   MPL-2.0 and explicitly linking-permissive.
@@ -85,12 +92,6 @@ can still opt into a future GPL deliberately if one lands that it likes.
 
 ## Open
 
-- **stdlib schemas.** `comline-core-stdlib` sits in the `core` repo and is
-  GPL-3.0-only. Since core#62 its schemas ship embedded in the toolchain, and
-  a package that imports them gets them frozen and generated with its own code.
-  They stay GPL-3.0-only for now (decided 2026-10-04). They arguably want a
-  permissive / CC0 license, the way C standard-library headers carry an
-  exception, so incorporating them raises no questions; that's still open.
 - **generated-file header.** A one-line note in each generated file stating the
   output is not GPL — a small follow-up (it touches the conformance goldens).
 
@@ -105,4 +106,5 @@ can still opt into a future GPL deliberately if one lands that it likes.
 - Contributions are taken under the license of the part they touch
   (GPL-3.0-only for toolchain code — `core`, `generation`, `cli`, the `codegen/`
   in each target repo; MPL-2.0 for runtime code — `comline-runtime` and each
-  target repo's `runtime/`), no CLA.
+  target repo's `runtime/`), no CLA. The nearest `LICENSE` above a file says which
+  one covers it.
