@@ -204,9 +204,8 @@ waits for a registry.
    `std::validators` (`StringBounds`). std and each module document themselves
    with [module docs](../guides/idl/docstrings.md#module-docs) (`//!`, core#63),
    which the editor shows on hover and in completion (language-server#29).
-   Its schemas stay GPL-3.0-only for now
-   (see [Licensing](licensing.md)); the old `core/stdlib` placeholders became
-   test fixtures.
+   Its schemas are CC0-1.0 (see [Licensing](licensing.md)); the old `core/stdlib`
+   placeholders became test fixtures.
 
 ## Still open
 
