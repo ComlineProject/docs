@@ -1,14 +1,5 @@
 # Validators
 
-!!! note "Run in Rust; TypeScript not yet"
-    `comline package build` verifies validators: an unknown validator name, a validator
-    put on a value of a type it doesn't apply to, a keyword argument that isn't
-    a property or whose literal type is wrong, a missing argument for a property
-    without a default, or an undeclared `params.*` reference all fail the build. Generated **Rust** code then
-    [runs them](#in-generated-code). Generated TypeScript doesn't yet: it
-    generates the types without the checks, and `comline generation` warns. See
-    [TypeScript's language reference](../../reference/languages/typescript.md#code-generation).
-
 A **validator** is a named, parameterised check you attach to a
 [struct](structure.md) or [error](error.md) field, or to a
 [`type` alias](#on-a-type-alias).
@@ -30,10 +21,14 @@ validator StringBounds for string {
 }
 ```
 
-## Target types — `for`
+!!! warning "Not supported in all languages"
+    Validators are not yet supported in all official languages.
+    For more information check the [Reference](../../reference/package/schema/validators.md){:target="_blank" rel="noopener noreferrer"}
 
-Every validator names the type(s) it checks, after `for`. A validator without
-`for` is a build error.
+## Target types (`#!ids for` keyword)
+
+Every validator has to declare the type(s) it checks, after `#!ids for`.
+A validator without `#!ids for` is a build error.
 
 ```ids
 validator StringBounds for string { … }
@@ -42,16 +37,22 @@ validator Range for u8, u16, u32 { … }
 
 - A field can take a validator only if its type is one of the targets, matched
   exactly: a `u8` field doesn't take a `for u32` validator.
+
 - A [`type` alias](types.md) counts as the type it stands for, so a field of
   type `type Name = string` takes a `for string` validator.
+
 - An `optional` field is checked as its inner type.
+
 - On an array field, a validator checks the **array**, not each element: a
   `for string` validator doesn't go on a `string[]` field.
+
 - Targets are primitives, arrays of them, or aliases. There are no generic
   targets; list each type instead, with one exception: `any[]`.
+
 - **Bounds are ignored when matching.** `for string` applies to every string,
   whatever its maximum (`char[max 32]`, `char[8]`), and `for u32[]` to every
   `u32[max N]`.
+
 - **`any[]`** is a dynamic array of any element type, so one validator can check
   a list's length without naming what it holds. `any` is a keyword only as an
   array's element in a `for`: `any[][]` is a list of lists, and a bare `any`
@@ -201,32 +202,8 @@ an alias: innermost first), then by the field's own.
 
 `#!ids @deprecated` works on an alias too, and warns wherever the alias is used.
 
+
 ## In generated code
 
-In Rust, every struct, error and function-params struct with something to
-check implements `comline_runtime::validation::Validate`. That includes checks
-on its own fields, through an alias, or further down in a nested struct or an
-array element.
-
-```rust
-use comline_runtime::validation::Validate;
-
-account.validate()?;        // Err(ValidationErrors): every failed check
-account.validate_first()?;  // Err(ValidationError): the first one
-```
-
-Each `ValidationError` carries `field`, the path to the failing value
-(`friends[1]`), and `message`, the validator's message with its placeholders
-filled in (`friends[1] must be at least 2 characters`). An absent `optional`
-field skips its checks.
-
-Decoding runs the checks for you by default (`validate_on_decode = "collect"`
-in `comline.toml`; `"first"` stops at the first failure), and a provider
-refuses a call whose arguments fail them. Turning that off is a give-up with
-its reason, `validate_on_decode = { off = "why" }`; then nothing runs until you
-call `validate()`. See
-[`validate_on_decode`](../../reference/package/user-configuration.md#validate_on_decode).
-
-Properties are filled in when the code is generated: the argument you wrote,
-else the property's default, with constants resolved. Nothing about the
-validator exists at run time beyond the checks themselves.
+To see how each language handles the validation check each of their
+section for implementation specifics.

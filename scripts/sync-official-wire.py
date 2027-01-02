@@ -11,7 +11,9 @@
   copied from the runtime's conformance corpus where they're proven.
 
 Each table goes between its markers, `<!-- <name>:start -->` and
-`<!-- <name>:end -->`, in the pages `tables` lists.
+`<!-- <name>:end -->`, in the pages `tables` lists. An official profile's own
+page, `reference/wire/<kind>s/<name>.md`, has its facts between `facts` markers;
+a profile with no page is skipped.
 
 The profiles written out in the pages under `developer/extending/` are checked
 against the same facts, so an example is one core takes.
@@ -39,7 +41,8 @@ from pathlib import Path
 from fetch import fetch_or_exit
 
 ROOT = Path(__file__).resolve().parent.parent
-OFFICIAL = ROOT / "docs/docs/reference/wire/official-wire-profiles.md"
+WIRE = ROOT / "docs/docs/reference/wire"
+OFFICIAL = WIRE / "official-wire-profiles.md"
 EXTENDING = ROOT / "docs/docs/developer/extending"
 RAW = "https://raw.githubusercontent.com/ComlineProject"
 PACKAGE = "core_stdlib/packages/comline"
@@ -105,6 +108,13 @@ def value(fact: dict | None) -> str:
     return f"`{v}`"
 
 
+def stated(fact: dict, profile_fact: dict | None) -> str:
+    """The value a profile states for a fact, with what that value means."""
+    written = value(profile_fact).strip("`")
+    meaning = fact["values"].get(written)
+    return f"`{written}`: {meaning}" if meaning else value(profile_fact)
+
+
 def table(header: list[str], rows: list[list[str]]) -> list[str]:
     lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
@@ -119,6 +129,15 @@ def facts_table(facts: dict[str, dict], kind: str) -> str:
         values = "<br>".join(f"`{v}`: {meaning}" for v, meaning in fact["values"].items())
         rows.append([f"`{name}`", fact["description"], values])
     return "\n".join(table(["Fact", "Says", "Values"], rows))
+
+
+def profile_table(profile: dict, facts: dict[str, dict]) -> str:
+    """What one profile states for each fact of its kind."""
+    rows = [
+        [f"`{name}`", facts[name]["description"], stated(facts[name], profile["facts"].get(name))]
+        for name in of_kind(facts, profile["kind"])
+    ]
+    return "\n".join(table(["Fact", "Says", "Value"], rows))
 
 
 def profiles_tables(found: list[dict], facts: dict[str, dict]) -> str:
@@ -143,6 +162,10 @@ def tables(found: list[dict], facts: dict[str, dict]) -> dict[Path, dict[str, st
         table_of = facts_table(facts, kind)
         pages[OFFICIAL][f"{kind}-facts"] = table_of
         pages[EXTENDING / f"{kind}s.md"] = {f"{kind}-facts": table_of}
+    for profile in found:
+        page = WIRE / f"{profile['kind']}s" / f"{profile['name']}.md"
+        if page.exists():
+            pages[page] = {"facts": profile_table(profile, facts)}
     return pages
 
 

@@ -24,6 +24,12 @@ nav:
       - Annotations: 'guides/idl/annotations.md'
       - Settings: 'guides/idl/settings.md'
     
+    - 'IDP / Package Manifest':
+      - 'guides/idp/index.md'
+    
+    - Package User Configration:
+      - 'guides/package_user_config/index.md'
+
     - Packages & Dependencies: 'guides/packages/index.md'
     
     - Code Generation:
@@ -31,6 +37,7 @@ nav:
       - Generating code: 'guides/codegen/generating-code.md'
       - How generation works: 'guides/codegen/how-generation-works.md'
       - Library generation: 'guides/codegen/library-generation.md'
+      - Resolution: 'guides/codegen/resolution.md'
     
     - Runtime:
       - 'guides/runtime/index.md'
@@ -51,11 +58,13 @@ nav:
       - 'languages/rust/index.md'
       - Connections: 'languages/rust/connections.md'
       - Extensions: 'languages/rust/extensions.md'
-      - Lockstep client & server: 'languages/rust/client-and-server.md'
+      - Error handling: 'languages/rust/error-handling.md'
       - Envelope & format: 'languages/rust/envelope-and-format.md'
+      - Lockstep client & server: 'languages/rust/lockstep-client-and-server.md'
       - Sync, async & concurrency: 'languages/rust/concurrency.md'
       - Application state: 'languages/rust/application-state.md'
       - Observing connections: 'languages/rust/observing.md'
+      - Status: 'languages/rust/status.md'
     
     - TypeScript:
       - 'languages/typescript/index.md'
@@ -93,6 +102,7 @@ nav:
         - Schema:
           - 'reference/package/schema/index.md'
           - Types: 'reference/package/schema/types.md'
+          - Validators: 'reference/package/schema/validators.md'
           
           # std:start
           - Standard library:

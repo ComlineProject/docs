@@ -1,7 +1,8 @@
 name: Wire profiles drift
 
-# The tables in `reference/wire/official-wire-profiles.md` and in the pages on
-# extending the wire are rendered from the official wire package core embeds
+# The tables in `reference/wire/official-wire-profiles.md`, in each official
+# format's, envelope's and handshake's page, and in the pages on extending the
+# wire are rendered from the official wire package core embeds
 # (`core_stdlib/packages/comline`) and from the facts of the catalog it pins.
 # This fails when a page no longer matches what core says, or writes out a
 # profile core refuses, so a profile or a fact that changes reaches the docs.
@@ -19,6 +20,9 @@ on:
   pull_request:
     paths:
       - 'docs/docs/reference/wire/official-wire-profiles.md'
+      - 'docs/docs/reference/wire/formats/*.md'
+      - 'docs/docs/reference/wire/envelopes/*.md'
+      - 'docs/docs/reference/wire/handshakes/*.md'
       - 'docs/docs/developer/extending/*.md'
       - 'scripts/sync-official-wire.py'
       - 'scripts/fetch.py'

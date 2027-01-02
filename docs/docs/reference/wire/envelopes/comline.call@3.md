@@ -21,3 +21,18 @@ JSON arguments `[7,"x"]`:
 ```
 
 Function 300 of protocol 300 is `00 ac02 ac02 …`, and 65535 is `ff ff 03`.
+
+## Facts
+
+<!-- facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
+
+| Fact | Says | Value |
+|---|---|---|
+| `calls` | How a request names the function it calls. | `by_id`: by the protocol's and function's wire numbers |
+| `directions` | Whether a frame says if it's a request or a response. | `both`: it does, so calls can go both ways on one transport |
+| `errors` | How an error response names its error. | `by_ordinal`: by its position in the declaration |
+| `payload` | What an envelope needs of a payload, which a format's `output` must fit. | `opaque`: any bytes, carried as they are |
+| `protocol` | Whether a request's frame names the protocol it calls into. | `named`: it does, by number or wire id, so several protocols can share one transport |
+
+<!-- facts:end -->
