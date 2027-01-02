@@ -13,40 +13,25 @@ wire = { format = "comline.packed@1" envelope = "comline.call@2" }
 Those two values are the defaults, so a package that writes nothing gets
 them. See [Wire defaults](../../guides/packages/index.md#wire-defaults).
 
+!!! info
+    Envelope and wire format are two independent concerns, which are laid out
+    language-agnostically in [Call systems &
+    serialization](../../guides/runtime/call-system.md). Read about them first if the
+    distinction isn't clear enough, since the per-language pages in this section are
+    the concrete API.
+
+
 ## Envelope is a build-time choice
 
 Which envelope the generated code uses is decided when the code is generated,
-not when it runs. A protocol's own `@envelope` wins; otherwise it gets the
-package's `wire.envelope`, else `comline.call@2` — see
-[Protocols](../../guides/idl/protocol.md#annotations). The result is baked into
-the generated code: there's no envelope argument to swap it at the call site.
+in which gets decided by order (check [Resolution](../../guides/codegen/resolution.md)
+if you don't know how it does it).
 
-```ids
-@envelope = "jsonrpc@1"
-protocol Mail {
-    function send_message(message: Message) -> string ! RecipientNotFound;
-}
-```
+Technically its possible to ignore and bypass the generated code and use another envelope,
+however so far there is no cases where that is useful (and also is quite error prone).
 
-Four envelopes exist:
-
-- **`Call3Envelope`** (`comline.call@3`, the default): every frame says whether
-  it's a request or a reply, and which protocol it's for, so protocols run on
-  a [connection](connections.md), where either end can call and one transport
-  carries them all. Calls are addressed by
-  [wire number](../../reference/versioning.md#number).
-- **`Call2Envelope`** (`comline.call@2`): the same, with calls addressed by
-  position. The default before `comline.call@3`.
-- **`Call1Envelope`** (`comline.call@1`): the lockstep
-  envelope. A client sends a request and reads the next frame as its reply, one
-  protocol per transport. A protocol on it gets a `<Proto>Client` and a
-  `<Proto>Dispatcher` with their own `connect` / `serve`
-  ([Client & server](client-and-server.md)).
-- **`JsonRpcEnvelope`**: a [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
-  wire shape.
-
-They live in `comline_runtime::contract` and `comline_runtime::envelope`. If
-you're wiring up a lockstep `Client` / `Server` by hand instead of through
+Official envelopes live in `comline_runtime::contract` and `comline_runtime::envelope`.
+If you're wiring up a lockstep `Client` / `Server` by hand instead of through
 generated code, pick one explicitly:
 
 ```rust
@@ -88,7 +73,7 @@ A caller that needs another format for one connection has
 Three formats implement `comline_runtime::contract::WireFormat`:
 
 | Format | Type | Needs | |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | `comline.packed@1` (default) | `format::Packed` | nothing: `no_std`, no allocator | fixed-width fields, no tags or names; see [`comline.packed@1`](../../reference/wire/formats/comline.packed@1.md) |
 | `json@1` | `format::Json` | `std` | `serde_json`; readable on the wire |
 | `msgpack@1` | `format::MsgPack` | `std` | `rmp-serde`, structs encoded positionally |
@@ -114,3 +99,20 @@ Every envelope works with every format the runtime has, except JSON-RPC, which
 carries JSON only: a package with a JSON-RPC protocol can't declare another
 `wire.format`. What the runtime is proven to speak, feature by feature, is on
 the [Rust reference page](../../reference/languages/rust.md#runtime).
+
+
+## Format
+
+### Fixed arrays over 32 elements
+
+Rust's serde derive only handles arrays up to 32 elements. Longer ones go
+through [`serde-big-array`](https://crates.io/crates/serde-big-array):
+
+- As a struct or error field's own type (`hash: u8[64]`), the field gets
+  `#[serde(with = "serde_big_array::BigArray")]`. In `lib` mode the generated
+  `Cargo.toml` already has `serde-big-array = "0.5"`. In `code` mode the file
+  starts with a comment naming that line for you to add.
+
+- Anywhere else, the Rust generator refuses it with an error naming the spot:
+  an `optional` field, an element of another array, a function argument or
+  return, a `type` alias target. Wrap the array in a struct field instead.

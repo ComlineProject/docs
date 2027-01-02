@@ -133,7 +133,7 @@ A handshake's profile says what it establishes between two peers:
 <!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
 
 | Fact | Says | Values |
-|---|---|---|
+| --- | --- | --- |
 | `schema_agreement` | Whether the handshake checks both ends were built from compatible schemas. | `true`: it does, and refuses a peer that wasn't<br>`false`: it doesn't |
 | `wire_agreement` | Whether the handshake checks both ends use the same format and envelope. | `true`: it does, and refuses a peer that doesn't<br>`false`: it doesn't |
 | `schema_comparison` | What the handshake compares to judge two ends' schemas, which decides whether a change in one protocol can refuse the others: sets of protocols on their own connections need `per_protocol`. A profile that doesn't state it is `whole_schema`, the safe reading: such a handshake can't carry sets. | `per_protocol`: each protocol on its own, by its line and shape, so a protocol that differs is refused and the rest connect<br>`whole_schema`: the whole package at once, by one fingerprint, so any change refuses every protocol |

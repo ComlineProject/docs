@@ -223,21 +223,41 @@ connection mustn't provide. `Hello::build(header, provided, called)` makes a
 Hello from the header and the two lists of protocols. In the TypeScript runtime
 these are `Negotiated.accepts` and `checkProvide`, `buildHello` and `accepts`.
 
+## Facts
+
+<!-- facts:start -->
+<!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
+
+| Fact | Says | Value |
+| --- | --- | --- |
+| `schema_agreement` | Whether the handshake checks both ends were built from compatible schemas. | `true`: it does, and refuses a peer that wasn't |
+| `wire_agreement` | Whether the handshake checks both ends use the same format and envelope. | `true`: it does, and refuses a peer that doesn't |
+| `schema_comparison` | What the handshake compares to judge two ends' schemas, which decides whether a change in one protocol can refuse the others: sets of protocols on their own connections need `per_protocol`. A profile that doesn't state it is `whole_schema`, the safe reading: such a handshake can't carry sets. | `per_protocol`: each protocol on its own, by its line and shape, so a protocol that differs is refused and the rest connect |
+
+<!-- facts:end -->
+
+Proven by [handshake-2.json vectors](https://github.com/ComlineProject/specification/blob/main/vectors/handshake-2.json){:target="_blank" rel="noopener noreferrer"}
+
 ## Proven by
 
 The `handshake-2` vectors in the specification's corpus
 ([vectors](https://github.com/ComlineProject/specification/tree/main/vectors)):
 
 - every message type, with byte-exact encodings and malformed variants;
+
 - every step of both exchanges under every parameter value;
+
 - a case for every reason code;
+
 - a Hello listing a subset of the package's protocols (specification 0.12):
   its bytes, offers and answers that name fewer protocols than an end has,
   an answer that goes beyond its offer, and a verdict refusing a protocol
   never listed;
+
 - a number that stands for another protocol or another function at the other
   end (specification 0.29), and a Hello from before there were identities,
   which is malformed;
+
 - calls that gained another variant or error at the other end, more of them, or
   none (specification 0.29).
 

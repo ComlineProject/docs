@@ -84,6 +84,6 @@ there is nothing to declare for it.
 
 So add a `!` for the failures a caller should be able to *handle*, and
 leave the rest to that channel. See the
-[Rust](../../languages/rust/client-and-server.md#error-handling-two-layers)
+[Rust](../../languages/rust/error-handling.md)
 and [TypeScript](../../languages/typescript/client-and-server.md)
 guides for how each one surfaces.

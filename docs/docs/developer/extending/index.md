@@ -67,9 +67,9 @@ generator or a dependency is a local path or a git dependency you name.
 ## What isn't built
 
 - **Compatibility comparison of third-party profiles.** A profile is frozen
-  into the package (its hash is stored), but the [schema compatibility
-  rules](../../proposals/schema-compatibility.md) that read its facts are
-  still a proposal.
+  into the package (its hash is stored), but the [version
+  comparison](../../reference/versioning.md#rules-that-depend-on-the-wire)
+  reads only the official profiles, and counts any other as the strictest.
 - **Playground UI for external generators.** The playground can run a WASI
   generator in a worker, with the CLI's limits, but nothing in its interface
   reaches that yet. See [Generators](generators.md#the-playground).

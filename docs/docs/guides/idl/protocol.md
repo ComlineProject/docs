@@ -1,7 +1,7 @@
 # Protocol
 
-A **protocol** — a *service* in Protobuf, an *interface* in Cap'n Proto — is a
-set of **functions** a caller can invoke.
+A **protocol** (equivalent terminology to a *service* in Protobuf or an *interface* in Cap'n Proto)
+is a set of **functions** that a service serves and a caller can invoke.
 
 ```ids linenums="1"
 protocol Mail {
@@ -13,7 +13,7 @@ protocol Mail {
 
 ## Functions
 
-```
+```ids
 function NAME( [args] ) [-> ReturnType] [! ErrorName, ...] ;
 ```
 
@@ -154,11 +154,13 @@ flowchart LR
 
 - **`@provider = Client`**: the client implements it and the server calls it.
   **`@provider = Multiple`**: both sides implement it and either can call.
+
 - **The envelope has to tell requests from replies,** since both ends now send
   both. The default, `comline.call@3`, does, as do `comline.call@2` and
   [JSON-RPC](#json-rpc-on-a-connection). The lockstep `comline.call@1` can't, so a
   `Client` or `Multiple` protocol on it is a build error
   (`validation::reverse-calls-need-envelope`).
+
 - **`@consumer` that disagrees with `@provider`** is a build error
   (`validation::provider-consumer-mismatch`).
 
@@ -182,6 +184,7 @@ server:
 How this looks in code: [Rust](../../languages/rust/connections.md),
 [TypeScript](../../languages/typescript/connections.md).
 
+
 ### JSON-RPC on a connection
 
 JSON-RPC carries calls both ways too: a message with a `method` is a request,
@@ -204,15 +207,19 @@ protocol Events {
 - **Once one JSON-RPC protocol is on a connection, they all are.** `Events`
   puts the package on a connection, so `Chat`, the server's API, shares it.
   A JSON-RPC message looks the same with or without one.
+
 - **A call names its method, not a protocol number.** With `bare` names a
   call is `send`. With `qualified` it's `namespace.Protocol/function`
   (`chat.Events/message`). Each side looks a method up among the protocols
   it provides.
+
 - **Bare names have to be unique on each side.** Two JSON-RPC protocols one
   side provides, both with a `send`, can't be told apart, and `comline package build`
   refuses them. Qualify either.
+
 - **A one-way call is a JSON-RPC notification:** it has no `id`, and nothing
   is sent back.
+
 
 ## Giving up a guarantee
 
@@ -246,7 +253,7 @@ that out; the schema only says *that* something is unverified and *why*:
 - **Every consumer accepts it,** under the dependency in its own `config.idp`,
   pinned to the chains through which each guarantee is given up:
 
-  ```
+  ```idp
   dependencies = {
       billing = {
           path = "../billing"
@@ -282,7 +289,7 @@ with no maximum. `c` marks `Orders` `@unverified`, and a package depending on
 `comline package check` stops, although `bounded_size` was accepted, because a new chain
 reaches the cause; `comline deps accept` shows both chains and writes them:
 
-```
+```idp
 $ comline package check
 error validation failed:
 

@@ -4,14 +4,13 @@
 language. This page is the practical guide: what it produces, how to say where it
 goes, and how to generate more than one version at once.
 
-
 ## The two files
 
 Code generation is configured across two files with two different owners:
 
-| File | Owner | In version control | Purpose |
-| ---  |  ---  |        ---         |  ---    |
-| `config.idp` | the **package author** | committed, frozen into every published version | declares *what languages* the package can be generated as |
+| File | Owner   | In version control     | Purpose |
+| ---  |  ---    |        ---             |  ---    |
+| `config.idp`   | the **package author** | committed, frozen into every published version | declares *what languages* the package can be generated as |
 | `comline.toml` | the **consumer** (whoever runs `comline generation`) | committed, never frozen | says *where* generated code goes, in what layout, for which versions |
 
 `config.idp` never contains an output path — where your bindings land is your
@@ -19,7 +18,6 @@ call, not the package author's, so it lives in `comline.toml`.
 
 Every key `comline.toml` takes is in the
 [User configuration](../../reference/package/user-configuration.md) reference.
-
 
 ## Declaring targets (`config.idp`)
 
@@ -85,7 +83,7 @@ generates a package, `src/generated` works. See
 
 **Precedence**, lowest to highest:
 
-```
+```sh
 built-in defaults → [generate] → [[generate.target]] → COMLINE_GENERATE_* env → CLI flags
 ```
 
@@ -163,7 +161,7 @@ One generator generates a package and its dependencies, and each of them may nam
 its own:
 
 | The packages name | `comline generation` uses |
-|---|---|
+| --- | --- |
 | nothing | the installed generator, Comline's own first |
 | versions of one generator | the newest of those versions |
 | different generators | none: it stops, and `comline.toml` has to name one |
@@ -213,7 +211,7 @@ version and up.
 Variables:
 
 | Variable | Value |
-|---|---|
+| --- | --- |
 | `{{language}}` | the target language, e.g. `rust` |
 | `{{namespace}}` | the schema's namespace, `/`-joined |
 | `{{ext}}` | the generator's file extension, e.g. `rs` |
@@ -366,7 +364,7 @@ and decodes `Foo` with.
 ## What Rust output looks like
 
 | Schema | Rust |
-|---|---|
+| --- | --- |
 | `struct` | `#[derive(…)] pub struct` with `serde` derives |
 | `enum` | `pub enum` |
 | `protocol` | `pub trait` with a method per function, a dispatcher and a sender; see [Rust connections](../../languages/rust/connections.md) |
@@ -386,11 +384,10 @@ is on by default in `lib` mode: a std type then resolves to
 `comline_std::http::Request` and the crate depends on `comline_std` rather
 than carrying a copy of it.
 
-
 ## What TypeScript output looks like
 
 | Schema | TypeScript |
-|---|---|
+| --- | --- |
 | `struct` | `export interface` |
 | `error` | `export interface` (the payload) + `export class <Name>Error` |
 | `enum` | `export enum` with string values |

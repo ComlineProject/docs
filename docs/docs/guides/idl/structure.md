@@ -35,7 +35,7 @@ struct Message {
 
 ## Field types
 
-A field can be any [type](types.md): a primitive (`u32`, `bool`, `char[max 64]`), a
+A field can be any [type](types.md): a primitive (`u32`, `bool`), a string (`char[max 64]`), a
 `struct`, `enum` or `type` alias by name (scoped as `pkg::module::Type`), an
 array (`Message[max 100]`, `u8[16]`) or a union (`union(char[max 64] u32)`).
 

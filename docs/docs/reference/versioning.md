@@ -58,10 +58,10 @@ as its declarations being added or removed.
 ### Rules that depend on the wire
 
 Some changes break one format and not another. The comparison doesn't list
-formats: it reads the facts each wire entry's **profile** states (the official
-ones are in `core_stdlib/packages/comline/profiles/`, proven by the runtime's
-conformance vectors) and applies the **strictest** among the wire entries in
-play.
+formats: it reads the [facts](facts/index.md#wire-profile-facts) each wire
+entry's **profile** states (the official ones are in
+`core_stdlib/packages/comline/profiles/`, proven by the runtime's conformance
+vectors) and applies the **strictest** among the wire entries in play.
 
 - **In play:** each protocol's envelope (its `@envelope`, else the package's
   `wire.envelope`, else `comline.call@3`; `comline.call@2` for a version built before
@@ -76,7 +76,7 @@ play.
 | `struct_fields` | `by_name` (`json@1`) | `by_position` (`comline.packed@1`, `msgpack@1`) |
 | `unknown_field` / `missing_optional` | `ignored` / `absent` (`json@1`) | `rejected` (`comline.packed@1`, `msgpack@1`) |
 | `enum_variants` | `by_name` (`json@1`, `msgpack@1`) | `by_index` (`comline.packed@1`) |
-| `calls` (per protocol) | `by_name` (`jsonrpc@1`) | `by_index` (`comline.call@1`, `comline.call@2`) |
+| `calls` (per protocol) | `by_name` (`jsonrpc@1`), `by_id` (`comline.call@3`) | `by_index` (`comline.call@1`, `comline.call@2`) |
 | `errors` | `by_name` (no official envelope yet) | `by_ordinal` (every official envelope) |
 
 ### Fields (structs and error bodies)
@@ -171,9 +171,7 @@ Not implemented yet: `@open` enums (enums don't carry annotations in the
 frozen IR yet; [runtime#17](https://github.com/ComlineProject/runtime/issues/17)),
 validator arguments resolved against their defaults when comparing effective
 sets, and facts for third-party wire entries (they count as the strictest until
-each version records their facts). Bumps stay advisory until
-`comline.handshake@2` checks compatibility at the handshake
-([core#119](https://github.com/ComlineProject/core/issues/119)).
+the comparison reads their profiles).
 
 ## Manifest (`config.idp`) changes
 

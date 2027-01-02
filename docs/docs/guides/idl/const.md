@@ -12,7 +12,7 @@ const NAME: Type = value
 ```
 
 - **`NAME`** — a plain identifier (not scoped).
-- **`Type`** — any [type](structure.md#field-types); in practice a primitive.
+- **`Type`** — any [type](structure.md#field-types); in practice a primitive or a `string`.
 - **`value`** — one of:
     - a literal: an integer, `true` / `false`, or a `"quoted string"` (plain,
       no interpolation)

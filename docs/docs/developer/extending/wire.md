@@ -97,9 +97,10 @@ must state all of its kind's facts. A handshake profile may leave any fact
 out: an agreement then reads as `false`, and `schema_comparison` as
 `whole_schema`.
 
-The facts are what the version comparison reads, so a profile is fixed for its
-version: changing a fact means a new `@n`. The comparison rules themselves are
-still a [proposal](../../proposals/schema-compatibility.md#wire-profiles).
+A profile is fixed for its version: changing a fact means a new `@n`. The
+[version comparison](../../reference/versioning.md#rules-that-depend-on-the-wire)
+reads only the official profiles for now, so yours counts as the strictest
+there, whatever it states.
 For the official profiles, see the
 [specification's `profiles/`](https://github.com/ComlineProject/specification/tree/main/profiles).
 
