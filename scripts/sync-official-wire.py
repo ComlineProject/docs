@@ -43,6 +43,7 @@ from fetch import fetch_or_exit
 ROOT = Path(__file__).resolve().parent.parent
 WIRE = ROOT / "docs/docs/reference/wire"
 OFFICIAL = WIRE / "official-wire-profiles.md"
+FACTS = ROOT / "docs/docs/reference/facts/index.md"
 EXTENDING = ROOT / "docs/docs/developer/extending"
 RAW = "https://raw.githubusercontent.com/ComlineProject"
 PACKAGE = "core_stdlib/packages/comline"
@@ -116,7 +117,7 @@ def stated(fact: dict, profile_fact: dict | None) -> str:
 
 
 def table(header: list[str], rows: list[list[str]]) -> list[str]:
-    lines = ["| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+    lines = ["| " + " | ".join(header) + " |", "|" + " --- |" * len(header)]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return lines
 
@@ -157,10 +158,10 @@ def profiles_tables(found: list[dict], facts: dict[str, dict]) -> str:
 
 def tables(found: list[dict], facts: dict[str, dict]) -> dict[Path, dict[str, str]]:
     """Each page's tables, by the name in their markers."""
-    pages = {OFFICIAL: {"wire": profiles_tables(found, facts)}}
+    pages = {OFFICIAL: {"wire": profiles_tables(found, facts)}, FACTS: {}}
     for kind in KINDS:
         table_of = facts_table(facts, kind)
-        pages[OFFICIAL][f"{kind}-facts"] = table_of
+        pages[FACTS][f"{kind}-facts"] = table_of
         pages[EXTENDING / f"{kind}s.md"] = {f"{kind}-facts": table_of}
     for profile in found:
         page = WIRE / f"{profile['kind']}s" / f"{profile['name']}.md"

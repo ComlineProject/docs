@@ -1,6 +1,7 @@
 name: Wire profiles drift
 
-# The tables in `reference/wire/official-wire-profiles.md`, in each official
+# The tables in `reference/wire/official-wire-profiles.md`, in
+# `reference/facts/index.md`, in each official
 # format's, envelope's and handshake's page, and in the pages on extending the
 # wire are rendered from the official wire package core embeds
 # (`core_stdlib/packages/comline`) and from the facts of the catalog it pins.
@@ -20,6 +21,7 @@ on:
   pull_request:
     paths:
       - 'docs/docs/reference/wire/official-wire-profiles.md'
+      - 'docs/docs/reference/facts/index.md'
       - 'docs/docs/reference/wire/formats/*.md'
       - 'docs/docs/reference/wire/envelopes/*.md'
       - 'docs/docs/reference/wire/handshakes/*.md'

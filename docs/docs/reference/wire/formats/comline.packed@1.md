@@ -146,7 +146,7 @@ Changing a package's `wire.format` is itself a major change.
 <!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
 
 | Fact | Says | Value |
-|---|---|---|
+| --- | --- | --- |
 | `struct_fields` | How a struct's fields are written. | `by_position`: back to back, in declaration order |
 | `unknown_field` | What a reader does with a field its type doesn't have. | `rejected`: refuses the value |
 | `missing_optional` | What a reader does when an optional field isn't there. | `rejected`: refuses the value |

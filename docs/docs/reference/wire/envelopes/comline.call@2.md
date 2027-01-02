@@ -23,7 +23,7 @@ which makes it **not possible to be used for lockstep**.
 <!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
 
 | Fact | Says | Value |
-|---|---|---|
+| --- | --- | --- |
 | `calls` | How a request names the function it calls. | `by_index`: by the function's position |
 | `directions` | Whether a frame says if it's a request or a response. | `both`: it does, so calls can go both ways on one transport |
 | `errors` | How an error response names its error. | `by_ordinal`: by its position in the declaration |

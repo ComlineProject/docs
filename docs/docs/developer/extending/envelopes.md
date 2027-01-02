@@ -40,7 +40,7 @@ An envelope's profile states every one of these facts:
 <!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
 
 | Fact | Says | Values |
-|---|---|---|
+| --- | --- | --- |
 | `calls` | How a request names the function it calls. | `by_index`: by the function's position<br>`by_name`: by the function's name<br>`by_id`: by the protocol's and function's wire numbers |
 | `directions` | Whether a frame says if it's a request or a response. | `both`: it does, so calls can go both ways on one transport<br>`one`: it doesn't |
 | `errors` | How an error response names its error. | `by_ordinal`: by its position in the declaration<br>`by_name`: by its name |

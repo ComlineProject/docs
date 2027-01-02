@@ -170,6 +170,9 @@ nav:
       - Timings, size and coverage: 'reference/conformance/timings.md'
       - Reports and the Observatory: 'reference/conformance/reports.md'
   
+    - Facts:
+      - 'reference/facts/index.md'
+    
     - Versioning rules: 'reference/versioning.md'
 
   - Resources:

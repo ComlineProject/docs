@@ -36,7 +36,7 @@ version comparison reads:
 <!-- Rendered by scripts/sync-official-wire.py - don't edit by hand. -->
 
 | Fact | Says | Values |
-|---|---|---|
+| --- | --- | --- |
 | `struct_fields` | How a struct's fields are written. | `by_position`: back to back, in declaration order<br>`by_name`: each keyed by its name |
 | `unknown_field` | What a reader does with a field its type doesn't have. | `rejected`: refuses the value<br>`ignored`: skips the field |
 | `missing_optional` | What a reader does when an optional field isn't there. | `rejected`: refuses the value<br>`absent`: reads it as absent |
