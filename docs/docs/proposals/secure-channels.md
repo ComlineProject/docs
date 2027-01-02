@@ -1,8 +1,8 @@
 # Secure channels
 
 Status: **accepted** (2026-12-17) · tracked in
-[runtime#148](https://github.com/ComlineProject/runtime/issues/148) · nothing
-built yet · Builds on
+[runtime#148](https://github.com/ComlineProject/runtime/issues/148) · only the
+[framing](#framing-over-any-byte-stream) is built · Builds on
 [Connections](connections.md), [Transports](transports.md),
 [IPC](ipc.md#who-the-peer-is) and
 [Extending the call system](extensibility.md#transports-and-dispatchers)
@@ -15,12 +15,9 @@ what they forward.
 
 ## Where things stand
 
-- **Nothing is encrypted.** The Rust `Tcp` transports, blocking and tokio, both
-  hard-code a plain `TcpStream`. A user who wants TLS has to write a whole
-  transport, framing included.
-- **The blocking `Tcp` times out reads through the socket.** `recv_timeout`
-  calls `set_read_timeout` on its `TcpStream`, so a transport over some other
-  stream needs another way to do it.
+- **Nothing is encrypted.** The runtime frames any byte stream
+  ([below](#framing-over-any-byte-stream)), so a user can bring a TLS one, but it
+  ships no TLS.
 - **Handlers can't see who the peer is.** A connection has
   [`Extensions`](connections.md#per-connection-state-and-interceptors) for typed
   per-connection data. The Connections proposal names "TLS identity" as
@@ -60,19 +57,21 @@ package fact and protocol name in it.
 
 ### Framing over any byte stream
 
-The framing in both `Tcp` transports becomes generic over the stream it frames:
-`S: Read + Write` blocking, `S: AsyncRead + AsyncWrite` with tokio (as
-`tokio_util::codec::Framed` already allows). `Tcp` stays as the name for framing
-over a `TcpStream`.
+**Built 2027-01-03** in
+[runtime#270](https://github.com/ComlineProject/runtime/pull/270). `Framed<S>` frames any
+stream: `S: ByteStream` blocking, `S: AsyncRead + AsyncWrite` with tokio. `Tcp` stays as
+the name for framing over a `TcpStream`.
 
-Any stream then works without a new transport: `rustls::StreamOwned`,
-`tokio_rustls::TlsStream`, a Unix socket, `embedded-tls` on `no_std`.
+Any stream then works without a new transport: a Unix socket today, and
+`rustls::StreamOwned` and `tokio_rustls::TlsStream` with the `tls` feature
+([runtime#151](https://github.com/ComlineProject/runtime/issues/151)). `no_std` is left
+out: `std::io`'s `Read` and `Write` don't exist there.
 
-**Read timeouts become a capability of the stream.** A small trait, say
-`ReadTimeout`, sets a read timeout. The runtime implements it for `TcpStream`
-and `UnixStream`, and for TLS streams over them by passing it to the socket
-underneath. A stream without it gets the `Transport` default: it blocks and
-ignores the timeout.
+**Timeouts are a capability of the stream.** `ByteStream` is `Read + Write` with a read
+timeout, a write timeout and a way to end the stream
+([its methods](../developer/extending/transports.md#over-a-byte-stream)). The runtime
+implements it for `TcpStream` and `UnixStream`. A stream without timeouts is wrapped in
+`NoTimeouts`, so nobody loses them by accident.
 
 ### TLS itself
 

@@ -45,8 +45,8 @@ what follows from them for Comline's features. To write your own, see
   [`@timeout_ms`](../../../guides/idl/annotations.md). Rust honours it;
   TypeScript doesn't yet
   ([comline-typescript#193](https://github.com/ComlineProject/comline-typescript/issues/193)). The handshake has its own deadline,
-  after which it fails with `Timeout`: in Rust, 10 s on TCP and on an async
-  connection with a timer, and whatever a transport you write sets.
+  after which it fails with `Timeout`: in Rust, 10 s on TCP and any other byte
+  stream with timeouts, and on an async connection with a timer, and whatever a transport you write sets.
 - **The blocking driver nests calls**, and a reply has to answer the
   innermost call this side waits on. A reply is only sent after the frames it
   depends on, so a transport that reorders can't break that rule; what it can
@@ -60,7 +60,7 @@ what follows from them for Comline's features. To write your own, see
 |---|---|---|---|---|---|---|---|
 | [In-memory](memory.md) | messages | no | no | no | the limit you set | yes | Rust, TypeScript |
 | [TCP](tcp.md) | stream, `u32` prefix | no | no | no | up to 4 GiB − 1 | yes | Rust |
-| [Pipes, Unix sockets, stdio](local-streams.md) | stream, `u32` prefix | no | no | no | up to 4 GiB − 1 | yes | none yet |
+| [Pipes, Unix sockets, stdio](local-streams.md) | stream, `u32` prefix | no | no | no | up to 4 GiB − 1 | yes | Rust |
 | [UDP](udp.md) | messages | **yes** | **yes** | **yes** | 65,507 B; about 1,200 B in practice | yes | none yet |
 | [WebSocket](websocket.md) | messages | no | no | no | the library's or server's limit | yes | none yet |
 | [HTTP](http.md) | request and response | no | per request | no | body limits | **no**: only the client | none yet |

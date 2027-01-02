@@ -66,6 +66,34 @@ For tests, the runtime ships `InMemory` (from `duplex()`) and
 `AsyncInMemory` (from `async_duplex()`), which hold frames to the same limit a
 socket does.
 
+### Over a byte stream
+
+A byte stream needs no `Transport` of its own. `Framed` adds the length prefix, the
+frame limit and the timeouts to any of these:
+
+| The stream | What to write |
+|---|---|
+| `TcpStream` | `Tcp::new(stream)` |
+| `UnixStream` | `Framed::over(stream)` |
+| any other `Read + Write`, without timeouts | `Framed::over(NoTimeouts(stream))` |
+| one of your own, with timeouts | implement `ByteStream`, then `Framed::over(stream)` |
+| tokio's `AsyncRead + AsyncWrite` | `transport::tokio::Framed::over(stream)` |
+
+`ByteStream` is `Read + Write` and four methods:
+
+| Method | Contract |
+|---|---|
+| `set_read_timeout(&mut self, timeout)` | How long each `read` may wait, or `None` for as long as it takes. |
+| `set_write_timeout(&mut self, timeout)` | The same for each `write` and `flush`. |
+| `shut_down(&mut self)` | End the stream both ways. Called when it's out of step, so that the peer notices at once. |
+| `gathers_writes(&self)` | Optional. Whether `write_vectored` sends all its buffers in one write. The default, `false`, copies a small frame behind its length first, so that the two still go out together. |
+
+- **A timeout covers everything the operation waits for.** A TLS read can also write to
+  the socket, and a write can read, so a TLS stream sets both of the socket's timeouts
+  in each method.
+- **`NoTimeouts` really has none.** A peer that never answers the handshake blocks the
+  connect forever.
+
 ## TypeScript
 
 ```ts
