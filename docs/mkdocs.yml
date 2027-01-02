@@ -56,9 +56,11 @@ nav:
     
     - Rust:
       - 'languages/rust/index.md'
+      - Cargo dependencies: 'languages/rust/dependencies.md'
       - Connections: 'languages/rust/connections.md'
       - Extensions: 'languages/rust/extensions.md'
       - Error handling: 'languages/rust/error-handling.md'
+      - Validators: 'languages/rust/validators.md'
       - Envelope & format: 'languages/rust/envelope-and-format.md'
       - Lockstep client & server: 'languages/rust/lockstep-client-and-server.md'
       - Sync, async & concurrency: 'languages/rust/concurrency.md'
