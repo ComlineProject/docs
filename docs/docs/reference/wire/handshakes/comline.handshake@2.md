@@ -118,7 +118,7 @@ is the same as one left out, in the hash and in the comparison of two versions:
 `same_version_differs = warn` gives up **version honesty**: two peers of the same
 version may turn out to have different shapes. As with
 [any guarantee given up](../../../guides/idl/protocol.md#giving-up-a-guarantee), it
-needs `@unverified` on the protocol to build, and each consumer accepts it. The
+needs `@waives` on the protocol to build, and each consumer accepts it. The
 major bump tells consumers so, but nothing on the wire changed, so the line stays
 and peers on it keep connecting.
 

@@ -1,6 +1,7 @@
 # Proposal E — `@waives`, one marker
 
-Status: **accepted** · decided 2026-12-23, not built yet · Puts the word of
+Status: **accepted** · decided 2026-12-23 · the rename is built, lifting a
+default maximum isn't yet · Puts the word of
 [Proposal A](waives.md) on the marker of [Proposal C](unverified.md), and lets
 it lift a default maximum · Replaces
 [*The word*](../shared-vocabulary/granular-unverified.md#the-word) in granular

@@ -423,7 +423,7 @@ stop early want different things from the same type. A provider also refuses a
 call whose arguments fail their checks, the same way it refuses arguments that
 don't decode.
 
-Not running them is a **give-up**, like [`@unverified`](../../guides/idl/protocol.md),
+Not running them is a **give-up**, like [`@waives`](../../guides/idl/protocol.md),
 and it carries its reason:
 
 ```toml

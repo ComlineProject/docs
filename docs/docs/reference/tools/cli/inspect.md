@@ -23,7 +23,7 @@ For each protocol, the package's own and then its dependencies':
 - **The guarantees:** schema agreement, wire agreement, wire
   conformance, version honesty and bounded size. Each one is held or given up. A given-up
   one shows the cause and whether it's been accepted. The protocol's
-  `@unverified` reason is shown with its choices.
+  `@waives` reason is shown with its choices.
 - **The compatibility facts**, for your own protocols, once the package has
   been built: its path, line, shape hash and each function's since, as the
   latest build records them, keyed by `namespace::Protocol` ([Compatibility facts](../../versioning.md#compatibility-facts)).
@@ -57,8 +57,8 @@ What the official wire profiles state and establish is listed in
 
 ### Who has accepted it
 
-A consumer accepts what a dependency's `@unverified` protocol gives up under
-that dependency in its own `config.idp` (`accept_unverified`). So:
+A consumer accepts what a dependency's `@waives` protocol gives up under
+that dependency in its own `config.idp` (`accept_waivers`). So:
 
 - For a **dependency's** protocol, you're the consumer. It shows
   `accepted by <your package>`, or `not accepted`, which `comline package check`
@@ -92,13 +92,21 @@ protocol api::Legacy (shop)
   format     json@1                   JSON-RPC's format
   envelope   jsonrpc@1 (method_names = qualified) from @envelope
   handshake  none                     from @handshake
-  unverified "the 2009 gateway can't run a handshake"
+  waiver     "the 2009 gateway can't run a handshake"
 
   schema agreement       given up
       because handshake `none`
+      through 1 chain:
+          `shop`: acknowledged by protocol `Legacy`: "the 2009 gateway can't run
+              a handshake"
+          ends at: the protocol's `@handshake = "none"`
       acceptance: up to each consumer's config.idp
   wire agreement         given up
       because handshake `none`
+      through 1 chain:
+          `shop`: acknowledged by protocol `Legacy`: "the 2009 gateway can't run
+              a handshake"
+          ends at: the protocol's `@handshake = "none"`
       acceptance: up to each consumer's config.idp
   wire conformance       held
   version honesty        held
@@ -122,7 +130,7 @@ protocol looks like this:
   "format": { "value": "json@1", "params": {}, "source": "envelope" },
   "envelope": { "value": "jsonrpc@1", "params": { "method_names": "qualified" }, "source": "annotation" },
   "handshake": { "value": "none", "params": {}, "source": "annotation" },
-  "unverified": true,
+  "waives": true,
   "guarantees": [
     {
       "guarantee": "schema_agreement",

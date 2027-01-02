@@ -144,8 +144,8 @@ to the same shape, and a fifth that revisits the chosen one's name:
   name. *rejected: says neither who nor what.*
 - [Proposal E — `@waives`, one marker](guarantee-marker/waives-one-marker.md):
   C's marker under A's word, for what the author does. It also lifts a default
-  maximum where it's written right on the type. ***accepted*** 2026-12-23, not
-  built yet.
+  maximum where it's written right on the type. ***accepted*** 2026-12-23;
+  the rename is built.
 
 #### [A shared vocabulary](shared-vocabulary/index.md)
 

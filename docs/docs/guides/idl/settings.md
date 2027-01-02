@@ -69,7 +69,7 @@ came before it, recursively, key by key:
 
 ```mermaid
 flowchart LR
-    B["built-in default<br/>@envelope, @unverified off"] --> P["package<br/>config.idp settings"]
+    B["built-in default<br/>@envelope, @waives off"] --> P["package<br/>config.idp settings"]
     P --> S["schema<br/>settings { }"]
     S --> N["preset<br/>@settings = Name"]
     N --> D["what applies<br/>to the declaration"]
@@ -173,7 +173,7 @@ In a `.ids` file the same is `bounds.string.max = 256`.
 
 - **There is no built-in default.** A package that sets none must write a maximum
   at every string and list, or give bounded size up with
-  [`@unverified`](protocol.md#giving-up-a-guarantee). Any other name under
+  [`@waives`](protocol.md#giving-up-a-guarantee). Any other name under
   `bounds.` (`bounds.bytes.max`) is an unrecognised key, and `0` or a
   non-integer is a build error.
 - **A maximum written in the type wins.** `char[max 8]` stays 8 under any default.
@@ -221,7 +221,7 @@ error: annotation '@envelope' is forbidden here by 'annotations.envelope.allowed
 
 ## The built-in default
 
-Comline ships one built-in default policy: **`@envelope` and `@unverified`
+Comline ships one built-in default policy: **`@envelope` and `@waives`
 are forbidden until some level explicitly allows them.** Wire envelope
 (`jsonrpc@1` vs. `comline.call@1`) is a wire-compatibility decision an organization
 should make deliberately once, not something any individual protocol can
@@ -239,7 +239,7 @@ Every other annotation and validator stays allowed by default. Write
 decl-path-scoped form) to permit it.
 
 A dependency's schemas are judged by the dependency's own settings, not the
-consumer's: a package that allows `@unverified` for itself doesn't make its
+consumer's: a package that allows `@waives` for itself doesn't make its
 consumers allow it too. They [accept](protocol.md#giving-up-a-guarantee) what
 it gives up instead.
 

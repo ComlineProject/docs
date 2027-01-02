@@ -67,7 +67,7 @@ Every string and dynamic array, at any position, has a maximum from, in order:
 1. the position itself;
 2. a default from any `settings` layer (package, schema, preset), merged as
    settings are, stored resolved at each position it reaches;
-3. a give-up, `@unverified = "reason"`.
+3. a give-up, `@waives = "reason"`.
 
 A type that can contain itself needs a depth limit from the same three sources
 (`@max_depth`). Every message then has a computable worst-case size per format,
@@ -78,7 +78,7 @@ and a worst-case size in memory per target.
 - **Only the resolved maximum counts:** `string` at a default of 64 and
   `char[max 64]` are the same type to version comparison.
 - **The rule applies to the version being built,** not to stored history.
-- **Giving up "bounded size"** goes through the `@unverified` rules: enabled in
+- **Giving up "bounded size"** goes through the `@waives` rules: enabled in
   settings, accepted by consumers per protocol, a major bump when added.
 
 ### What's checked, and where

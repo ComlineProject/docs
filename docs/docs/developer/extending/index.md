@@ -39,7 +39,7 @@ listed under [What isn't built](#what-isnt-built).
   prove an implementation, run with [`comline conformance`](../../reference/tools/cli/index.md#commands).
   Nothing forces you to write them, but a format or envelope without them, and
   a handshake whose profile doesn't state what it establishes, give up a
-  guarantee that the schema must mark with `@unverified`. See
+  guarantee that the schema must mark with `@waives`. See
   [Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee).
 
 ## How the pieces connect

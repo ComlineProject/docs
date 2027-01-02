@@ -124,7 +124,7 @@ protocol Mail {
   Without it, the protocol takes the package's `wire.handshake` from `config.idp`,
   else `comline.handshake@2`, or `comline.handshake@1` in a package whose protocols aren't all on
   `comline.call@3` ([Handshakes](../../reference/wire/handshakes/index.md)).
-- **`@unverified`** says why a protocol gives up a guarantee Comline would
+- **`@waives`** says why a protocol gives up a guarantee Comline would
   otherwise give its peers. It's required where one is given up, as with
   `@handshake = "none"`; see [Giving up a guarantee](#giving-up-a-guarantee).
 
@@ -228,7 +228,7 @@ legacy service with no schema, say) can run none:
 
 ```ids linenums="1"
 @handshake = "none"
-@unverified = "the 2009 billing gateway has no schema; its version is pinned by contract"
+@waives = "the 2009 billing gateway has no schema; its version is pinned by contract"
 protocol Billing {
     function charge(cents: u64) -> bool;
 }
@@ -236,18 +236,17 @@ protocol Billing {
 
 Nothing then checks that both ends agree on the schema or the wire, so the
 protocol gives up **schema agreement** and **wire agreement**. Core works
-that out; the schema only says *that* something is unverified and *why*:
+that out; the schema only says *that* something is waived and *why*:
 
-- **The marker is required.** Giving a guarantee up without `@unverified` is a
+- **The marker is required.** Giving a guarantee up without `@waives` is a
   build error, and the reason can't be empty. A marker on a protocol that gives
   nothing up is a warning.
 - **It's off by default,** like `@envelope`: a package allows it with
-  `settings = { annotations = { unverified = { allowed = true } } }`.
+  `settings = { annotations = { waives = { allowed = true } } }`.
 - **Core freezes the set** with the reason. Build output and generated code
-  name it ("`Billing` is unverified: schema agreement isn't established
-  (handshake `none`)"), each guarantee under its own diagnostic code
-  (`unverified::schema-agreement`, …) so an organisation can raise or quiet
-  them.
+  name it ("protocol `Billing` waives schema agreement (handshake `none`)"),
+  each guarantee under its own diagnostic code (`waiver::schema-agreement`, …)
+  so an organisation can raise or quiet them.
 - **Giving one up is a major change;** restoring one is minor. Restoring version
   honesty, by leaving `comline.handshake@2`'s `same_version_differs = warn`, is a patch.
 - **Every consumer accepts it,** under the dependency in its own `config.idp`,
@@ -257,7 +256,7 @@ that out; the schema only says *that* something is unverified and *why*:
   dependencies = {
       billing = {
           path = "../billing"
-          accept_unverified = {
+          accept_waivers = {
               Billing = {
                   schema_agreement = [["@handshake = none"]]
                   wire_agreement = [["@handshake = none"]]
@@ -284,7 +283,7 @@ that out; the schema only says *that* something is unverified and *why*:
 
 Take three packages: `c`'s protocol `Orders` takes an `Order` whose `blob` is an
 `Upload` of `b`, whose `data` is a `Blob` of `a`, and `a`'s `Blob` is a `u8[]`
-with no maximum. `c` marks `Orders` `@unverified`, and a package depending on
+with no maximum. `c` marks `Orders` `@waives`, and a package depending on
 `c` has accepted that. Then `b`'s `Upload` gains a `thumb`, also a `Blob`.
 `comline package check` stops, although `bounded_size` was accepted, because a new chain
 reaches the cause; `comline deps accept` shows both chains and writes them:
@@ -298,11 +297,11 @@ protocol `Orders` of `c` now gives up bounded_size through a cause not accepted:
   `bounded_size` through a cause that was not accepted (1 already accepted):
     NEW  c::api::Order.blob → b::api::Upload.thumb → a::api::Blob
          `u8[]` has no maximum, in `a`: "legacy gateway, sized by the gateway"
-  help: read it, then record it with `comline deps accept c::Orders`, which writes the chain into `accept_unverified` in config.idp
+  help: read it, then record it with `comline deps accept c::Orders`, which writes the chain into `accept_waivers` in config.idp
 
 $ comline deps accept c --yes
 • Checking c
-warning c has 1 unverified protocol:
+warning c has 1 protocol with a waiver:
   Orders gives up bounded size: "orders carry uploads as they are"
     bounded_size: c::api::Order.blob → b::api::Upload.thumb → a::api::Blob  (new)
       `u8[]` has no maximum, in `a`: "legacy gateway, sized by the gateway"
@@ -312,7 +311,7 @@ warning c has 1 unverified protocol:
 dependencies = {
     c = {
         path = "../c"
-        accept_unverified = {
+        accept_waivers = {
             Orders = {
                 bounded_size = [
                     [c::api::Order.blob, b::api::Upload.data, a::api::Blob],
@@ -327,7 +326,7 @@ dependencies = {
 Accepting is a choice you write down, so it is never silent: the command shows
 each chain, the new ones first and marked, with the cause and the reason its
 author gave, and on a terminal asks (default no). The
-[manifest reference](../../reference/package/manifest.md#accepting-a-dependencys-unverified-protocols)
+[manifest reference](../../reference/package/manifest.md#accepting-a-dependencys-waivers)
 has what an entry can hold and how the build treats it: a pin whose chain is
 gone is a warning, more than 256 chains for a protocol is refused (bound the
 shared type or the field that holds it), a dependency whose source the build

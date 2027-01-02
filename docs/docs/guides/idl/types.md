@@ -84,7 +84,7 @@ A schema builds only when every string and dynamic array, at every position
 2. a [default from settings](settings.md#default-maximums), `bounds.string.max`
    for strings and `bounds.array.max` for lists, stored resolved at each
    position it reaches;
-3. a give-up: [`@unverified`](protocol.md#giving-up-a-guarantee) on every
+3. a give-up: [`@waives`](protocol.md#giving-up-a-guarantee) on every
    protocol that reaches the position, which gives up bounded size.
 
 There is no built-in default, so a position with none of these is an error that

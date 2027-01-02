@@ -114,9 +114,9 @@ vectors) and applies the **strictest** among the wire entries in play.
 | add an error to `!` | minor (an old client receives it as `Remote`) |
 | remove an error from `!` | major (a generated error variant disappears) |
 | `@envelope` or `@handshake` changes (compared by meaning: writing out the default isn't a change) | major, except a handshake's [policies](wire/handshakes/comline.handshake@2.md#hashing-and-changing-them) |
-| a guarantee given up (`@unverified`, or one more joining the set) | major |
+| a guarantee given up (`@waives`, or one more joining the set) | major |
 | a given-up guarantee restored | minor (a patch for version honesty, which only `comline.handshake@2`'s `same_version_differs` gives up today) |
-| the `@unverified` reason changed | patch |
+| the `@waives` reason changed | patch |
 | `@id` changed so the protocol's or function's [number](#number) moves | major where the envelope calls by number (`calls = by_id`); patch elsewhere |
 | `@id` written out as the number the item already has, or dropped (it keeps its number) | patch |
 | `@timeout_ms`, `@idempotent` or an annotation Comline doesn't know changed | patch |
