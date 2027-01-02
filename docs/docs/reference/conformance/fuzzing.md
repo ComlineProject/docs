@@ -89,7 +89,7 @@ with targets of its own:
 | `ids_parse` | the schema parser never panics, overflows the stack or runs out of memory, and refuses with a diagnostic that points inside the input |
 | `ids_compile` | the same for the schema compiler, on what parses |
 | `idp_parse` | the same for the `config.idp` parser, then its interpreter on what parses |
-| `unverified_oracle` | a package builds exactly when an oracle that knows only the rules says every guarantee given up was acknowledged and accepted |
+| `waiver_oracle` | a package builds exactly when an oracle that knows only the rules says every guarantee given up was acknowledged and accepted |
 | `store_migrate` | the IR migration engine: it never panics on arbitrary bytes, what it migrates verifies, and a value of the format encodes and decodes back to itself |
 
 A pull request that touches the compiler runs each target for 60 seconds. A

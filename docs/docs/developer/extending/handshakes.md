@@ -193,9 +193,9 @@ establish**:
 
 So a custom handshake that states both facts needs no marker, and one that
 states only `wire_agreement` gives up schema agreement. The usual
-[`@unverified` rules](../../guides/idl/protocol.md#giving-up-a-guarantee) apply: a
+[`@waives` rules](../../guides/idl/protocol.md#giving-up-a-guarantee) apply: a
 missing marker is a build error, a needless one is a warning, and a consumer
-accepts the given-up set with `accept_unverified`. Core reads the facts from
+accepts the given-up set with `accept_waivers`. Core reads the facts from
 the declaration, whether the package or one of its dependencies declares it.
 Build output names the cause, for example:
 
@@ -203,12 +203,12 @@ Build output names the cause, for example:
 gives up schema agreement (handshake `com.acme.hello@1` doesn't establish it)
 ```
 
-For a handshake that states nothing, the `@unverified` marker is your word
+For a handshake that states nothing, the `@waives` marker is your word
 that something else covers both.
 
 ```ids title="giving_up_guarantee.ids"
 @handshake = "com.acme.hello@1"
-@unverified = "the gateway checks the schema itself in its HELLO reply"
+@waives = "the gateway checks the schema itself in its HELLO reply"
 protocol Gateway { /* ... */ }
 ```
 

@@ -180,11 +180,11 @@ envelope whose package ships no `profiles/x.vectors.json` beside its profile
 implementation encodes what the name promises. The official wire profiles
 never give it up.
 
-The usual [@unverified rules](../../guides/idl/protocol.md#giving-up-a-guarantee)
+The usual [@waives rules](../../guides/idl/protocol.md#giving-up-a-guarantee)
 apply to any protocol that uses it, through `wire.format`, `wire.envelope` or
 `@envelope`, and the defaults `comline.packed@1` and `comline.call@3` are official so they
 don't. A missing marker is a build error, a needless one is a warning, and a
-consumer accepts the set with `accept_unverified`. The diagnostic names the
+consumer accepts the set with `accept_waivers`. The diagnostic names the
 cause:
 
 ```text

@@ -58,7 +58,7 @@ settings = {
 | `specification_version` | an integer: `1`, the only edition so far | **Required.** The [edition](../versioning.md#editions) of the schema language the files are written in. Leaving it out, or naming an edition this Comline doesn't know, is an error with a fix that `comline fix` applies. |
 | `code_generation` | `{ languages = { <language>#<version> = {} ... } }` | The languages the package can be generated as, each with the oldest toolchain its output must build on. `comline package build` checks each one. An entry can name the exact `generator` it was proven with, by `name`, `version` and `hash`. See [Language versions](../../guides/codegen/generating-code.md#language-versions) and [Naming the generator](../../guides/codegen/generating-code.md#naming-the-generator). |
 | `wire` | `{ format = "..." envelope = "..." handshake = "..." declares = { ... } }`, every key optional | Everything about the wire, in one place. `format` and `envelope` are what every protocol uses unless it says otherwise: defaults `comline.packed@1` and `comline.call@3` ([Wire defaults](../../guides/packages/index.md#wire-defaults)). `handshake` is what a protocol with no `@handshake` runs before its first call: `"comline.handshake@1"`, `"comline.handshake@2"` or `"none"`, or `{ name = "comline.handshake@2" scope = "package" }` to set [its parameters](../wire/handshakes/comline.handshake@2.md#parameters); default `comline.handshake@2`, or `comline.handshake@1` in a package whose protocols aren't all on `comline.call@3` ([Giving up a guarantee](../../guides/idl/protocol.md#giving-up-a-guarantee)). `declares` is the formats, envelopes and handshakes this package defines, by name ([Wire](../../developer/extending/wire.md)). |
-| `dependencies` | a dictionary of entries by name | Other packages this one imports, from a path or a git commit, each optionally pinned by `hash`, and what it accepts of their [`@unverified`](../../guides/idl/protocol.md#giving-up-a-guarantee) protocols ([`accept_unverified`](#accepting-a-dependencys-unverified-protocols)). See [Dependencies](../../guides/packages/index.md#dependencies). |
+| `dependencies` | a dictionary of entries by name | Other packages this one imports, from a path or a git commit, each optionally pinned by `hash`, and what it accepts of their [`@waives`](../../guides/idl/protocol.md#giving-up-a-guarantee) protocols ([`accept_waivers`](#accepting-a-dependencys-waivers)). See [Dependencies](../../guides/packages/index.md#dependencies). |
 | `settings` | a dictionary, or `<dependency>::settings::<Preset>` | The package-wide authoring policy every schema starts from. See [Settings](../../guides/idl/settings.md). |
 | `publish_registries` | a dictionary of registries by name | Where the package can be published. Planned; see [Publishing](../../guides/packages/index.md#publishing). |
 
@@ -66,10 +66,10 @@ An unknown key, a value of the wrong kind, or a dependency that doesn't
 resolve fails `comline package check` and `comline package build`, and the editor reports it
 as you type.
 
-## Accepting a dependency's `@unverified` protocols
+## Accepting a dependency's waivers
 
-A dependency's entry accepts what its [`@unverified`](../../guides/idl/protocol.md#giving-up-a-guarantee)
-protocols give up with `accept_unverified`. It is pinned to the causes: for each
+A dependency's entry accepts what its [`@waives`](../../guides/idl/protocol.md#giving-up-a-guarantee)
+protocols give up with `accept_waivers`. It is pinned to the causes: for each
 protocol, each guarantee lists the **chains** to the causes it is given up
 through.
 
@@ -77,7 +77,7 @@ through.
 dependencies = {
     c = {
         path = "../c"
-        accept_unverified = {
+        accept_waivers = {
             Orders = {
                 bounded_size = [
                     [c::api::Order.blob, b::api::Upload.data, a::api::Blob],

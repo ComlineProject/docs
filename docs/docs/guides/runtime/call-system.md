@@ -85,7 +85,7 @@ see [Handshakes](../../reference/wire/handshakes/index.md) and
 [Datagram envelopes](../../reference/wire/envelopes/index.md).
 
 A protocol talking to a peer that can't take part (a legacy service, say)
-declares `@handshake = "none"` and says why with `@unverified`; see
+declares `@handshake = "none"` and says why with `@waives`; see
 [Giving up a guarantee](../idl/protocol.md#giving-up-a-guarantee). In the
 runtimes the handshake is a trait (`Handshake`; an interface in TypeScript),
 so a [custom one](../../developer/extending/handshakes.md) can be passed to

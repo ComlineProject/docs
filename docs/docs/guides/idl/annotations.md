@@ -41,11 +41,11 @@ build.
 | `@handshake` | a protocol | what runs before the first call, with [its parameters](../../reference/wire/handshakes/comline.handshake@2.md#parameters) if it takes any | [Protocols](protocol.md#annotations) |
 | `@provider` | a protocol | which side implements it: `Server`, `Client` or `Multiple` | [Calls in both directions](protocol.md#calls-in-both-directions) |
 | `@consumer` | a protocol | the other side; follows from `@provider` | [Protocols](protocol.md#annotations) |
-| `@unverified` | a protocol | gives up a guarantee, with the reason | [Giving up a guarantee](protocol.md#giving-up-a-guarantee) |
+| `@waives` | a protocol | gives up a guarantee, with the reason | [Giving up a guarantee](protocol.md#giving-up-a-guarantee) |
 | `@timeout_ms` | a function | how long a client waits for the reply; used by generated Rust | [Protocols](protocol.md#functions) |
 | `@idempotent` | a function | marks a call as safe to repeat; advisory, nothing reads it yet | |
 
-`@envelope` and `@unverified` are off until a package allows them in its
+`@envelope` and `@waives` are off until a package allows them in its
 [settings](settings.md#the-built-in-default), since each changes what peers
 can rely on.
 
@@ -82,7 +82,7 @@ deeper.
 - **It is the third way to bound a message:** together with the maxima on
   strings and arrays ([Bounds](types.md#bounds)) it gives every message a
   worst-case size. A protocol that gives up bounded size with
-  [`@unverified`](protocol.md#giving-up-a-guarantee) covers a struct it reaches.
+  [`@waives`](protocol.md#giving-up-a-guarantee) covers a struct it reaches.
 - **The limit is stored resolved,** so changing it changes the type.
 
 ## In the editor

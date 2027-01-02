@@ -101,7 +101,7 @@ Semver for a user's schema package means nothing until a break is defined.
   built).
 - The shared vocabulary: one catalog of the names several programs agree on
   (wire entries, facts, guarantees, annotations, diagnostic codes), read by core,
-  the runtimes and the language server, plus a granular `@unverified`. A
+  the runtimes and the language server, plus a granular `@waives`. A
   published wire name never changes
   ([core#219](https://github.com/ComlineProject/core/issues/219), design
   [accepted](../proposals/shared-vocabulary/index.md); the catalog and the
