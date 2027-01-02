@@ -645,10 +645,64 @@ Listed first, so that a host and its cost can be chosen from it later:
 | Proofs | machines that build packages now and then | 6 |
 | People | someone to answer reports of malware, and disputes | 2 |
 
+## Where it could be hosted
+
+**Suggested on 2027-01-02, not agreed.** Limits are the providers' own from that day, except
+where it says otherwise, and they change often.
+
+The files and the server need very different things. Nobody needs the server to install
+something, so it can be small, and can sleep when nobody publishes.
+
+**A domain of its own comes first.** The toolchain has the registry's address built in, so
+with its own domain the registry can change hosts without breaking anyone. It's the one part
+that always costs something.
+
+### The files
+
+| Source | Where | Free | To know |
+|---|---|---|---|
+| 1 | GitHub releases, as today | no stated limit on the total | [2 GiB per file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) |
+| 2, the registry's copy and the index | [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/) | 10 GB, and downloads cost nothing | needs [a domain](https://developers.cloudflare.com/r2/buckets/public-buckets/) for real use. Reported to need a card or PayPal, with no spending cap |
+| 3, the backup | [Backblaze B2](https://www.backblaze.com/cloud-storage/pricing) | 10 GB | free downloads are limited to three times what's stored |
+
+These are [three independent sources](#the-minimum). A generator's version is about 22 MB with
+its symbols and source, so 10 GB holds about 450 of them. The eight released so far take about
+180 MB.
+
+### The server
+
+| | For | Against |
+|---|---|---|
+| **[Google Cloud Run](https://docs.cloud.google.com/free/docs/free-cloud-features) and a [Neon](https://neon.com/docs/introduction/plans) database (suggested)** | free at this size, and no machine to keep updated | needs a billing account. Neon's free plan can restore 6 hours back, so it needs a backup of its own |
+| A small rented server | simple, for a few euros a month | someone has to keep it updated and secure |
+| [Oracle's free server](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | the largest free one | Oracle can take it back when it's idle, which a quiet registry is |
+
+If it outgrows these, [Fastly](https://www.fastly.com/fast-forward) and
+[Cloudflare](https://blog.cloudflare.com/expanding-our-support-for-oss-projects-with-project-alexandria/)
+support open source projects that apply.
+
+### Keeping it safe
+
+- **No host is trusted.** The index is signed, so whoever gets into the storage can't swap a
+  file unnoticed.
+- **The main signing key is on no host.** In step 1 a maintainer signs on their own computer.
+  Publishing from CI needs a key that's online, so the main key signs a short-lived one for
+  that.
+- **Each provider has an account of its own,** with a passkey. The backup's is best held by
+  another person.
+- **Files are locked against changes and deletion,** which
+  [R2](https://developers.cloudflare.com/r2/buckets/bucket-locks/) and
+  [B2](https://www.backblaze.com/docs/cloud-storage-object-lock) both offer. The lock is for a
+  limited time, because [malware has to be removable](#versions-are-final).
+- **Generators are checked on a machine without keys,** apart from the server. GitHub's
+  runners are
+  [free for public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
 ## Open questions
 
-- **Who pays for hosting, and where is it?** To be chosen from the list above. Step 1
-  already needs a second host besides GitHub.
+- **Who pays for hosting, and where is it?** There's [a suggestion](#where-it-could-be-hosted)
+  that costs little more than a domain. Step 1 already needs the domain, and a second host
+  besides GitHub.
 - **How do schema packages fit in?** Where their owner comes from is agreed. Five questions
   are left, each with a suggestion, in [Schema packages](#schema-packages): their
   dependencies, their history, their ids, which registry they come from, and what the files
