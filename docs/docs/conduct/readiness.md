@@ -165,8 +165,11 @@ Semver for a user's schema package means nothing until a break is defined.
   home. The runtime publishing above is the part of this track that 1.0
   requires ([core#227](https://github.com/ComlineProject/core/issues/227),
   design [merged](../proposals/offline/index.md); no stage is built yet).
-- The hosted package registry ships at 1.0, with its meta information API
-  ([package-registry#1](https://github.com/ComlineProject/package-registry/issues/1)).
+- The hosted package registry ships at 1.0, for generators and schema packages:
+  read as plain files, and published to from CI
+  ([package-registry#1](https://github.com/ComlineProject/package-registry/issues/1),
+  design [agreed in its main points](../proposals/registry.md); nothing is built
+  yet).
 
 ## Docs and project
 

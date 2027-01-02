@@ -1,7 +1,8 @@
 # The registry
 
 Status: **under discussion** · the main points [agreed](#agreed-so-far)
-2026-12-31, nothing built, [hosting](#open-question) still open · builds on [Components](components.md),
+2026-12-31, nothing built, [hosting and schema packages](#open-questions) still open ·
+builds on [Components](components.md),
 [Trusting components](component-trust.md) and
 [Offline and air-gapped use](offline/index.md) · for
 [1.0](../conduct/readiness.md)
@@ -14,7 +15,7 @@ there?
 In short:
 
 1. **Reading is plain files:** an index and archives, which any web host can serve.
-   Only publishing needs a server.
+   Only publishing needs a server, except to a directory.
 2. **People have a Comline identity.** Accounts at GitHub, GitLab and others are
    linked to it. None of them is the identity.
 3. **A repository's CI publishes,** without a stored password.
@@ -47,6 +48,19 @@ On 2026-12-31:
 - A published package [includes its `.ids` files](#what-a-copy-holds).
 - Comline's maintainer decides disputes over names, and removals, until there's a team.
 
+On 2027-01-01:
+
+- [Nothing private is published](#nothing-private-is-published), such as the user name of
+  whoever built a package.
+- Generators are named [by the same rule as packages](#one-rule-for-names), with `_` and
+  no `-`.
+- A directory and a `private` registry are stored and published
+  [by name only](#nothing-private-is-published).
+- A package's owner comes [from publishing](#what-a-package-is-called), and isn't in its
+  `config.idp`.
+- A registry can be [a directory](#a-registry-in-a-directory), which is published to by
+  hand from the start. Air-gapped networks need that for their own packages.
+
 Decided earlier:
 
 - It ships at 1.0.
@@ -73,6 +87,17 @@ and one way to publish. Each entry says its kind, and a name belongs to one kind
 
 **Generators come first.** Their releases already have a manifest that says
 everything an index needs.
+
+### One rule for names
+
+A `congregation` can have a `_` but no `-`, and a generator's name is the other way round
+today. **Generators follow packages (agreed).** The name after the `/` is then the same
+for both kinds: lowercase letters, digits and `_`, starting with a letter.
+
+- **`comline/doc-html` becomes `comline/doc_html`.** It's the only released one
+  with a `-`. Its 0.1.0 keeps the old name, so the new name starts with a new release.
+- **An owner can still have a `-`** (suggested), as in `acme-tools/shop`. It isn't part of
+  a package's name, and GitHub's names can have a `-` but no `_`.
 
 ## Reading is plain files
 
@@ -203,12 +228,54 @@ are reserved.
 2. **That workflow asks its CI service for a short-lived token,** which says where it
    runs, and sends it with the archive. Nothing is stored in the repository.
 3. **The server checks the archive:** the token is for an allowed repository, the
-   version is new, the hashes match, a generator describes itself in the sandbox, and
-   a package builds with the generators it names.
+   version is new, the hashes match, [nothing private](#nothing-private-is-published) is
+   in it, a generator describes itself in the sandbox, and a package builds with the
+   generators it names.
 4. **It adds the version to the index,** with the repository and commit it came from.
 
 GitHub and GitLab have such tokens. A service without them has to wait for publishing
-by hand, which needs a signing key linked to the account.
+by hand, which needs a signing key linked to the account. Publishing to
+[a directory](#a-registry-in-a-directory) is by hand from the start.
+
+### Nothing private is published
+
+**Agreed:** no archive and no index file holds private information about whoever made it,
+such as their computer's user name, a path in their home directory, a password or an email
+address. A version is final and copied to three places, so it can't be taken back later.
+
+Where it could come from, and what would change. It's suggested where it doesn't say
+"agreed":
+
+| | Today | Change |
+|---|---|---|
+| **A package's history** | every [commit](../guides/ir/cas.md#commit) has the user name of whoever built it, as its `author` | Comline writes `unknown`, and the next format has no `author` |
+| **Histories made before that** | they have the name already | the step to the next format takes it out (agreed), which changes the commits' hashes and no content. Publishing refuses a history that still has one |
+| **A password in an address** | an address in `config.idp` can have one, and it's stored | a user name or password in an address is an error when building (agreed). An SSH address keeps its `git@` |
+| **Where a package is published** | every version keeps its `publish_registries`, which can be a path on someone's computer or an internal host | a `local://` registry, or one marked `private`, is kept by name only (agreed). Older versions don't say which `https://` ones are private, so the migration asks (agreed) |
+| **A generator and its symbols** | a build on someone's own computer has the paths it was built at | the build replaces those paths. Comline's releases are built in CI |
+| **A generator's source archive** | it can hold files that were committed by mistake, such as a Python cache, which has the path it was made at | the same check, in binary files too |
+| **The archive itself** | tar records the owner of each file | always `0/0`, as in Comline's releases |
+| **The index** | | the repository, workflow and commit, and not who started the run, which a CI token also says |
+
+**It's checked twice:** by `comline` before anything is sent, and by the server before a
+version is listed. Both refuse, and name the file and the line or field. Only `comline` can
+look for the user name and home path of the computer it runs on.
+
+**A registry kept by name only** has no address in the history, nor in the `config.idp` that's
+published. Publishing reads the address from the package's own `config.idp`, which isn't
+changed, and the package's hash doesn't cover it. So one package can be published inside a
+company and outside it. Generated docs are planned to
+[do the same](auto-documentation/links-overview-highlighting.md#private-registries).
+
+**What an author writes is published as written.** A check can't tell whether a name in a
+comment or a `///` is there on purpose, so the guide to publishing has to say so.
+
+**Still to decide:** private information that gets through anyway. Suggested: it's one more
+reason [to remove an archive](#versions-are-final).
+
+[Migrating a store](ir-migrations/running.md#verifying) checks that each commit's `author`
+stays the same, so that check changes when the field goes. Core's part of all this is
+[core#461](https://github.com/ComlineProject/core/issues/461).
 
 ### Versions are final
 
@@ -325,8 +392,8 @@ can't be repeated simply doesn't get this evidence.
 
 ## A company's own registry
 
-It's the same files, on an internal host. Publishing there can be the same server, or a
-script that writes the files. Its accounts are its own.
+It's the same files, on an internal host or in [a directory](#a-registry-in-a-directory).
+An internal host can run the same server, with its own accounts.
 
 **One owner comes from one registry.** If `acme/go` could come from either, someone could
 publish a higher version of an internal name on the public one, and every build inside
@@ -343,6 +410,200 @@ acme = "https://registry.acme.internal/comline"
 - This is in the machine's or the organisation's configuration, not in a project, for
   the same reason as [trust](component-trust.md#where-trust-is-kept).
 
+### A registry in a directory
+
+An air-gapped network publishes its own packages, and may have no server to publish them
+to. So a registry can be a directory, on a shared or a removable disk (agreed):
+
+```toml
+[registries]
+acme = "local:///srv/comline-registry"
+```
+
+- **Publishing is by hand, from the start.** `comline` writes the archive and updates the
+  index. CI can run the same command.
+- **Whoever can write to the directory can publish.** There are no accounts.
+- **`comline` makes all the checks** that it can make without a server. Nothing checks a
+  second time.
+- **Everyone who publishes has a key of their own.** The organisation's configuration lists
+  the ones it trusts, as it does for [bundles](offline/supply.md#bundles).
+
+The official registry stays CI first.
+
+**The index is built from one small file per version (agreed),** so that two people can
+publish at once, and two copies of a disk can be merged:
+
+```text
+versions/acme/shop/1.2.0-<hash>.json    one version's entry, signed by who published it
+index/acme/shop.json                    built from those
+archives/<hash>.tar.gz
+```
+
+- **Merging two copies is copying files.** The hash is the archive's, so a copy never
+  replaces a different file. `comline` then builds the index again.
+- **The same version with other content is an error.** There are two files for it then, and
+  `comline` reports both and uses neither.
+- **These files never change.** Marking a version "don't use" adds another signed file
+  (suggested).
+
+**When someone leaves,** their key is removed from the configuration. What they published
+would then no longer be accepted, so someone else signs it again first (suggested).
+
+## Schema packages
+
+**Suggested on 2027-01-01, and not agreed where it doesn't say so.** Most of this page was
+worked out for generators. Schema packages raise six more questions. The first and the last shape the
+file format, so they're needed for [step 1](#rollout). The others can wait until step 4.
+
+### What a package is called
+
+A package's name is one word, its `congregation`: `shop`. A name in the registry has an
+owner too, so something has to make `shop` into `acme/shop`.
+
+| | For | Against |
+|---|---|---|
+| **The owner comes from publishing (agreed)** | `config.idp` stays as it is | the file doesn't say where the package is published |
+| `congregation acme/shop` | one name everywhere | the name is frozen, so another owner means a new version and a new hash |
+| A key of its own for the registry's name | the two can differ | every package has two names to explain |
+
+So `acme/shop` is the owner whose repository publishes it, then the package's
+`congregation`, and the server checks that they match. Another owner can take the package
+over without a new version or a new hash.
+
+**In [a directory](#a-registry-in-a-directory) there's no account** to take the owner from.
+Suggested: whoever publishes the first version says it, and later versions are matched by
+the package's [id](#the-packages-id).
+
+**It's published in lowercase,** by [the rule for both kinds](#one-rule-for-names). A
+`congregation` can have capitals, so one that does can't be published until it's renamed.
+Otherwise two packages could differ by case alone.
+
+**A consumer writes the full name,** with the same keys as for
+[a generator](components.md#a-package-names-its-generators):
+
+```idp title="config.idp"
+dependencies = {
+    shop = {
+        name = "acme/shop"
+        version = "1.2.0"
+        hash = "blake3:…"
+    }
+}
+```
+
+Today a registry dependency is a `version` and a `uri`, and
+[the offline proposal's example](offline/supply.md#several-sources-per-dependency) doesn't
+say what the package is called there. Both would change.
+
+### What it can depend on
+
+| | For | Against |
+|---|---|---|
+| **Only packages in a registry (suggested)** | everything a build needs has its [three sources](#the-minimum) | dependencies have to be published first |
+| Git dependencies too | nothing has to be published first | one deleted repository breaks every package built on it |
+| Git dependencies, copied into the archive | the same, and nothing breaks | the registry hands out packages that their owners never published |
+
+- **In the official registry,** every dependency has to be there too. A company's
+  registry also accepts those from the public one.
+- **A path dependency is always refused,** since nobody else has that path.
+- **`std` doesn't count:** it comes with the toolchain.
+
+**Still to decide:** packages developed side by side depend on each other by `path`.
+Cargo lets a dependency have a path and a version, and leaves the path out when it
+publishes. Here an entry has one source. The same could work, since a package's hash
+[doesn't cover its dependency entries](ir-migrations/hashes-and-history.md#the-hashes-that-depend-on-the-ir).
+
+### What a new version has to follow
+
+A version's [wire numbers](../reference/versioning.md#number), and the release where each
+protocol last broke, come from the history before it. If a package started over under the
+same name, its numbers could stand for other functions than they did before.
+
+So the server would check that:
+
+- **it's a release,** not a `-dev` build;
+- **its history holds the versions published before it,** with the same content. Content,
+  and not the commits' hashes, because
+  [migrating a store](ir-migrations/hashes-and-history.md#object-hashes) changes those.
+
+A lost `.comline/` can then be fetched back from the registry. One that was reset can't
+go on under the same name.
+
+**Still to decide:** fixing an older version. A `1.2.1` made after `2.0.0` doesn't hold
+`2.0.0` in its history. Suggested: it's allowed if it follows `1.2.0` and adds no protocol
+or function, since it then gives out no new numbers.
+
+### The package's id
+
+[core#119](https://github.com/ComlineProject/core/issues/119) decided that a copied package
+has to change its `id`, "which the registry enforces". Suggested:
+
+- **A new package's id can't belong to another package** in that registry.
+- **Later versions keep it.** Changing it is
+  [a major change](../reference/package/manifest.md#keys), and the new one has to be unused
+  too.
+- **A renamed package keeps its id** under its new name. The old name's entry says where
+  it went, and nobody else can take it.
+
+The search file lists the ids, so a company's registry can also compare with the public one.
+
+**Still to decide:** an id isn't secret, so someone could publish a copy of a package from
+Git, with its id, before its author does. Suggested: it's settled like
+[a dispute over a name](#agreed-so-far).
+
+### Which registry it comes from
+
+Three places name a registry:
+
+| Where | Whose it is | What it says |
+|---|---|---|
+| [`[registries]`](#a-companys-own-registry) | the user's configuration | the one registry that an owner lives in |
+| [`sources`](offline/supply.md#several-sources-per-dependency) | a package that depends on it | where to fetch it, which can be several registries |
+| `publish_registries` | the package itself | where it's published, which can be several |
+
+"One owner comes from one registry" seems to rule out the other two. Suggested: each
+answers a different question, as in
+[choosing and getting](offline/fetching.md#choosing-and-getting).
+
+- **Choosing a version** asks only the registry that `[registries]` gives for the owner, or
+  else the public one. This is where a higher version of an internal name would do harm.
+- **Getting a pinned version** can use any of its `sources`, since the hash decides. For an
+  owner in `[registries]`, only that registry and its mirrors are asked, because every
+  source that's asked learns the name.
+- **`publish_registries`** is only read when publishing.
+
+The official registry also has two names: `comline` in `sources` and mirrors, and
+`std::publish::MAINSTREAM_REGISTRY` in `publish_registries`. Both should mean the address
+that the toolchain knows, so that moving the registry changes no package.
+
+### What the files say
+
+**There are two hashes, and the index needs both:**
+
+- **The archive's** is over its bytes. It finds the file, as in `archives/<hash>.tar.gz`.
+- **The one that `config.idp` names** is the `.wasm`'s for a generator. For a package it's
+  over [its compiled content](offline/fetching.md#hashes), so that a Git checkout has the
+  same one.
+
+Each version's entry in the index would have:
+
+| | Generator | Schema package |
+|---|---|---|
+| **What it is** | kind, name, version | the same, and its id |
+| **The archive** | hash, size, sources | the same |
+| **The hash to name** | the `.wasm`'s | the compiled content's, and the IR format it was made in |
+| **Status** | usable, "don't use", withheld or removed, and why | the same |
+| **Evidence** | repository, commit, signature, attestation | the same |
+| **To choose by** | languages, and the IR format it reads | edition, languages with their generators, dependencies with their versions and hashes |
+
+With the dependencies in the index, `comline deps add` can show everything a package
+brings along, and `comline fetch` can list it, before anything is downloaded.
+
+**A package's archive** holds `config.idp`, the `.ids` files, `.comline/`, and a manifest.
+The manifest states the history's IR format, so that a tool can
+[refuse a newer one without reading it](ir-migrations/beyond-the-store.md#published-packages-and-the-registry).
+It should be the generators' manifest with another kind, so that one reader handles both.
+
 ## Alternatives
 
 | | Weakness |
@@ -357,14 +618,16 @@ acme = "https://registry.acme.internal/comline"
 1. **The file format,** with Comline's two generators in it, served as a static site.
    `add` and `search` read it.
 2. **Identity and owners.**
-3. **Publishing from CI,** for generators.
+3. **Publishing from CI,** for generators, and by hand to a directory.
 4. **Schema packages,** and registry dependencies in core.
 5. **The website.**
 6. **Proofs:** newer generators run over published packages.
 
-Step 1 needs no server and no accounts, so it can come long before 1.0. Comline's
-generators are on GitHub today, which is one source. A static site hosted there too is no
-second one, so step 1 also needs a place elsewhere.
+Step 1 settles [the files for each version](#a-registry-in-a-directory) too, since they're
+part of the format. It needs no server and no accounts, so it can come long before 1.0.
+
+Comline's generators are on GitHub today, which is one source. A static site hosted there
+too is no second one, so step 1 also needs a place elsewhere.
 
 ## What hosting needs
 
@@ -382,7 +645,65 @@ Listed first, so that a host and its cost can be chosen from it later:
 | Proofs | machines that build packages now and then | 6 |
 | People | someone to answer reports of malware, and disputes | 2 |
 
-## Open question
+## Where it could be hosted
 
-**Who pays for hosting, and where is it?** To be chosen from the list above. Step 1
-already needs a second host besides GitHub.
+**Suggested on 2027-01-02, not agreed.** Limits are the providers' own from that day, except
+where it says otherwise, and they change often.
+
+The files and the server need very different things. Nobody needs the server to install
+something, so it can be small, and can sleep when nobody publishes.
+
+**A domain of its own comes first.** The toolchain has the registry's address built in, so
+with its own domain the registry can change hosts without breaking anyone. It's the one part
+that always costs something.
+
+### The files
+
+| Source | Where | Free | To know |
+|---|---|---|---|
+| 1 | GitHub releases, as today | no stated limit on the total | [2 GiB per file](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) |
+| 2, the registry's copy and the index | [Cloudflare R2](https://developers.cloudflare.com/r2/pricing/) | 10 GB, and downloads cost nothing | needs [a domain](https://developers.cloudflare.com/r2/buckets/public-buckets/) for real use. Reported to need a card or PayPal, with no spending cap |
+| 3, the backup | [Backblaze B2](https://www.backblaze.com/cloud-storage/pricing) | 10 GB | free downloads are limited to three times what's stored |
+
+These are [three independent sources](#the-minimum). A generator's version is about 22 MB with
+its symbols and source, so 10 GB holds about 450 of them. The eight released so far take about
+180 MB.
+
+### The server
+
+| | For | Against |
+|---|---|---|
+| **[Google Cloud Run](https://docs.cloud.google.com/free/docs/free-cloud-features) and a [Neon](https://neon.com/docs/introduction/plans) database (suggested)** | free at this size, and no machine to keep updated | needs a billing account. Neon's free plan can restore 6 hours back, so it needs a backup of its own |
+| A small rented server | simple, for a few euros a month | someone has to keep it updated and secure |
+| [Oracle's free server](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) | the largest free one | Oracle can take it back when it's idle, which a quiet registry is |
+
+If it outgrows these, [Fastly](https://www.fastly.com/fast-forward) and
+[Cloudflare](https://blog.cloudflare.com/expanding-our-support-for-oss-projects-with-project-alexandria/)
+support open source projects that apply.
+
+### Keeping it safe
+
+- **No host is trusted.** The index is signed, so whoever gets into the storage can't swap a
+  file unnoticed.
+- **The main signing key is on no host.** In step 1 a maintainer signs on their own computer.
+  Publishing from CI needs a key that's online, so the main key signs a short-lived one for
+  that.
+- **Each provider has an account of its own,** with a passkey. The backup's is best held by
+  another person.
+- **Files are locked against changes and deletion,** which
+  [R2](https://developers.cloudflare.com/r2/buckets/bucket-locks/) and
+  [B2](https://www.backblaze.com/docs/cloud-storage-object-lock) both offer. The lock is for a
+  limited time, because [malware has to be removable](#versions-are-final).
+- **Generators are checked on a machine without keys,** apart from the server. GitHub's
+  runners are
+  [free for public repositories](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
+## Open questions
+
+- **Who pays for hosting, and where is it?** There's [a suggestion](#where-it-could-be-hosted)
+  that costs little more than a domain. Step 1 already needs the domain, and a second host
+  besides GitHub.
+- **How do schema packages fit in?** Where their owner comes from is agreed. Five questions
+  are left, each with a suggestion, in [Schema packages](#schema-packages): their
+  dependencies, their history, their ids, which registry they come from, and what the files
+  say.
