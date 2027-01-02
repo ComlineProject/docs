@@ -504,7 +504,8 @@ Requests are handled in order, except while every running handler
 waits on a call to the peer: the next one starts, as it may be that call's
 nested request. `conn.concurrent(n)` lets several run at once. The options'
 `timer` is also the clock `@timeout_ms` counts on. The runtime's `tokio`
-feature adds TCP (`transport::tokio::Tcp`) and a timer.
+feature adds TCP (`transport::tokio::Tcp`), framing over
+[any other byte stream](../../developer/extending/transports.md#over-a-byte-stream), and a timer.
 
 Protocols that aren't on a connection keep their blocking `Client` and
 `Server` either way.

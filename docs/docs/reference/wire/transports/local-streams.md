@@ -36,7 +36,25 @@ process that started the child. Nothing crosses a network.
 
 ## In each runtime
 
-None ships. In Rust, a `Transport` around a `UnixStream` or a child's pipes is
-the `Tcp` transport's code with another stream: `contract::stream` has the
-prefix helpers (`put_prefix`, `frame_len`, `PREFIX_LEN`). Through the C ABI, a
-connection opened with `stream = 1` reads and writes the prefix itself.
+- **Rust:** `Framed` is the `Tcp` transport's code over any other byte stream, with
+  the same limits and timeouts:
+
+    ```rust
+    use std::os::unix::net::UnixStream;
+    use comline_runtime::transport::Framed;
+
+    let transport = Framed::over(UnixStream::connect("/run/mail.sock")?);
+    ```
+
+    With the `tokio` feature, `transport::tokio::Framed` does the same for tokio's
+    `UnixStream`, or any `AsyncRead + AsyncWrite`.
+
+- **Rust, over a child's pipes:** join the two into one type that is `Read + Write`,
+  and wrap it in `NoTimeouts`: `Framed::over(NoTimeouts(pipes))`. A pipe has no
+  timeouts, so a call waits for as long as the peer takes, and so does the handshake.
+- **C ABI:** a connection opened with `stream = 1` reads and writes the prefix itself.
+- **TypeScript:** none ships. Write one on Node's `net.Socket`, adding the prefix
+  yourself.
+
+`Framed` came with [runtime#270](https://github.com/ComlineProject/runtime/pull/270).
+A generated crate has it once its generator uses a runtime that recent.

@@ -37,17 +37,17 @@ Each frame is `[len: u32 LE][len bytes]`
   path, nothing arrives and nothing fails. A call without `@timeout_ms` then
   waits forever; give long-lived connections a timeout, or turn on TCP
   keepalive on the socket.
-- **Latency.** The runtime doesn't set `TCP_NODELAY`, so Nagle's algorithm can
-  hold back a small frame while an earlier one is unacknowledged. For
-  request and reply traffic, set it yourself on the socket
-  ([runtime#134](https://github.com/ComlineProject/runtime/issues/134)).
+- **Latency.** The Rust runtime sets `TCP_NODELAY` and writes each frame at once, so
+  Nagle's algorithm doesn't hold back a small one. `stream().set_nodelay(false)`
+  turns it off.
 
 ## Timeouts
 
-- **Blocking (`Tcp`):** `@timeout_ms` sets a read timeout on the socket. If it
-  expires part-way through a frame, the stream is out of step, and the runtime
-  doesn't close it for you: treat a timed-out call as the end of the
-  connection, and drop the `Tcp` ([runtime#133](https://github.com/ComlineProject/runtime/issues/133)).
+- **Blocking (`Tcp`):** `@timeout_ms` covers sending and receiving.
+    - **Receiving:** a timeout part-way through a frame keeps what was read, and the
+      next receive goes on from there. The connection stays usable.
+    - **Sending:** a send that stops part-way through a frame, or may have, closes the
+      connection, since the peer can't tell where the next frame would start.
 - **Async (tokio's `Tcp`):** the connection's timer gives the call up, and the
   transport keeps reading whole frames, so a late reply is dropped as stale and
   the connection stays usable.
@@ -55,8 +55,9 @@ Each frame is `[len: u32 LE][len bytes]`
 ## Security
 
 None of its own: frames travel in the clear, and the handshake checks that both
-ends agree on the schema, not who they are. Run it inside TLS, with a
-`Transport` you write around the TLS stream; the runtime doesn't ship one.
+ends agree on the schema, not who they are. Run it inside TLS. The runtime doesn't
+ship that yet ([runtime#151](https://github.com/ComlineProject/runtime/issues/151)),
+but `Framed` takes [a stream of your own](../../../developer/extending/transports.md#over-a-byte-stream).
 
 ## In each runtime
 
@@ -66,6 +67,8 @@ ends agree on the schema, not who they are. Run it inside TLS, with a
   two talk to each other; `transport::tokio::timer()` is its clock for
   `AsyncConnection::set_timer`. `with_max_frame` sets the limit on either;
   give an `AsyncConnection` the same value with `set_max_frame`. `stream()`
-  reaches the socket, for `set_nodelay` and the like.
+  reaches the socket, for `set_nodelay` and the like. `Tcp` is the name of `Framed`
+  over a `TcpStream`; the same code runs over
+  [other byte streams](local-streams.md#in-each-runtime).
 - **TypeScript:** none ships. Write one on Node's `net.Socket`, adding the
   prefix yourself.

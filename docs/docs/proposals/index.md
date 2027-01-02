@@ -239,8 +239,8 @@ code, inlined dependencies go under `deps`. Part of IR format 4. ***accepted*** 
   generic over the byte stream; `comline.sealed@1`, Noise end to end through
   relays; a stack of security layers reporting verified credentials, an identity
   resolver that also authorizes, and requiring a secure channel, end to end by
-  default. Compression and group sealing split out. *accepted (2026-12-17), not
-  implemented; tracked in runtime#148.*
+  default. Compression and group sealing split out. *accepted (2026-12-17), only
+  the framing implemented; tracked in runtime#148.*
 - [Observing connections](observing-connections.md): a read-only `Observer`
   on connections, compiled away when absent, with observations at every layer
   and no clock in the runtime; counters, events and payloads as tiers, payloads
