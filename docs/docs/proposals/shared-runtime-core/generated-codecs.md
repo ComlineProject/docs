@@ -209,7 +209,9 @@ pub struct Rules {
 }
 ```
 
-(`Rules` is written loosely; each field would be its own small enum.)
+(`Rules` is written loosely. [A format described by its rules](format-rules.md)
+proposes making it data that a format states, the official ones included, so that
+a custom format needs no code per language. `Format` then names no formats.)
 
 - **A tree, not a flat op list.** A tree keeps recursion (`Ref`) and nesting
   explicit, which every renderer needs to produce one function per named type.
@@ -508,7 +510,8 @@ no fault policy and no error mapping, which are the parts that drifted.
 - **Third-party wire entries.** Can a wire entry defined the
   [extensibility](../extensibility.md) way declare its rules for the plan,
   instead of shipping a codec per language? `Rules` would then have to be data,
-  not a closed set of enums.
+  not a closed set of enums. Proposed answer: yes, in
+  [A format described by its rules](format-rules.md).
 - **The plan's form.** It's an in-process Rust value while generators are Rust
   crates. If generators ever run out of process
   ([Proposal D](../codegen-architecture/target-language-plugins.md)), the plan

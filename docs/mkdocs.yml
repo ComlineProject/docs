@@ -227,6 +227,7 @@ nav:
       - 'Stage 1 — verification': 'proposals/shared-runtime-core/verification.md'
       - 'Stage 2 — core interface': 'proposals/shared-runtime-core/core-interface.md'
       - 'Stage 3 — generated codecs': 'proposals/shared-runtime-core/generated-codecs.md'
+      - 'Stage 3 — format rules': 'proposals/shared-runtime-core/format-rules.md'
     - 'Automatic documentation':
       - 'proposals/auto-documentation/index.md'
       - 'Links, overview, highlighting': 'proposals/auto-documentation/links-overview-highlighting.md'
