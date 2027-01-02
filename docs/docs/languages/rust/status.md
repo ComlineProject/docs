@@ -6,8 +6,8 @@
 | --- | --- | --- | --- |
 | [Rust](index.md) | shipped | `code`, `lib` | `comline-runtime`, `no_std`-first; sync, or async with `async = true` |
 | [TypeScript](../typescript/index.md) | shipped | `code`, `lib` | `@comline/runtime`, async/Promise-based |
-| [C](../c/index.md) | incomplete | none | `@comline/runtime` |
-| Python, Lua, Luau, C | none yet | — | — |
+| [C](../c/index.md) | none yet | — | `comline-runtime-ffi`, the protocol core through its [C ABI](../../reference/languages/c-abi.md) |
+| Python, Lua, Luau | none yet | — | — |
 
 ## What each runtime speaks
 
