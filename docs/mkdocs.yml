@@ -27,7 +27,7 @@ nav:
     - 'IDP / Package Manifest':
       - 'guides/idp/index.md'
     
-    - Package User Configration:
+    - Package User Configuration:
       - 'guides/package_user_config/index.md'
 
     - Packages & Dependencies: 'guides/packages/index.md'

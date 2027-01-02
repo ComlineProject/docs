@@ -154,7 +154,7 @@ A connection can have an observer of yours as well, since a pair of observers is
 
 ### Lockstep clients and servers
 
-A [lockstep](client-and-server.md) server takes an observer with `observed`:
+A [lockstep](lockstep-client-and-server.md) server takes an observer with `observed`:
 
 ```rust
 use comline_runtime::{observe::Counter, serve::Server};

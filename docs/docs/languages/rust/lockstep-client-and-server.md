@@ -92,7 +92,7 @@ impl<T: Transport> MailClient<T, Format> {
   function gets one, whether or not it declares a `!`: a function with no
   `!` gets a type alias to `core::convert::Infallible`, which says the same
   thing the schema does — it cannot raise. See
-  [Error handling](#error-handling-two-layers) for the `Fault` wrapper.
+  [Error handling](error-handling.md) for the `Fault` wrapper.
 - `MailDispatcher<S>` wraps any `S: Mail` and implements the runtime's
   `Dispatch` trait — the thing a `Server` actually drives. Its `serve` is the
   one call you make to serve.

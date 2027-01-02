@@ -10,7 +10,7 @@ By default, a package puts all protocols in a single connection implicitly,
 Every protocol runs on a
 [connection](../../guides/idl/protocol.md#calls-in-both-directions) unless it
 picks the lockstep `comline.call@1` envelope, in which case it gets a
-[client and server](client-and-server.md) instead.
+[client and server](lockstep-client-and-server.md) instead.
 
 For this page, lets presume the following snippet from here on as context:
 
@@ -543,7 +543,7 @@ Failing to set up the connection, whether over the config or DNS, is the
 application's error, not the runtime's. Give it its own error type with
 `From<RuntimeError>`, rather than reusing a `RuntimeError` variant to mean it.
 A call returns `CallError<E>`, which already carries the runtime's errors
-([Error handling](client-and-server.md#error-handling-two-layers)).
+([Error handling](error-handling.md)).
 
 **When it drops.** Once `run()` ends (the peer closed, or the network failed),
 every call on the handle returns `RuntimeError::Transport`, and the

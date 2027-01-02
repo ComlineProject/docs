@@ -19,7 +19,7 @@ Four envelopes exist:
 
 - **`Call3Envelope`** (`comline.call@3`, the default): every frame says whether
   it's a request or a reply, and which protocol it's for, so protocols run on
-  a [connection](connections.md), where either end can call and one transport
+  a [connection](../../languages/rust/connections.md), where either end can call and one transport
   carries them all. Calls are addressed by
   [wire number](../../reference/versioning.md#number).
 
@@ -30,7 +30,7 @@ Four envelopes exist:
   envelope. A client sends a request and reads the next frame as its reply, one
   protocol per transport. A protocol on it gets a `<Proto>Client` and a
   `<Proto>Dispatcher` with their own `connect` / `serve`
-  ([Client & server](client-and-server.md)).
+  ([Client & server](../../languages/rust/lockstep-client-and-server.md)).
 
 - **`JsonRpcEnvelope`**: a [JSON-RPC 2.0](https://www.jsonrpc.org/specification)
   wire shape.

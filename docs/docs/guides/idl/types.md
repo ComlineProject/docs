@@ -175,7 +175,7 @@ TypeScript's `number` holds integers exactly only up to 2^53, so the 64- and
 ### Fixed arrays
 
 A fixed array keeps its length: in Rust it's always `[T; N]`, with a few rules for
-[more than 32 elements](../../languages/rust/index.md#fixed-arrays-over-32-elements).
+[more than 32 elements](../../languages/rust/envelope-and-format.md#fixed-arrays-over-32-elements).
 TypeScript has no fixed-length array short of a tuple, so there it's `T[]`, and a
 wrong length is only caught at run time, when the value is encoded or decoded.
 

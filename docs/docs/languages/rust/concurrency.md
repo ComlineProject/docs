@@ -32,7 +32,7 @@ you spawn on any executor, and handles call the peer from any task
 Most of what's shown elsewhere in this guide is already this: own a
 `Client` (or a `Dispatcher`) directly, call it, block, move on. If your
 program is single-threaded, or each thread owns its own connection (the
-[per-connection-thread pattern](client-and-server.md#serving) on the
+[per-connection-thread pattern](lockstep-client-and-server.md#serving) on the
 server side), there's nothing further to do.
 
 ## Sharing a `Client` across threads
@@ -52,7 +52,7 @@ thread::spawn(move || {
 ```
 
 The lock costs nothing the lockstep envelope wasn't already costing: [one call
-is outstanding at a time](client-and-server.md#connecting-a-client) on any
+is outstanding at a time](lockstep-client-and-server.md#connecting-a-client) on any
 single `Client`, since a call borrows the client until its response is
 consumed, and the envelope matches a reply to whatever request came before it.
 
@@ -84,7 +84,7 @@ tasks while it waits on the network.
 ## Serving several connections concurrently
 
 Covered from the server side in [Client &
-server](client-and-server.md#serving): one thread per accepted connection
+server](lockstep-client-and-server.md#serving): one thread per accepted connection
 is the straightforward version, each with its own `Dispatcher`. If your
 provider logic needs shared state, use one shared, `Sync` implementation type
 instead. That's ordinary Rust, nothing runtime-specific, and [Application

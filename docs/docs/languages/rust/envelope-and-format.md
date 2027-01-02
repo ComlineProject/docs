@@ -16,7 +16,7 @@ them. See [Wire defaults](../../guides/packages/index.md#wire-defaults).
 !!! info
     Envelope and wire format are two independent concerns, which are laid out
     language-agnostically in [Call systems &
-    serialization](../guides/runtime/call-system.md). Read about them first if the
+    serialization](../../guides/runtime/call-system.md). Read about them first if the
     distinction isn't clear enough, since the per-language pages in this section are
     the concrete API.
 
